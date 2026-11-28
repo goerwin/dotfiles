@@ -1,6 +1,6 @@
 import { h_flex } from 'gpui-base';
 import { div, View } from 'gpui-kit';
-import { appHome, checking, exec, theme, window } from 'herdr';
+import { appHome, checking, exec, settings, theme, window } from 'herdr';
 
 const refreshInterval = 60_000;
 const providers = [
@@ -13,20 +13,37 @@ function dollars(amount) {
   return `$${amount.toFixed(2).replace(/\.?0+$/, '')}`;
 }
 
+/** @param {{spend: number, max_budget: number | null}} budget */
+function usage({ spend, max_budget }) {
+  return {
+    amount: dollars(spend),
+    percent: max_budget ? Math.round((spend / max_budget) * 100) : null,
+  };
+}
+
 /**
- * @param {string} name
- * @param {{spend: number, max_budget: number | null}} budget
+ * @param {number | null} percent
+ * @param {Record<string, string>} colors
  */
-function budgetLabel(name, { spend, max_budget }) {
-  return `${name} ${dollars(spend)}/${max_budget === null ? '—' : dollars(max_budget)}`;
+function percentColor(percent, colors) {
+  if (percent === null) return colors.dim;
+  if (percent >= 90) return colors.blocked;
+  if (percent >= 70) return colors.working;
+  return colors.done;
+}
+
+/** @param {{name: string, status: string | null, amount: string, percent: number | null}} budget */
+function plainLabel({ name, status, amount, percent }) {
+  return `${name} ${status ?? `${amount}:${percent === null ? '—' : `${percent}%`}`}`;
 }
 
 export default class GoDaddyAI extends View {
   init() {
     this.budgets = providers.map((provider) => ({
       ...provider,
-      label: `${provider.name} checking…`,
-      failed: false,
+      status: 'checking…',
+      amount: '',
+      percent: null,
     }));
     this.waiting = false;
     this.refreshing = false;
@@ -47,8 +64,7 @@ export default class GoDaddyAI extends View {
       try {
         await Promise.all(
           this.budgets.map(async (budget) => {
-            let label = `${budget.name} unavailable`;
-            let failed = true;
+            let status = 'unavailable';
             try {
               const result = await exec(
                 '/bin/zsh',
@@ -56,14 +72,13 @@ export default class GoDaddyAI extends View {
                 { timeout: budget.timeout },
               );
               if (result.code === 0) {
-                label = budgetLabel(budget.name, JSON.parse(result.stdout));
-                failed = false;
+                Object.assign(budget, usage(JSON.parse(result.stdout)));
+                status = null;
               }
             } catch {
               // Command and parsing errors leave this provider unavailable.
             }
-            budget.label = label;
-            budget.failed = failed;
+            budget.status = status;
             cx.notify();
           }),
         );
@@ -73,10 +88,39 @@ export default class GoDaddyAI extends View {
     });
   }
 
+  /** @param {Record<string, string>} colors */
+  budgetView(budget, colors) {
+    const name = div().text_color(colors.dim).child(budget.name);
+    if (budget.status !== null) {
+      return h_flex()
+        .gap(5)
+        .child(name)
+        .child(div().text_color(colors.dim).child(budget.status));
+    }
+    return h_flex()
+      .gap(5)
+      .child(name)
+      .child(
+        h_flex()
+          .font_family(String(settings().font_family))
+          .font_semibold()
+          .child(div().text_color(colors.foreground).child(budget.amount))
+          .child(div().text_color(colors.dim).child(':'))
+          .child(
+            div()
+              .text_color(percentColor(budget.percent, colors))
+              .child(budget.percent === null ? '—' : `${budget.percent}%`),
+          ),
+      );
+  }
+
   render(cx) {
     this.refresh(cx);
     const colors = theme();
-    const label = this.budgets.map((budget) => budget.label).join(' • ');
+    const children = this.budgets.flatMap((budget, index) => [
+      ...(index ? [div().text_color(colors.dim).child('•')] : []),
+      this.budgetView(budget, colors),
+    ]);
     return h_flex()
       .size_full()
       .justify_end()
@@ -86,17 +130,13 @@ export default class GoDaddyAI extends View {
       .border_t(1)
       .border_color(colors.border)
       .child(
-        div()
+        h_flex()
           .id('budget')
+          .gap(8)
           .text_size(11.8)
-          .text_color(
-            this.budgets.every((budget) => budget.failed)
-              ? colors.dim
-              : colors.muted,
-          )
-          .truncate()
-          .tooltip(label)
-          .child(label),
+          .overflow_hidden()
+          .tooltip(this.budgets.map(plainLabel).join(' • '))
+          .children(children),
       );
   }
 }
