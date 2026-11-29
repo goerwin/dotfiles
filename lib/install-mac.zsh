@@ -1,4 +1,4 @@
-# Shared macOS install step for the daylier, financer, mic-muter, key-remapper and floater apps.
+# Shared macOS install step for the daylier, financer, mic-muter, key-remapper, floater and flyder apps.
 # They all install the same way; Financer and Daylier keep their Apple signature.
 # The caller builds the app (each project has its own build specifics) and sets:
 #   MAC_APP_NAME      process and display name, e.g. "Mic Muter"

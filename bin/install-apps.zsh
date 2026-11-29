@@ -1,7 +1,7 @@
 #!/bin/zsh
 # alfred-title: Install Apps
 # alfred-subtitle: Pull and install apps · Tab → an app, ios or mac, and/or --no-update
-# alfred-args: financer, noter, daylier, mic-muter, key-remapper, floater (empty = all) · ios or mac · --no-update: skip git pull
+# alfred-args: financer, noter, daylier, mic-muter, key-remapper, floater, flyder (empty = all) · ios or mac · --no-update: skip git pull
 set -euo pipefail
 
 # Keeps a step when no platform was requested, or it is the requested one.
@@ -39,6 +39,8 @@ main() {
         consider mac "Key Remapper|Installed|make -C ${(q)HOME}/Projects/key-remapper install" local ;;
       floater)
         consider mac "Floater|Installed|make -C ${(q)HOME}/Projects/floater install" local ;;
+      flyder)
+        consider mac "Flyder|Installed|make -C ${(q)HOME}/Projects/flyder install" local ;;
     esac
     if (( ! ${#appInstalls} )); then
       if [[ -n "$requestedApp" ]]; then
@@ -80,7 +82,7 @@ platform_name() {
 
 usage() {
   print -r -- "Usage: install-apps.zsh [--no-update] [app] [ios|mac]"
-  print -r -- "Apps: financer, noter, daylier, mic-muter, key-remapper, floater"
+  print -r -- "Apps: financer, noter, daylier, mic-muter, key-remapper, floater, flyder"
   print -r -- "Omit the app to install all. ios or mac installs only that platform."
   print -r -- "--no-update skips pulling the app repos, to install local changes."
 }
@@ -103,7 +105,7 @@ for word in ${=*}; do
 done
 requestedApp="${(L)words[*]}"
 
-apps=(financer noter daylier mic-muter key-remapper floater)
+apps=(financer noter daylier mic-muter key-remapper floater flyder)
 if [[ -n "$requestedApp" ]]; then
   case "${requestedApp//[-_[:space:]]/}" in
     help|h) usage; exit 0 ;;
@@ -113,6 +115,7 @@ if [[ -n "$requestedApp" ]]; then
     micmuter) apps=(mic-muter) ;;
     keyremapper) apps=(key-remapper) ;;
     floater) apps=(floater) ;;
+    flyder) apps=(flyder) ;;
     *) print -ru2 -- "Unknown app: ${words[*]}"; usage >&2; exit 1 ;;
   esac
 fi
