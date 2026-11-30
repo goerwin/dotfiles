@@ -1,8 +1,9 @@
 {
   "layout": "flush",
   "accentColor": "#7c83ff",
-  "tint": 0,
+  "tint": 0.25,
   "accentDetails": true,
+  "lineNumbers": true,
   "caretColor": "#ffff00",
   "caretWidth": 3,
   "windowOpacity": 0,
