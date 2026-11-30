@@ -1,7 +1,7 @@
 #!/bin/zsh
 # alfred-title: Install Apps
 # alfred-subtitle: Pull and install apps · Tab → an app, ios or mac, and/or --no-update
-# alfred-args: financer, noter, daylier, mic-muter, key-remapper, floater, flyder (empty = all) · ios or mac · --no-update: skip git pull
+# alfred-args: financer, noter, daylier, mic-muter, key-remapper, chatter, flyder (empty = all) · ios or mac · --no-update: skip git pull
 set -euo pipefail
 
 # Keeps a step when no platform was requested, or it is the requested one.
@@ -37,8 +37,8 @@ main() {
         consider mac "Mic Muter|Installed|make -C ${(q)HOME}/Projects/mic-muter install" local ;;
       key-remapper)
         consider mac "Key Remapper|Installed|make -C ${(q)HOME}/Projects/key-remapper install" local ;;
-      floater)
-        consider mac "Floater|Installed|make -C ${(q)HOME}/Projects/floater install" local ;;
+      chatter)
+        consider mac "Chatter|Installed|make -C ${(q)HOME}/Projects/chatter install" local ;;
       flyder)
         consider mac "Flyder|Installed|make -C ${(q)HOME}/Projects/flyder install" local ;;
     esac
@@ -82,7 +82,7 @@ platform_name() {
 
 usage() {
   print -r -- "Usage: install-apps.zsh [--no-update] [app] [ios|mac]"
-  print -r -- "Apps: financer, noter, daylier, mic-muter, key-remapper, floater, flyder"
+  print -r -- "Apps: financer, noter, daylier, mic-muter, key-remapper, chatter, flyder"
   print -r -- "Omit the app to install all. ios or mac installs only that platform."
   print -r -- "--no-update skips pulling the app repos, to install local changes."
 }
@@ -105,7 +105,7 @@ for word in ${=*}; do
 done
 requestedApp="${(L)words[*]}"
 
-apps=(financer noter daylier mic-muter key-remapper floater flyder)
+apps=(financer noter daylier mic-muter key-remapper chatter flyder)
 if [[ -n "$requestedApp" ]]; then
   case "${requestedApp//[-_[:space:]]/}" in
     help|h) usage; exit 0 ;;
@@ -114,7 +114,7 @@ if [[ -n "$requestedApp" ]]; then
     daylier) apps=(daylier) ;;
     micmuter) apps=(mic-muter) ;;
     keyremapper) apps=(key-remapper) ;;
-    floater) apps=(floater) ;;
+    chatter) apps=(chatter) ;;
     flyder) apps=(flyder) ;;
     *) print -ru2 -- "Unknown app: ${words[*]}"; usage >&2; exit 1 ;;
   esac
