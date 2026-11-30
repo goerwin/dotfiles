@@ -118,6 +118,7 @@ isCommand fnm && eval "$(fnm env --use-on-cd --shell zsh)"
 [[ -r "$HOME/.zsh/zsh-z/zsh-z.plugin.zsh" ]] && source "$HOME/.zsh/zsh-z/zsh-z.plugin.zsh"
 
 # Initialize zsh completion and Bash-compatible completion functions.
+fpath=("$HOME/.zsh/completions" $fpath)
 [[ -d "$HOMEBREW_PREFIX/share/zsh-completions" ]] &&
   fpath=("$HOMEBREW_PREFIX/share/zsh-completions" $fpath)
 autoload -U compinit bashcompinit && compinit && bashcompinit

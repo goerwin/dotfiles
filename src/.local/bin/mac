@@ -1,0 +1,124 @@
+#!/usr/bin/env bash
+# Control this Mac remotely (e.g. from a phone). Run without arguments for a status line.
+set -euo pipefail
+
+state_dir="$HOME/.local/state/mac"
+saved_brightness="$state_dir/brightness"
+helper="$state_dir/brightness-helper"
+awake_pid="$state_dir/awake.pid"
+amphetamine_app="/Applications/Amphetamine.app"
+mkdir -p "$state_dir"
+
+# Reads/sets the built-in display brightness (0-1) via DisplayServices.
+# Compiled on first use and again whenever this script changes. Each run builds in its
+# own temp dir and swaps the binary in, so parallel runs don't clash.
+ensure_helper() {
+  [[ -x "$helper" && "$helper" -nt "$0" ]] && return
+  local build
+  build=$(mktemp -d "$state_dir/build.XXXXXX")
+  cat >"$build/helper.swift" <<'EOF'
+import Foundation
+import CoreGraphics
+let fw = dlopen("/System/Library/PrivateFrameworks/DisplayServices.framework/DisplayServices", RTLD_NOW)
+typealias Get = @convention(c) (UInt32, UnsafeMutablePointer<Float>) -> Int32
+typealias Set = @convention(c) (UInt32, Float) -> Int32
+let display = CGMainDisplayID()
+if CommandLine.arguments.count > 1, let value = Float(CommandLine.arguments[1]) {
+  let set = unsafeBitCast(dlsym(fw, "DisplayServicesSetBrightness"), to: Set.self)
+  exit(set(display, max(0, min(1, value))))
+}
+let get = unsafeBitCast(dlsym(fw, "DisplayServicesGetBrightness"), to: Get.self)
+var value: Float = 0
+guard get(display, &value) == 0 else { exit(1) }
+print(value)
+EOF
+  swiftc -O "$build/helper.swift" -o "$build/helper" && mv -f "$build/helper" "$helper"
+  rm -rf "$build"
+}
+
+brightness() { ensure_helper; "$helper" "$@"; }
+
+# Keep-awake goes through Amphetamine when installed, so its menu bar icon stays in sync.
+# Otherwise it uses our own caffeinate (other apps may run theirs, so only ours counts).
+amphetamine() { osascript -e "tell application \"Amphetamine\" to $1"; }
+has_amphetamine() { [[ -d "$amphetamine_app" ]]; }
+
+is_awake() {
+  if has_amphetamine; then
+    [[ "$(amphetamine "session is active")" == true ]]
+  else
+    [[ -f "$awake_pid" ]] && ps -p "$(cat "$awake_pid")" -o comm= | grep -q caffeinate
+  fi
+}
+
+awake_on() {
+  if has_amphetamine; then
+    amphetamine "start new session with options {duration:0, interval:0, displaySleepAllowed:true}"
+  elif ! is_awake; then
+    nohup caffeinate -i >/dev/null 2>&1 &
+    echo $! >"$awake_pid"
+  fi
+}
+
+awake_off() {
+  if has_amphetamine; then
+    amphetamine "end session"
+  else
+    is_awake && kill "$(cat "$awake_pid")"
+    rm -f "$awake_pid"
+  fi
+}
+
+usage() {
+  echo "mac status → status only"
+  echo "mac off    → screen off"
+  echo "mac on     → screen on"
+  echo "mac coffee → never sleep"
+  echo "mac decaf  → normal sleep"
+  echo "mac sleep  → decaf + sleep"
+}
+
+status() {
+  local batt power cpu mem br awake="off"
+  batt=$(pmset -g batt)
+  if grep -q "AC Power" <<<"$batt"; then power="⚡"; else power="🔋"; fi
+  cpu=$(ps -A -o %cpu= | awk -v n="$(sysctl -n hw.ncpu)" '{s+=$1} END {printf "%d%%", s/n}')
+  mem=$(memory_pressure -Q | awk '/free percentage/ {printf "%d%%", 100-$NF}')
+  br=$(brightness | awk '{printf "%d%%", $1*100+0.5}')
+  is_awake && awake="on"
+  echo "$power $(grep -oE '[0-9]+%' <<<"$batt" | head -1) · CPU $cpu · RAM $mem · ☀️ $br · ☕ $awake"
+}
+
+case "${1:-}" in
+  "") status; echo; usage ;;
+  status) status ;;
+  help) usage ;; # also read by the zsh completion
+  off)
+    current=$(brightness)
+    # Don't overwrite the saved level if the screen is already off.
+    awk -v b="$current" 'BEGIN {exit !(b > 0)}' && echo "$current" >"$saved_brightness"
+    brightness 0
+    echo "screen off"
+    ;;
+  on)
+    caffeinate -u -t 1 # wakes the display if it went to sleep
+    brightness "$(cat "$saved_brightness" 2>/dev/null || echo 0.5)"
+    echo "screen on"
+    ;;
+  coffee)
+    awake_on
+    echo "☕ on: won't sleep (screen can still turn off)"
+    ;;
+  decaf)
+    awake_off
+    echo "☕ off: normal sleep rules"
+    ;;
+  sleep)
+    awake_off # so a forgotten session doesn't keep it awake after waking
+    pmset sleepnow
+    ;;
+  *)
+    usage >&2
+    exit 1
+    ;;
+esac

@@ -1,0 +1,5 @@
+#compdef mac
+# Subcommands and descriptions come from `mac help` ("mac off    → screen off").
+local -a commands
+commands=(${(f)"$(mac help 2>/dev/null | sed -E 's/^mac ([a-z]+) +→ /\1:/')"})
+_describe 'command' commands
