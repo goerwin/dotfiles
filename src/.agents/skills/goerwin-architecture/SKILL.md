@@ -28,6 +28,7 @@ replacing it with a different style.
 Everything under [What to report](#what-to-report), applied to existing code
 (pre-existing issues are in scope here), plus:
 
+- **Iteration drift (top priority):** code built over many small requests, often by AI, tends to pile up new code instead of reusing or reshaping what exists, because adding is easier than refactoring. Each step looks fine; together they create debt no single step fixes. Look for near-duplicate helpers or components, features bolted onto code that should have been generalized, parallel ways of doing the same thing, growing special cases and flags, and abstractions that no longer fit their callers. Propose the consolidation or restructure that leaves the codebase as clean as if it had been designed with today's requirements.
 - **Scope:** in a codebase organized by folder or feature, each folder holds only code for its scope. A `Signin` folder shouldn't contain unrelated code; a `Database` folder shouldn't contain business logic.
 - **Dependency direction:** shared or lower-level code (e.g. `Database`, `UI`) must not import from features; features don't import each other's internals; flag circular imports.
 - **Shared code:** code used by two or more places lives in their closest common parent (in small projects, one shared folder). Code used in one place stays next to it, so the layout shows reach at a glance.
