@@ -61,7 +61,7 @@ for folder in keyRemapperMac keyRemapperWin; do
 done
 
 setopt GLOB_DOTS
-ignoredItems=("vscode-cursor" ".DS_Store")
+ignoredItems=("vscode-cursor" ".DS_Store" "AGENTS.md")
 capsLockAgentRelativePath="Library/LaunchAgents/local.dotfiles.caps-lock-delay.plist"
 
 recursiveListingFolders=(".local")
@@ -97,11 +97,13 @@ for entry in ./src/*; do
   esac
 done
 
-# Agents without a shared global location read AGENTS.md through these links.
+# Agents have no shared global location, so each links to the repo's AGENTS.md.
+# Edits apply right away, without reinstalling.
+agentsFile="$PWD/src/AGENTS.md"
 for agentInstructions in .claude/CLAUDE.md .codex/AGENTS.md; do
   mkdir -p "$homeDir/${agentInstructions:h}"
-  ln -sfn "$homeDir/AGENTS.md" "$homeDir/$agentInstructions"
-  print -r -- "  🔗 $homeDir/$agentInstructions → AGENTS.md"
+  ln -sfn "$agentsFile" "$homeDir/$agentInstructions"
+  print -r -- "  🔗 $homeDir/$agentInstructions → $agentsFile"
 done
 
 [ -d "./src/vscode-cursor" ] && {
