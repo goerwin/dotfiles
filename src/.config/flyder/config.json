@@ -12,6 +12,7 @@
     "Tab: Next Tab": ["ctrl+tab", "cmd+l", "f4"],
     "Tab: Previous Tab": ["ctrl+shift+tab", "cmd+h", "f3"],
     "Tab: Move Tab Left": ["cmd+alt+shift+left", "cmd+,"],
-    "Tab: Move Tab Right": ["cmd+alt+shift+right", "cmd+."]
+    "Tab: Move Tab Right": ["cmd+alt+shift+right", "cmd+."],
+    "File: Reveal in Finder": ["cmd+shift+o"]
   }
 }
