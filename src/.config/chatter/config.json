@@ -1,0 +1,31 @@
+{
+  "accentColor" : "#ff7ccc",
+  "accounts" : [
+    {
+      "id" : "gocode",
+      "keyHeader" : "bearer",
+      "name" : "GoCode",
+      "type" : "anthropic"
+    }
+  ],
+  "defaultEffort" : "low",
+  "models" : [
+    {
+      "id" : "default",
+      "name" : "Apple Intelligence",
+      "source" : "appleIntelligence"
+    },
+    {
+      "effort" : "low",
+      "id" : "haiku",
+      "name" : "Haiku",
+      "source" : "claudeCode"
+    },
+    {
+      "effort" : "medium",
+      "id" : "sonnet",
+      "name" : "Sonnet",
+      "source" : "claudeCode"
+    }
+  ]
+}
