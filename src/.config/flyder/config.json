@@ -1,0 +1,10 @@
+{
+  "layout": "flush",
+  "accentColor": "#7c83ff",
+  "tint": 0,
+  "accentDetails": true,
+  "caretColor": "#ffff00",
+  "caretWidth": 3,
+  "windowOpacity": 0,
+  "editorOpacity": 0.65
+}
