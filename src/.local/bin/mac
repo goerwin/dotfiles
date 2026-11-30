@@ -79,17 +79,28 @@ usage() {
 }
 
 status() {
-  local batt pct power cpu mem br awake="off"
+  local batt pct power cpu mem br awake="OFF" red="" yellow="" reset="" pct_color=""
+  # Colors only in a terminal, so piped/remote output (e.g. a phone shortcut) stays plain.
+  [[ -t 1 ]] && red=$'\e[1;31m' yellow=$'\e[1;33m' reset=$'\e[0m'
   batt=$(pmset -g batt)
   pct=$(grep -oE '[0-9]+%' <<<"$batt" | head -1)
+  if ((${pct%\%} <= 20)); then pct_color=$red
+  elif ((${pct%\%} <= 50)); then pct_color=$yellow; fi
   if grep -q "AC Power" <<<"$batt"; then power="⚡"
   elif ((${pct%\%} <= 20)); then power="🪫"
   else power="🔋"; fi
   cpu=$(ps -A -o %cpu= | awk -v n="$(sysctl -n hw.ncpu)" '{s+=$1} END {printf "%d%%", s/n}')
+  if ((${cpu%\%} >= 80)); then cpu="$red$cpu$reset"
+  elif ((${cpu%\%} >= 50)); then cpu="$yellow$cpu$reset"; fi
   mem=$(memory_pressure -Q | awk '/free percentage/ {printf "%d%%", 100-$NF}')
+  # Used % is normally high (macOS caches freely), so color by the system's pressure level.
+  case "$(sysctl -n kern.memorystatus_vm_pressure_level)" in
+    2) mem="$yellow$mem$reset" ;;
+    4) mem="$red$mem$reset" ;;
+  esac
   br=$(brightness | awk '{p = int($1*100+0.5); if (p == 0) print "off"; else print p "%"}')
-  is_awake && awake="on"
-  echo "$power $pct · ☕ $awake · 🔆 $br · CPU $cpu · RAM $mem"
+  is_awake && awake="${red}ON${reset}"
+  echo "$power $pct_color$pct$reset · ☕ $awake · 🔆 $br · CPU $cpu · RAM $mem"
 }
 
 case "${1:-}" in
