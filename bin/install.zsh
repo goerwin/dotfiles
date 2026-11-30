@@ -123,6 +123,8 @@ GOERWIN_SKILLS_HOME="$homeDir" zsh bin/install-skills.zsh --no-update
 # Restore spacing: defaults -currentHost delete -globalDomain NSStatusItemSpacing
 defaults -currentHost write -globalDomain NSStatusItemSpacing -int 12
 defaults write NSGlobalDomain AppleKeyboardUIMode -int 3
+# Keeps Xcode's build products out of Spotlight, so Alfred only finds the installed apps.
+defaults write com.apple.dt.Xcode IDECustomDerivedDataLocation "$homeDir/Library/Developer/Xcode/DerivedData.noindex"
 
 # hidutil settings reset after restarts.
 capsLockHelper="$homeDir/.local/bin/caps-lock-delay-fix"
