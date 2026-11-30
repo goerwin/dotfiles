@@ -79,14 +79,17 @@ usage() {
 }
 
 status() {
-  local batt power cpu mem br awake="off"
+  local batt pct power cpu mem br awake="off"
   batt=$(pmset -g batt)
-  if grep -q "AC Power" <<<"$batt"; then power="⚡"; else power="🔋"; fi
+  pct=$(grep -oE '[0-9]+%' <<<"$batt" | head -1)
+  if grep -q "AC Power" <<<"$batt"; then power="⚡"
+  elif ((${pct%\%} <= 20)); then power="🪫"
+  else power="🔋"; fi
   cpu=$(ps -A -o %cpu= | awk -v n="$(sysctl -n hw.ncpu)" '{s+=$1} END {printf "%d%%", s/n}')
   mem=$(memory_pressure -Q | awk '/free percentage/ {printf "%d%%", 100-$NF}')
   br=$(brightness | awk '{p = int($1*100+0.5); if (p == 0) print "off"; else print p "%"}')
   is_awake && awake="on"
-  echo "$power $(grep -oE '[0-9]+%' <<<"$batt" | head -1) · ☕ $awake · 🔆 $br · CPU $cpu · RAM $mem"
+  echo "$power $pct · ☕ $awake · 🔆 $br · CPU $cpu · RAM $mem"
 }
 
 case "${1:-}" in
