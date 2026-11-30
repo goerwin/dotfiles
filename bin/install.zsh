@@ -97,6 +97,13 @@ for entry in ./src/*; do
   esac
 done
 
+# Agents without a shared global location read AGENTS.md through these links.
+for agentInstructions in .claude/CLAUDE.md .codex/AGENTS.md; do
+  mkdir -p "$homeDir/${agentInstructions:h}"
+  ln -sfn "$homeDir/AGENTS.md" "$homeDir/$agentInstructions"
+  print -r -- "  🔗 $homeDir/$agentInstructions → AGENTS.md"
+done
+
 [ -d "./src/vscode-cursor" ] && {
   echo "\n🖥️  Syncing editor settings"
   for editor in Code Cursor; do
