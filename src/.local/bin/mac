@@ -84,9 +84,9 @@ status() {
   if grep -q "AC Power" <<<"$batt"; then power="⚡"; else power="🔋"; fi
   cpu=$(ps -A -o %cpu= | awk -v n="$(sysctl -n hw.ncpu)" '{s+=$1} END {printf "%d%%", s/n}')
   mem=$(memory_pressure -Q | awk '/free percentage/ {printf "%d%%", 100-$NF}')
-  br=$(brightness | awk '{printf "%d%%", $1*100+0.5}')
+  br=$(brightness | awk '{p = int($1*100+0.5); if (p == 0) print "off"; else print p "%"}')
   is_awake && awake="on"
-  echo "$power $(grep -oE '[0-9]+%' <<<"$batt" | head -1) · CPU $cpu · RAM $mem · ☀️ $br · ☕ $awake"
+  echo "$power $(grep -oE '[0-9]+%' <<<"$batt" | head -1) · 🔆 $br · ☕ $awake · CPU $cpu · RAM $mem"
 }
 
 case "${1:-}" in
