@@ -1,0 +1,94 @@
+#!/usr/bin/env bash
+# Share local files, folders or ports with other devices on the tailnet. See --help.
+set -euo pipefail
+
+usage() {
+  cat <<'EOF'
+tailnet-share - share local files, folders or ports with other devices on your tailnet
+
+Use it when the person can't see what this machine renders, e.g. they're driving the
+session from a phone or from another computer (herdr, ssh), and they need to see an
+image, video, HTML page or local web app. Give them the printed URL; they open it in
+their own browser. Plain web URLs don't need this, just share the link.
+
+Usage:
+  tailnet-share <file|folder>   Serve it (foreground, Ctrl-C to stop) and print its URL
+  tailnet-share <port>          Print the URL of a server already running on that port
+  tailnet-share --help
+
+Notes:
+  - Files are served only on the Tailscale interface, never on the LAN or the internet.
+  - Video streaming works (range requests), including on iOS Safari.
+  - Agents: run the file/folder form in the background and stop it when the person
+    is done. For a dev server, start it bound to 0.0.0.0 (e.g. --host 0.0.0.0),
+    then run tailnet-share <port> to get the URL.
+EOF
+}
+
+die() { echo "tailnet-share: $*" >&2; exit 1; }
+
+case "${1:-}" in
+  "" | -h | --help | help) usage; exit 0 ;;
+esac
+(($# == 1)) || { usage >&2; exit 1; }
+
+command -v tailscale >/dev/null || die "tailscale CLI not found"
+ip=$(tailscale ip -4 2>/dev/null | head -1) || true
+[[ -n "$ip" ]] || die "Tailscale is not connected"
+host=$(tailscale status --json 2>/dev/null | jq -r '.Self.DNSName // empty' | sed 's/\.$//') || true
+
+is_listening() { nc -z -G 1 "$1" "$2" 2>/dev/null; }
+
+print_urls() {
+  echo "http://$ip:$1$2"
+  [[ -n "$host" ]] && echo "http://$host:$1$2"
+  return 0
+}
+
+if [[ "$1" =~ ^[0-9]+$ ]]; then
+  port=$1
+  if is_listening "$ip" "$port"; then
+    print_urls "$port" /
+  elif is_listening 127.0.0.1 "$port"; then
+    die "port $port only listens on localhost; restart the server bound to 0.0.0.0"
+  else
+    die "nothing is listening on port $port"
+  fi
+  exit 0
+fi
+
+target=$1
+[[ -e "$target" ]] || die "no such file or folder: $target"
+command -v miniserve >/dev/null || die "miniserve not found (brew install miniserve)"
+
+port=8765
+while is_listening "$ip" "$port" || is_listening 127.0.0.1 "$port"; do ((port++)); done
+
+shared=""
+server=""
+cleanup() {
+  [[ -n "$server" ]] && kill "$server" 2>/dev/null
+  [[ -n "$shared" ]] && rm -rf "$shared"
+  return 0
+}
+trap cleanup EXIT
+trap 'exit 130' INT TERM
+
+# A single file is served alone through a symlink in a temp folder, so its siblings stay
+# private and the URL keeps its name and extension.
+path=/
+hidden=()
+if [[ -f "$target" ]]; then
+  name=$(basename "$target")
+  shared=$(mktemp -d)
+  ln -s "$(cd "$(dirname "$target")" && pwd)/$name" "$shared/$name"
+  target=$shared
+  hidden=(--hidden)
+  path="/$(jq -rn --arg s "$name" '$s | @uri')"
+fi
+
+print_urls "$port" "$path"
+# Runs in the background so a signal to this script reaches the trap right away.
+miniserve --quiet --interfaces "$ip" --port "$port" --title "tailnet-share" ${hidden[@]+"${hidden[@]}"} "$target" &
+server=$!
+wait "$server"

@@ -1,6 +1,8 @@
 tap "cameroncooke/axe"
 # Native desktop automation CLI for AI agents
 brew "agent-desktop"
+# Use AWS IAM credentials to authenticate to Kubernetes
+brew "aws-iam-authenticator"
 # Official Amazon AWS command-line interface
 brew "awscli"
 # Incredibly fast JavaScript runtime, bundler, test runner, and package manager
@@ -23,10 +25,14 @@ brew "herdr"
 brew "jq"
 # LLM inference in C/C++
 brew "llama.cpp"
+# High performance static file server
+brew "miniserve"
 # Run LLMs with MLX
 brew "mlx-lm"
 # AI coding agent, built for the terminal
 brew "opencode"
+# AI agent toolkit
+brew "pi-coding-agent"
 # Fast, disk space efficient package manager
 brew "pnpm"
 # Autoformat shell script source code
