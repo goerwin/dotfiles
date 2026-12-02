@@ -25,9 +25,40 @@ checkout as is (`--no-update` when running a `bin/` script directly).
 | `agents/`     | `AGENTS.md` (linked), skills, and Codex/Claude settings        |
 | `launchd/`    | `~/Library/LaunchAgents`                                       |
 | `bin/`        | Install scripts, run by `make` or Alfred                       |
-| `lib/`        | Shared install code, also used by the app repos                |
+| `lib/`        | Shared install and release code, also used by the app repos    |
 
 Install removes files it copied before that the repo no longer has.
+
+## Mac releases
+
+Chatter, Flyder, Mic Muter and Key Remapper release the same way, with
+`lib/mac-release/` and the reusable workflow
+[`mac-release.yml`](.github/workflows/mac-release.yml):
+
+1. `make release-patch` (or `-minor`, `-major`) in the app runs `tag.zsh`: from
+   a clean `main` that matches `origin`, it previews the notes and pushes the
+   next `vMAJOR.MINOR.PATCH` tag.
+2. The tag starts the app's `release.yml`, which calls `mac-release.yml`. It
+   runs the app's checks, then `make release VERSION=… CODE_SIGNING_IDENTITY=…`,
+   which builds the signed app and packages it with `dmg.zsh`.
+3. `publish.zsh` adds the checksum, the notes (from Conventional Commits) and
+   the Sparkle `appcast.xml`, and publishes the GitHub release. Apps read the
+   feed at `releases/latest/download/appcast.xml` (`SUFeedURL`).
+
+Running **Release** from an app's Actions tab builds a tag without publishing
+it, unless **Publish** is checked.
+
+Each app repository needs these secrets:
+
+| Secret                                  | Value                                                     |
+| --------------------------------------- | --------------------------------------------------------- |
+| `MAC_BUILD_CERTIFICATE_BASE64`          | The Apple Development certificate (`.p12`), base64        |
+| `MAC_BUILD_CERTIFICATE_BASE64_PASSWORD` | Its password                                              |
+| `MAC_APP_CERTIFICATE`                   | Its name, like `Apple Development: Name (TEAMID)`         |
+| `SPARKLE_PRIVATE_KEY`                   | The EdDSA key for `SUPublicEDKey`, shared by all the apps |
+
+Sparkle's `generate_keys --account keyremapper -x key.txt` exports the Sparkle
+key from the login keychain.
 
 ## Homebrew
 
