@@ -45,23 +45,10 @@ The existing `confirm-close` and `open-cursor` mods remain separate shortcuts.
 
 The `main-godaddy-ai` layout shows one status bar mod with the current spend and
 the rounded percentage of the budget used for GoCode and Cursor, for example
-`GoCode $366.49:46% • Cursor $201:40%`.
-GoCode shows the key's spend and `max_budget` when the key has a budget.
-Otherwise it reads the key owner's spend and budget. Cursor uses the
-individual team usage limit. The mod uses the existing local
-`GOCODE_API_KEY` and `GOCODE_BASE_URL`.
-
-Set up Cursor in your local `~/.zshenv` using the usage dashboard in Chrome:
-
-```zsh
-# CURSOR_TEAM_ID: copy teamId from the usage-summary request in DevTools > Network.
-export CURSOR_TEAM_ID='…'
-# CURSOR_SESSION: copy WorkosCursorSessionToken from DevTools > Application > Cookies > cursor.com.
-export CURSOR_SESSION='…'
-```
-
-Keep the session cookie in your local shell configuration. After installing
-the dotfiles, select the layout to show the usage bar:
+`GoCode $366.49:46% • Cursor $201:40%`. It runs the shared
+[`godaddy-ai-budget`](../../../README.md#godaddy-ai-usage) script, which also
+explains the credentials setup. After installing the dotfiles, select the
+layout to show the usage bar:
 
 ```sh
 herdr-app do layout.switch --name main-godaddy-ai

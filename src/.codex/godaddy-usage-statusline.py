@@ -24,7 +24,7 @@ PROVIDERS = (
     ("GoCode", "gocode", ("-f",), 20),
     ("Cursor", "cursor", (), 12),
 )
-QUERY = Path.home() / ".config/herdr-app/mods/godaddy-ai/query.zsh"
+QUERY = Path.home() / ".local/bin/godaddy-ai-budget"
 # Budget colors from Herdr's Graphite theme.
 HERDR_COLORS = {
     "dim": "#696a6d",

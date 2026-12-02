@@ -1,6 +1,6 @@
 import { h_flex } from 'gpui-base';
 import { div, View } from 'gpui-kit';
-import { appHome, checking, exec, settings, theme, window } from 'herdr';
+import { checking, exec, home, settings, theme, window } from 'herdr';
 
 const refreshInterval = 60_000;
 const providers = [
@@ -59,7 +59,7 @@ export default class GoDaddyAI extends View {
       this.refresh(cx);
     });
     this.refreshing = true;
-    const script = `${appHome()}/mods/godaddy-ai/query.zsh`;
+    const script = `${home()}/.local/bin/godaddy-ai-budget`;
     cx.spawn(async (cx) => {
       try {
         await Promise.all(

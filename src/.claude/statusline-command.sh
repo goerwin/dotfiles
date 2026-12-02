@@ -75,11 +75,18 @@ bar() {
   printf '%s' "$out"
 }
 
+# Usage colors from Herdr's Graphite theme, shared by plan limits and AI budgets
+rgb() { printf '\033[38;2;%d;%d;%dm' "0x${1:0:2}" "0x${1:2:2}" "0x${1:4:2}"; }
+dim=$(rgb 696a6d)
+percent_color() {
+  if [ "$1" -ge 90 ]; then rgb f0705f; elif [ "$1" -ge 70 ]; then rgb e5c07b; else rgb 76a8ff; fi
+}
+
 limit_part() {
-  local label=$1 pct=$2 reset=$3 color=32 left text
+  local label=$1 pct=$2 reset=$3 color left text
   [ -z "$pct" ] && return
   pct=$(printf '%.0f' "$pct")
-  if [ "$pct" -ge 80 ]; then color=31; elif [ "$pct" -ge 50 ]; then color=33; fi
+  color=$(percent_color "$pct")
   left=$([ -n "$reset" ] && fmt_left "$reset")
   case "$usage_style" in
     used) text="$label $pct% used${left:+ ($left)}" ;;
@@ -89,7 +96,7 @@ limit_part() {
     dots) text="$label $(bar "$pct" ● ○) $pct%${left:+ ($left)}" ;;
     *) text="$label:$pct%${left:+ ($left)}" ;;
   esac
-  printf '\033[%sm%s\033[0m' "$color" "$text"
+  printf '%s%s\033[0m' "$color" "$text"
 }
 
 five_pct=$(echo "$input" | jq -r '.rate_limits.five_hour.used_percentage // empty')
@@ -104,9 +111,47 @@ usage_parts=()
 [ -n "$five_str" ] && usage_parts+=("$five_str")
 [ -n "$week_str" ] && usage_parts+=("$week_str")
 
+# GoCode and Cursor budgets, e.g. "GoCode $366.49:46% • Cursor $201:40%".
+# The query can take seconds, so it runs in the background at most once a minute
+# and the status line shows the last cached result.
+budget_query="$HOME/.local/bin/godaddy-ai-budget"
+budget_cache="${XDG_CACHE_HOME:-$HOME/.cache}/claude-statusline"
+
+refresh_budget() {
+  local provider=$1 timeout=$2 shell_option=$3 file="$budget_cache/$1"
+  [ -n "$(find "$file.checked" -mmin -1 2>/dev/null)" ] && return
+  mkdir -p "$budget_cache" && touch "$file.checked" || return
+  (
+    # An empty result means the last query failed
+    perl -e 'alarm shift; exec @ARGV' "$timeout" /bin/zsh $shell_option "$budget_query" "$provider" >"$file.tmp" ||
+      : >"$file.tmp"
+    mv "$file.tmp" "$file.json"
+  ) </dev/null >/dev/null 2>&1 &
+}
+
+budget_part() {
+  local name=$1 file="$budget_cache/$2.json" spend limit amount pct color
+  if [ ! -f "$file" ]; then printf '%s%s checking…\033[0m' "$dim" "$name"; return; fi
+  read -r spend limit < <(jq -r '[.spend, (.max_budget // "")] | @tsv' "$file" 2>/dev/null)
+  if [ -z "$spend" ]; then printf '%s%s unavailable\033[0m' "$dim" "$name"; return; fi
+  amount=$(printf '%.2f' "$spend" | sed -e 's/0*$//' -e 's/\.$//')
+  pct=$(awk -v s="$spend" -v l="$limit" 'BEGIN { if (l > 0) printf "%d", s / l * 100 + 0.5 }')
+  if [ -z "$pct" ]; then pct="—" color=$dim
+  else color=$(percent_color "$pct") pct+="%"; fi
+  printf '%s%s \033[1m%s$%s%s:%s%s\033[0m' "$dim" "$name" "$(rgb eeeeef)" "$amount" "$dim" "$color" "$pct"
+}
+
+budget_line=""
+if [ -f "$budget_query" ]; then
+  refresh_budget gocode 20 -f
+  refresh_budget cursor 12
+  budget_line="$(budget_part GoCode gocode)${dim} • \033[0m$(budget_part Cursor cursor)"
+fi
+
 printf '%s' "${parts[*]}"
 if [ ${#usage_parts[@]} -gt 0 ]; then
   usage_line=$(printf '%s · ' "${usage_parts[@]}")
   printf '\n%s' "${usage_line% · }"
 fi
+[ -n "$budget_line" ] && printf '\n%b' "$budget_line"
 exit 0

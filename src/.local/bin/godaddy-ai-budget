@@ -1,3 +1,5 @@
+#!/bin/zsh
+# Print GoCode or Cursor spend and budget as JSON: godaddy-ai-budget gocode|cursor
 set +x
 setopt pipefail
 

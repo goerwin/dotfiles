@@ -16,13 +16,33 @@ These `git pull --ff-only` first. Add `NO_UPDATE=1` to install the local
 checkout as is, uncommitted changes included (`--no-update` when running a
 `bin/` script directly).
 
-## Codex usage footer
+## GoDaddy AI usage
 
-`make install` enables the experimental **Custom status line** on Codex CLI
-installs that have Python 3.9 or later. Restart Codex to see the current thread
-details above the GoCode and Cursor spend and budget percentages. The local MCP
-provider runs the [same budget query as Herdr](src/.config/herdr-app/README.md#godaddy-ai-usage)
-once a minute and uses the same local credentials.
+`~/.local/bin/godaddy-ai-budget gocode|cursor` prints the current spend and
+budget as JSON. GoCode shows the key's spend and `max_budget` when the key has
+a budget. Otherwise it reads the key owner's spend and budget. Cursor uses the
+individual team usage limit. GoCode uses the existing local `GOCODE_API_KEY`
+and `GOCODE_BASE_URL`.
+
+Set up Cursor in your local `~/.zshenv` using the usage dashboard in Chrome:
+
+```zsh
+# CURSOR_TEAM_ID: copy teamId from the usage-summary request in DevTools > Network.
+export CURSOR_TEAM_ID='…'
+# CURSOR_SESSION: copy WorkosCursorSessionToken from DevTools > Application > Cookies > cursor.com.
+export CURSOR_SESSION='…'
+```
+
+Codex, Claude Code and [Herdr](src/.config/herdr-app/README.md#godaddy-ai-usage)
+each run it on their own, at most once a minute, and show
+`GoCode $366.49:46% • Cursor $201:40%`:
+
+- **Codex:** `make install` enables the experimental **Custom status line** on
+  Codex CLI installs that have Python 3.9 or later. Restart Codex to see the
+  budgets below the current thread details.
+- **Claude Code:** the status line shows the budgets on their own row. It
+  refreshes them in the background and caches the result in
+  `~/.cache/claude-statusline`.
 
 ## Homebrew
 
