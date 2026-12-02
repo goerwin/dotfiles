@@ -13,7 +13,12 @@ export default class OpenCursor extends View {
     cx.spawn(async () => {
       try {
         if (!folder) throw new Error('No selected space folder is available.');
-        const result = await exec('/usr/bin/open', ['-a', 'Cursor', folder]);
+        // Cursor's bundle ID, which survived its rename to Grok Build.
+        const result = await exec('/usr/bin/open', [
+          '-b',
+          'com.todesktop.230313mzl4w4u92',
+          folder,
+        ]);
         if (result.code !== 0) {
           throw new Error(
             result.stderr.trim() || `open exited with code ${result.code}`,

@@ -57,8 +57,6 @@ brew "cameroncooke/axe/axe", trusted: true
 cask "claude-code"
 # OpenAI's coding agent that runs in your terminal
 cask "codex"
-# Command-line agent for Cursor
-cask "cursor-cli"
 # Graphically shows disk usage within a file system
 cask "grandperspective"
 # Write, edit, and chat about your code with AI

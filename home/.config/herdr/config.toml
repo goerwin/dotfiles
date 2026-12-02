@@ -20,7 +20,7 @@ delivery = "system"
 [[keys.command]]
 key = "cmd+shift+o"
 type = "shell"
-command = 'worktree_path=$(git rev-parse --show-toplevel) && open -a Cursor "$worktree_path"'
+command = 'worktree_path=$(git rev-parse --show-toplevel) && open -b com.todesktop.230313mzl4w4u92 "$worktree_path"'
 description = "Open worktree in Cursor"
 
 [[keys.command]]
