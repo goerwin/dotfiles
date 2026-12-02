@@ -57,12 +57,12 @@ brew "cameroncooke/axe/axe", trusted: true
 cask "claude-code"
 # OpenAI's coding agent that runs in your terminal
 cask "codex"
-# Write, edit, and chat about your code with AI
-cask "cursor"
 # Command-line agent for Cursor
 cask "cursor-cli"
 # Graphically shows disk usage within a file system
 cask "grandperspective"
+# Write, edit, and chat about your code with AI
+cask "grok-build-app"
 # Desktop automation application
 cask "hammerspoon"
 # Tool to control external monitor brightness & volume
