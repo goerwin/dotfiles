@@ -8,6 +8,7 @@
       "type": "anthropic"
     }
   ],
+  "defaultModel" : "codex:gpt-6-luna",
   "defaultEffort": "low",
   "models": [
     {
