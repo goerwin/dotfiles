@@ -93,9 +93,22 @@ echo "\n📂 Copying dotfiles → $homeDir"
 sync_files build/home "$homeDir" "$manifestDir/home.txt" || exit 1
 
 if command -v codex &>/dev/null && command -v python3 &>/dev/null; then
-  python3 bin/install-codex-statusline.py "$homeDir/.codex/godaddy-usage-statusline.py"
-  print -r -- "  ✅ Codex GoDaddy AI status line"
+  python3 bin/install-codex-config.py agents/codex-config.toml \
+    "$homeDir/.codex/godaddy-usage-statusline.py"
+  print -r -- "  ✅ Codex settings"
 fi
+
+# Repo keys win; keys Claude Code saved itself are kept.
+claudeSettings="$homeDir/.claude/settings.json"
+claudeSettingsTemp=$(mktemp)
+if [[ -f "$claudeSettings" ]]; then
+  jq -s '.[0] * .[1]' "$claudeSettings" agents/claude-settings.json >"$claudeSettingsTemp"
+else
+  cp agents/claude-settings.json "$claudeSettingsTemp"
+fi
+install -m 644 "$claudeSettingsTemp" "$claudeSettings"
+rm -f "$claudeSettingsTemp"
+print -r -- "  ✅ Claude Code settings"
 
 # Agents have no shared global location, so each links to the repo's AGENTS.md.
 # Edits apply right away, without reinstalling.

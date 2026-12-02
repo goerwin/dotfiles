@@ -23,7 +23,7 @@ checkout as is, uncommitted changes included (`--no-update` when running a
 | `home/`       | `$HOME`, same paths. Skips `README.md`, `tests/` and `.gitignore`. |
 | `generators/` | Generated files added to `home/` at install (`LOCAL_PW` from `.env`) |
 | `editors/`    | VS Code and Cursor `User/` folders                                 |
-| `agents/`     | `AGENTS.md` (linked), skills in `~/.agents/skills`                 |
+| `agents/`     | `AGENTS.md` (linked), skills, and Codex/Claude settings (merged)   |
 | `launchd/`    | `~/Library/LaunchAgents`                                           |
 | `bin/`        | Install scripts, run by `make` or Alfred                           |
 | `lib/`        | Shared install code, also used by the app repos                    |
@@ -52,7 +52,7 @@ each run it on their own, at most once a minute, and show
 `GoCode $366.49:46% • Cursor $201:40%`:
 
 - **Codex:** `make install` enables the experimental **Custom status line** on
-  Codex CLI installs that have Python 3.9 or later. Restart Codex to see the
+  Codex CLI installs that have Python 3.11 or later. Restart Codex to see the
   budgets below the current thread details.
 - **Claude Code:** the status line shows the budgets on their own row. It
   refreshes them in the background and caches the result in

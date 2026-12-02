@@ -1,15 +1,27 @@
-"""Apply the dotfiles' footer settings with Codex's own config writer."""
+"""Apply the dotfiles' Codex settings with Codex's own config writer.
+
+Each setting is written on its own, so keys the dotfiles don't set are kept.
+"""
 
 import asyncio
 from contextlib import suppress
 import json
 from pathlib import Path
 import sys
+import tomllib
 
 SERVER = "godaddy_usage_statusline"
 
 
-async def configure(provider):
+def leaves(table, prefix=""):
+    for key, value in table.items():
+        if isinstance(value, dict):
+            yield from leaves(value, f"{prefix}{key}.")
+        else:
+            yield f"{prefix}{key}", value
+
+
+async def configure(settings, provider):
     process = await asyncio.create_subprocess_exec(
         "codex", "app-server", "--stdio",
         stdin=asyncio.subprocess.PIPE,
@@ -37,7 +49,8 @@ async def configure(provider):
     async def apply_settings():
         await request("initialize", {"clientInfo": {"name": "dotfiles", "version": "1.0"}}, 0)
         await request("initialized")
-        values = {
+        values = dict(leaves(tomllib.loads(settings.read_text())))
+        values |= {
             f"mcp_servers.{SERVER}": {
                 "command": "python3",
                 "args": ["-u", str(provider)],
@@ -52,7 +65,7 @@ async def configure(provider):
         ]
         result = await request("config/batchWrite", {"edits": edits}, 1)
         if result.get("overriddenMetadata"):
-            raise RuntimeError("Another Codex config layer overrides the status line settings")
+            raise RuntimeError("Another Codex config layer overrides these settings")
 
     try:
         await asyncio.wait_for(apply_settings(), timeout=20)
@@ -65,8 +78,9 @@ async def configure(provider):
 
 if __name__ == "__main__":
     try:
-        asyncio.run(configure(Path(sys.argv[1]).resolve(strict=True)))
+        settings, provider = (Path(arg).resolve(strict=True) for arg in sys.argv[1:3])
+        asyncio.run(configure(settings, provider))
     except asyncio.TimeoutError:
-        sys.exit("Could not install the Codex usage status line: app-server timed out")
-    except (OSError, RuntimeError) as error:
-        sys.exit(f"Could not install the Codex usage status line: {error}")
+        sys.exit("Could not apply the Codex settings: app-server timed out")
+    except (OSError, RuntimeError, tomllib.TOMLDecodeError) as error:
+        sys.exit(f"Could not apply the Codex settings: {error}")

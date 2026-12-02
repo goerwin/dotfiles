@@ -5,8 +5,6 @@
   "permissions": {
     "defaultMode": "auto"
   },
-  "model": "opus[1m]",
-  "effortLevel": "high",
   "wheelScrollAccelerationEnabled": false,
   "terminalProgressBarEnabled": true,
   "statusLine": {
@@ -17,6 +15,5 @@
     "figma@claude-plugins-official": false,
     "superpowers@claude-plugins-official": false,
     "swift-lsp@claude-plugins-official": false
-  },
-  "hooks": {}
+  }
 }

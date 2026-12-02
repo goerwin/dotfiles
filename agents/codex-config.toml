@@ -1,7 +1,4 @@
 approvals_reviewer = "auto_review"
-model = "gpt-6.1-sol"
-model_reasoning_effort = "high"
-model_provider = "gocode"
 personality = "pragmatic"
 service_tier = "default"
 approval_policy = "on-request"
@@ -22,17 +19,11 @@ hooks = true
 js_repl = false
 prevent_idle_sleep = true
 
-[model_providers.gocode]
-name = "GoCode"
-base_url = "https://caas-gocode-prod.caas-prod.prod.onkatana.net/v1"
-wire_api = "responses"
-env_key = "GOCODE_API_KEY"
-
 [tui]
 notification_condition = "always"
 notification_method = "auto"
 notifications = true
-status_line = ["model-with-reasoning", "current-dir", "git-branch", "context-used", "context-window-size"]
+status_line = ["model-with-reasoning", "current-dir", "git-branch", "context-used", "five-hour-limit", "weekly-limit", "context-window-size"]
 status_line_use_colors = true
 
 [tui.keymap.composer]
