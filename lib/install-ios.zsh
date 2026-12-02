@@ -13,6 +13,8 @@
 #                     additionally passes BUILD_TIMESTAMP and
 #                     PROVISIONING_PROFILE_EXPIRATION_DATE as build settings
 #                     (for apps that show the profile expiry inside the app)
+#   IOS_PROFILE_RENEW_DAYS  default 3; cached profiles with fewer days left
+#                     are renewed (see ios_renew_profiles)
 # The device UDID must come from IOS_DEVICE_UDID in the environment; installs
 # are always tied to the explicitly chosen device.
 #
@@ -66,6 +68,37 @@ ios_check_device() {
   fi
   print -r -- "iPhone $deviceId ready ($state)"
 }
+
+# Free personal team profiles expire 7 days after Apple issues them, and Xcode
+# reuses the cached one until then, so reinstalling doesn't extend the app's
+# expiry. Deleting a profile that is close to expiring makes the next build
+# fetch a new one. Renewing only near expiry stays clear of the free tier's
+# undocumented limits. Mac (.provisionprofile) profiles are left alone.
+ios_renew_profiles() {
+  local profilesDir="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
+  local renewDays="${IOS_PROFILE_RENEW_DAYS:-3}" settings profile plist appId expiration secondsLeft
+  settings=$(xcodebuild \
+    -project "$IOS_PROJ_PATH" \
+    -scheme "$SCHEME" \
+    -configuration "$CONFIGURATION" \
+    -sdk iphoneos \
+    -showBuildSettings -json 2>/dev/null) || return 1
+  local -a bundleIds=("${(@f)$(jq -r '.[].buildSettings.PRODUCT_BUNDLE_IDENTIFIER // empty' <<< "$settings")}")
+
+  for profile in "$profilesDir"/*.mobileprovision(N); do
+    plist=$(security cms -D -i "$profile" 2>/dev/null) || continue
+    appId=$(plutil -extract Entitlements.application-identifier raw -o - - <<< "$plist" 2>/dev/null) || continue
+    (( ${bundleIds[(Ie)${appId#*.}]} )) || continue
+    expiration=$(plutil -extract ExpirationDate raw -o - - <<< "$plist")
+    secondsLeft=$(( $(date -j -u -f '%Y-%m-%dT%H:%M:%SZ' "$expiration" +%s) - $(date +%s) ))
+    if (( secondsLeft < renewDays * 86400 )); then
+      print -r -- "Renewing profile for ${appId#*.} (expires $expiration)"
+      rm -f -- "$profile"
+    else
+      print -r -- "Profile for ${appId#*.} is valid until $expiration"
+    fi
+  done
+}
 ios_install_app() {
   : "${APP_NAME:?APP_NAME must be set}"
   : "${PROJECT_ROOT:?PROJECT_ROOT must be set}"
@@ -80,6 +113,7 @@ ios_install_app() {
   # Refresh provisioning and signing before installing. A previous build may
   # carry an obsolete identity even when current signing credentials are valid.
   echo "\n🔐 Resolving provisioning profile..."
+  ios_renew_profiles || return 1
   xcodebuild \
     -project "$IOS_PROJ_PATH" \
     -scheme "$SCHEME" \
