@@ -6,7 +6,12 @@
     "useIgnoreFile": true
   },
   "files": {
-    "ignoreUnknown": false
+    "ignoreUnknown": false,
+    "includes": [
+      "**",
+      "!home/.config/herdr-app/mods/tabs-guarded",
+      "!home/.config/herdr-app/mods/pane-guarded"
+    ]
   },
   "formatter": {
     "enabled": true,

@@ -1,45 +1,43 @@
 # Herdr app
 
-Personal shortcuts that use Herdr's native layout, tab bar, and Agents panel.
+Personal Herdr App shortcuts and mods.
 
 <!-- TODO: Revisit these workarounds as upstream improves tab reordering and mod extensibility.
 - Tab drag feedback: https://github.com/herdrdev/herdr-app/issues/382
 - Cloned-mod maintenance: https://github.com/herdrdev/herdr-app/issues/289
 - Native tab-bar extension support: https://github.com/herdrdev/herdr-app/pull/247
+- Native close confirmation: https://github.com/herdrdev/herdr-app/issues/35
 -->
+
+## Close confirmation
+
+Cmd+W (tab), Cmd+Shift+W (pane), and the tab and pane "x" buttons ask before
+closing running work. See [`confirm-close`](mods/confirm-close/README.md).
+
+The buttons need the `main-guarded` layout, a copy of Herdr's `main` that uses
+`tabs-guarded` and `pane-guarded`. Those are copies of Herdr's `tabs` and
+`pane` mods with one change: their close button opens `confirm-close`. Herdr
+doesn't update copies, so compare them with new Herdr versions now and then.
 
 ## Tab shortcuts
 
-- **Cmd+,** moves the active tab one position left.
-- **Cmd+.** moves it one position right.
-- Moving stops at either end and keeps the same tab focused.
+- **Cmd+,** / **Cmd+.** move the active tab one position left / right.
 
-The two small, invisible action mods call Herdr's native `tab.move` command
-and close immediately. Both use the implementation in
-`mods/move-tab-left/main.js` (the right mod links to it). Install both folders
-together and preserve the symlink. The shortcuts work with Herdr's native layout.
-
-Cmd+, replaces the Settings shortcut. Settings is available in the sidebar
-and command palette.
+Both mods share `mods/move-tab-left/main.js` (the right one links to it).
+Cmd+, replaces the Settings shortcut; Settings is still in the sidebar and
+command palette.
 
 ## Install
 
-From the dotfiles repo, run `make install` (or `make install NO_UPDATE=1` to
-use the local checkout). For a custom `$HERDR_APP_HOME`, copy this directory's
-contents there instead.
-
-Use Herdr's native layout:
+From the dotfiles repo, run `make install`. For a custom `$HERDR_APP_HOME`,
+copy this directory's contents there instead. Then pick the layout:
 
 ```sh
-herdr-app do layout.switch --name main
+herdr-app do layout.switch --name main-guarded
 ```
 
 In the Agents sidebar, open the sort menu next to **Agents** and choose
-**Grouped by space**. This replaces status headings (Idle, Done, Working,
-Needs you) with space names and groups agents by space instead of priority.
-Herdr remembers the layout and grouping; runtime state is not tracked here.
-
-The existing `confirm-close` and `open-cursor` mods remain separate shortcuts.
+**Grouped by space**. Herdr remembers the layout and grouping.
 
 ## GoDaddy AI usage
 
@@ -61,6 +59,10 @@ After installation:
 ```sh
 herdr-app check ~/.config/herdr-app/mods/move-tab-left
 herdr-app check ~/.config/herdr-app/mods/move-tab-right
+herdr-app check ~/.config/herdr-app/mods/confirm-close
+herdr-app check ~/.config/herdr-app/mods/confirm-close-pane
+herdr-app check ~/.config/herdr-app/mods/tabs-guarded
+herdr-app check ~/.config/herdr-app/mods/pane-guarded
 herdr-app check ~/.config/herdr-app/mods/godaddy-ai
 herdr-app status
 ```

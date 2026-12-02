@@ -28,7 +28,7 @@
     "cmd-n": "space.new",
     "cmd-d": "pane.split:right",
     "cmd-shift-d": "pane.split:down",
-    "cmd-shift-w": "pane.close",
+    "cmd-shift-w": "mod.open:confirm-close-pane",
     "cmd-shift-enter": "pane.zoom",
     "cmd-alt-left": "pane.go:left",
     "cmd-alt-right": "pane.go:right",

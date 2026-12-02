@@ -6,6 +6,7 @@ import { div, View } from 'gpui-kit';
 import {
   closeOverlay,
   exec,
+  focused,
   notify,
   openOverlay,
   panes,
@@ -15,7 +16,12 @@ import {
   terminals,
   theme,
 } from 'herdr';
-import { runningWork, tabTerminals, targetTab } from './processes.js';
+import {
+  runningWork,
+  tabTerminals,
+  targetPane,
+  targetTab,
+} from './processes.js';
 
 export default class ConfirmClose extends View {
   init(_props, cx) {
@@ -40,28 +46,17 @@ export default class ConfirmClose extends View {
       return;
     }
 
-    const target = targetTab(spaces(), props()?.tab);
-    if (!target) {
+    this.target = findTarget(props() ?? {});
+    if (!this.target) {
       notify({
-        title: 'Close tab',
-        body: 'No matching tab is open.',
+        title: 'Close',
+        body: 'No matching tab or pane is open.',
         level: 'warning',
       });
       this.cancel();
       return;
     }
-    this.target = {
-      id: target.tab.id,
-      name: target.tab.name,
-      space: target.space.id,
-      spaceName: target.space.name,
-      machine: target.space.machine,
-      last: target.space.tabs.length === 1,
-    };
-    const records = tabTerminals(
-      panes().filter((pane) => pane.tab === this.target.id),
-      terminals(),
-    );
+    const records = tabTerminals(this.targetPanes(), terminals());
     cx.spawn(async (cx) => {
       let listing = null;
       if (
@@ -91,18 +86,16 @@ export default class ConfirmClose extends View {
       const currentTab = currentSpace.tabs.find(
         (tab) => tab.id === this.target.id,
       );
-      const currentPanes = panes().filter(
-        (pane) => pane.tab === this.target.id,
-      );
+      const currentPanes = this.targetPanes();
       this.target.last = currentSpace.tabs.length === 1;
       this.work =
-        currentPanes.length === currentTab.panes
+        currentPanes.length === (this.target.pane ? 1 : currentTab.panes)
           ? runningWork(tabTerminals(currentPanes, terminals()), listing)
           : ['Terminal information is incomplete'];
       if (!this.work.length) {
         closeOverlay(this.overlay);
         // Keep Herdr's existing last-tab / space-close confirmation.
-        run('tab.close', { id: this.target.id });
+        this.closeTarget();
         return;
       }
       // Only mount a dialog after inspection; the shortcut's tiny, frameless
@@ -123,12 +116,33 @@ export default class ConfirmClose extends View {
     });
   }
 
-  targetExists() {
-    return spaces().some(
-      (space) =>
-        space.id === this.target?.space &&
-        space.tabs.some((tab) => tab.id === this.target.id),
+  targetPanes() {
+    return panes().filter((pane) =>
+      this.target.pane
+        ? pane.pane === this.target.pane
+        : pane.tab === this.target.id,
     );
+  }
+
+  targetExists() {
+    return (
+      spaces().some(
+        (space) =>
+          space.id === this.target?.space &&
+          space.tabs.some((tab) => tab.id === this.target.id),
+      ) &&
+      (!this.target.pane ||
+        panes().some(
+          (pane) =>
+            pane.pane === this.target.pane && pane.tab === this.target.id,
+        ))
+    );
+  }
+
+  closeTarget(confirmed) {
+    if (this.target.pane) run('pane.close', { pane: this.target.pane });
+    else if (confirmed === undefined) run('tab.close', { id: this.target.id });
+    else run('tab.close', { id: this.target.id, confirmed });
   }
 
   cancel() {
@@ -149,12 +163,13 @@ export default class ConfirmClose extends View {
     const space = spaces().find((item) => item.id === this.target?.space);
     const confirmed = space?.tabs.length !== 1 || this.target.last;
     this.cancel();
-    if (exists) run('tab.close', { id: this.target.id, confirmed });
+    if (exists) this.closeTarget(confirmed);
   }
 
   render() {
     if (this.phase !== 'confirm') return div();
     const t = theme();
+    const kind = this.target.pane ? 'pane' : 'tab';
     const button = (id, text, action, primary = false) =>
       div()
         .id(id)
@@ -183,7 +198,7 @@ export default class ConfirmClose extends View {
         else return;
         cx.stop_propagation();
       })
-      .child(div().text_size(16).font_semibold().child('Close tab?'))
+      .child(div().text_size(16).font_semibold().child(`Close ${kind}?`))
       .child(
         v_flex()
           .flex_1()
@@ -191,14 +206,14 @@ export default class ConfirmClose extends View {
           .gap(6)
           .overflow_y_scrollbar()
           .child(
-            `Closing “${this.target.name}” in “${this.target.spaceName}” will stop running work:`,
+            `Closing ${kind} “${this.target.name}” in “${this.target.spaceName}” will stop running work:`,
           )
           .children(
             this.work.map((work) =>
               div().text_color(t.muted).child(`• ${work}`),
             ),
           )
-          .when(this.target.last, (element) =>
+          .when(this.target.last && !this.target.pane, (element) =>
             element.child(
               div()
                 .mt(6)
@@ -215,11 +230,32 @@ export default class ConfirmClose extends View {
           .child(
             button(
               'confirm-tab-close',
-              'Close tab',
+              `Close ${kind}`,
               () => this.confirm(),
               true,
             ),
           ),
       );
   }
+}
+
+// `pane` (or `scope: "pane"` for the focused pane) closes one pane; otherwise
+// `tab` (default: the active tab) closes a whole tab.
+function findTarget(request) {
+  const paneScope = request.scope === 'pane' || request.pane !== undefined;
+  const found = paneScope
+    ? targetPane(spaces(), panes(), request.pane ?? focused()?.pane)
+    : targetTab(spaces(), request.tab);
+  if (!found) return null;
+  // Closing a tab's only pane closes the tab, so use the tab rules.
+  const pane = found.tab.panes > 1 ? found.pane : null;
+  return {
+    id: found.tab.id,
+    name: pane ? pane.name || pane.program?.name || pane.title : found.tab.name,
+    pane: pane?.pane ?? null,
+    space: found.space.id,
+    spaceName: found.space.name,
+    machine: found.space.machine,
+    last: found.space.tabs.length === 1,
+  };
 }

@@ -135,6 +135,7 @@ async function harness({
   terminal = agent,
   props = { overlay: 'dialog' },
   execute,
+  setup,
 } = {}) {
   const state = {
     spaces: [
@@ -151,7 +152,9 @@ async function harness({
     ],
     panes: [{ pane: 'p1', tab: 't1', terminal: 'a1' }],
     terminals: [terminal],
+    focused: { space: 's1', tab: 't1', pane: 'p1' },
   };
+  setup?.(state);
   const calls = {
     run: [],
     close: [],
@@ -166,6 +169,7 @@ async function harness({
   const normalize = (value) => JSON.parse(JSON.stringify(value));
   const api = {
     props: () => currentProps,
+    focused: () => state.focused,
     spaces: () => state.spaces,
     panes: () => state.panes,
     terminals: () => state.terminals,
@@ -403,4 +407,65 @@ test('dismissing the dialog also removes its invisible shortcut copy', async () 
   assert.equal(h.instance.cancelled, true);
   assert.deepEqual(h.calls.run, []);
   assert.deepEqual(h.calls.close, ['confirmation-dialog', 'dialog']);
+});
+
+// Tab t1 holds the busy pane p1 (an agent) and an idle shell pane p2.
+const split = (state) => {
+  state.spaces[0].tabs[0].panes = 2;
+  state.panes.push({ pane: 'p2', tab: 't1', terminal: 'a2' });
+  state.terminals.push({ ...shell, address: 'a2' });
+};
+
+test('pane scope asks before closing a busy focused pane, then closes only that pane', async () => {
+  const h = await harness({
+    props: { overlay: 'dialog', scope: 'pane' },
+    setup: split,
+  });
+  await h.drain();
+  assert.equal(h.dialog.phase, 'confirm');
+  assert.deepEqual(h.calls.open[0].props.confirmation.work, ['Codex']);
+  h.dialog.confirm();
+  assert.deepEqual(h.calls.run, [['pane.close', { pane: 'p1' }]]);
+});
+
+test('an idle pane closes at once even when another pane in its tab is busy', async () => {
+  const h = await harness({
+    props: { overlay: 'dialog', pane: 'p2' },
+    setup: split,
+  });
+  await h.drain();
+  assert.deepEqual(h.calls.open, []);
+  assert.deepEqual(h.calls.run, [['pane.close', { pane: 'p2' }]]);
+});
+
+test("a tab's only pane uses the tab rules, keeping native last-tab confirmation", async () => {
+  const h = await harness({
+    terminal: shell,
+    props: { overlay: 'dialog', scope: 'pane' },
+  });
+  await h.drain();
+  assert.deepEqual(h.calls.run, [['tab.close', { id: 't1' }]]);
+});
+
+test('a pane that closed while the dialog was open is not closed again', async () => {
+  const h = await harness({
+    props: { overlay: 'dialog', scope: 'pane' },
+    setup: split,
+  });
+  await h.drain();
+  h.state.panes.shift();
+  h.dialog.confirm();
+  assert.deepEqual(h.calls.run, []);
+});
+
+test('an explicit tab from a close button targets that tab, not the active one', async () => {
+  const h = await harness({
+    props: { overlay: 'dialog', tab: 't2' },
+    setup: (state) =>
+      state.panes.push({ pane: 'p3', tab: 't2', terminal: 'a1' }),
+  });
+  await h.drain();
+  assert.deepEqual(h.calls.open[0].props.confirmation.work, ['Codex']);
+  h.dialog.confirm();
+  assert.deepEqual(h.calls.run, [['tab.close', { id: 't2', confirmed: true }]]);
 });

@@ -12,6 +12,17 @@ export function targetTab(spaces, requested) {
   return null;
 }
 
+export function targetPane(spaces, panes, requested) {
+  if (typeof requested !== 'string' || !requested) return null;
+  const pane = panes.find((item) => item.pane === requested);
+  if (!pane) return null;
+  for (const space of spaces) {
+    const tab = space.tabs.find((item) => item.id === pane.tab);
+    if (tab) return { space, tab, pane };
+  }
+  return null;
+}
+
 export function tabTerminals(panes, terminals) {
   const selected = new Map();
   for (const pane of panes) {
