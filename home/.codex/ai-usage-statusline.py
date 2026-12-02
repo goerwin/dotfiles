@@ -27,6 +27,8 @@ PROVIDERS = (
 QUERY = Path.home() / ".local/bin/ai-budget"
 # The query's exit code for a provider without credentials, which is hidden.
 NOT_SET_UP = 78
+REFRESH_SECONDS = 60
+NOT_SET_UP_REFRESH_SECONDS = 30 * 60
 # Budget colors from Herdr's Graphite theme.
 HERDR_COLORS = {
     "dim": "#696a6d",
@@ -64,23 +66,25 @@ def query_budget(provider, shell_options, timeout):
 class Budgets:
     def __init__(self, executor):
         self.executor = executor
-        self.refresh_at = 0
+        self.refresh_at = {}
         self.pending = {}
         self.values = {}
 
     def read(self):
+        now = time.monotonic()
         for name, request in list(self.pending.items()):
             if request.done():
-                self.values[name] = request.result()
+                value = self.values[name] = request.result()
                 del self.pending[name]
+                if value == NOT_SET_UP:
+                    self.refresh_at[name] = now + NOT_SET_UP_REFRESH_SECONDS
 
-        now = time.monotonic()
-        if not self.pending and now >= self.refresh_at:
-            self.refresh_at = now + 60
-            self.pending = {
-                name: self.executor.submit(query_budget, provider, options, timeout)
-                for name, provider, options, timeout in PROVIDERS
-            }
+        for name, provider, options, timeout in PROVIDERS:
+            if name not in self.pending and now >= self.refresh_at.get(name, 0):
+                self.refresh_at[name] = now + REFRESH_SECONDS
+                self.pending[name] = self.executor.submit(
+                    query_budget, provider, options, timeout
+                )
         return self.values
 
 

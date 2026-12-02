@@ -3,8 +3,10 @@ import { div, View } from 'gpui-kit';
 import { checking, exec, home, run, settings, theme, window } from 'herdr';
 
 const refreshInterval = 60_000;
-// The query's exit code for a provider without credentials, which is hidden.
+// The query's exit code for a provider without credentials, which is hidden
+// and checked again less often.
 const notSetUp = 78;
+const notSetUpRefreshInterval = 30 * 60_000;
 // This mod's block in layouts/main-custom.json, and its width there.
 const block = 'ai-budget';
 const width = 312;
@@ -49,6 +51,7 @@ export default class AIBudget extends View {
       status: 'checking…',
       amount: '',
       percent: null,
+      checkAt: 0,
     }));
     this.waiting = false;
     this.refreshing = false;
@@ -69,6 +72,7 @@ export default class AIBudget extends View {
       try {
         await Promise.all(
           this.budgets.map(async (budget) => {
+            if (Date.now() < budget.checkAt) return;
             let status = 'unavailable';
             try {
               const result = await exec(
@@ -81,6 +85,7 @@ export default class AIBudget extends View {
                 status = null;
               } else if (result.code === notSetUp) {
                 status = 'hidden';
+                budget.checkAt = Date.now() + notSetUpRefreshInterval;
               }
             } catch {
               // Command and parsing errors leave this provider unavailable.

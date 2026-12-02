@@ -115,13 +115,14 @@ usage_parts=()
 # GoCode and Cursor budgets, e.g. "GoCode $366.49:46% • Cursor $201:40%".
 # The query can take seconds, so it runs in the background at most once a minute
 # and the status line shows the last cached result. A provider without
-# credentials (exit 78) is hidden.
+# credentials (exit 78) is hidden and checked again only every 30 minutes.
 budget_query="$HOME/.local/bin/ai-budget"
 budget_cache="${XDG_CACHE_HOME:-$HOME/.cache}/claude-statusline"
 
 refresh_budget() {
-  local provider=$1 timeout=$2 shell_option=$3 file="$budget_cache/$1"
-  [ -n "$(find "$file.checked" -mmin -1 2>/dev/null)" ] && return
+  local provider=$1 timeout=$2 shell_option=$3 file="$budget_cache/$1" minutes=1
+  [ "$(cat "$file.json" 2>/dev/null)" = off ] && minutes=30
+  [ -n "$(find "$file.checked" -mmin -$minutes 2>/dev/null)" ] && return
   mkdir -p "$budget_cache" && touch "$file.checked" || return
   (
     # An empty result means the last query failed; "off" means not set up.
