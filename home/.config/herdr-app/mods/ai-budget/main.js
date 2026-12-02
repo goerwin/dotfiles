@@ -1,10 +1,13 @@
 import { h_flex } from 'gpui-base';
 import { div, View } from 'gpui-kit';
-import { checking, exec, home, settings, theme, window } from 'herdr';
+import { checking, exec, home, run, settings, theme, window } from 'herdr';
 
 const refreshInterval = 60_000;
 // The query's exit code for a provider without credentials, which is hidden.
 const notSetUp = 78;
+// This mod's block in layouts/main-custom.json, and its width there.
+const block = 'ai-budget';
+const width = 312;
 const providers = [
   { id: 'gocode', name: 'GoCode', shellOptions: ['-f'], timeout: 20_000 },
   { id: 'cursor', name: 'Cursor', shellOptions: [], timeout: 12_000 },
@@ -86,6 +89,16 @@ export default class AIBudget extends View {
             cx.notify();
           }),
         );
+        // Collapse the block when every provider is hidden. Resizing to 0 keeps
+        // this mod running (a hidden block's mod doesn't start on launch), and
+        // Herdr remembers the size across restarts.
+        const px = this.budgets.some((budget) => budget.status !== 'hidden')
+          ? width
+          : 0;
+        if (px !== this.px) {
+          this.px = px;
+          run('layout.resize', { id: block, px });
+        }
       } finally {
         this.refreshing = false;
       }
