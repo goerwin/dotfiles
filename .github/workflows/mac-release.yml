@@ -40,12 +40,12 @@ jobs:
     env:
       TAG: ${{ inputs.tag }}
       APP_NAME: ${{ inputs.app-name }}
-      DOTFILES_DIR: ${{ runner.temp }}/dotfiles
     steps:
       - name: Check the tag
         env:
           PUBLISH: ${{ inputs.publish }}
         run: |
+          echo "DOTFILES_DIR=$RUNNER_TEMP/dotfiles" >> "$GITHUB_ENV"
           if [[ -z "$TAG" ]]; then
             [[ "$PUBLISH" != true ]] || { echo "Publishing needs a tag." >&2; exit 1; }
             echo "VERSION=0.0.0" >> "$GITHUB_ENV"
