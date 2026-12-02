@@ -57,8 +57,9 @@ Each app repository needs these secrets:
 | `MAC_APP_CERTIFICATE`                   | Its name, like `Apple Development: Name (TEAMID)`         |
 | `SPARKLE_PRIVATE_KEY`                   | The EdDSA key for `SUPublicEDKey`, shared by all the apps |
 
-Sparkle's `generate_keys --account keyremapper -x key.txt` exports the Sparkle
-key from the login keychain.
+`lib/mac-release/set-secrets.zsh <owner/repo> [sparkle-key-file]` sets them
+from this Mac: it exports the certificate from the login keychain and takes the
+Sparkle key from the file (`generate_keys -x` exports it) or the keychain.
 
 ## Homebrew
 
