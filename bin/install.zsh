@@ -97,6 +97,11 @@ for entry in ./src/*; do
   esac
 done
 
+if command -v codex &>/dev/null && command -v python3 &>/dev/null; then
+  python3 bin/install-codex-statusline.py "$homeDir/.codex/godaddy-usage-statusline.py"
+  print -r -- "  ✅ Codex GoDaddy AI status line"
+fi
+
 # Agents have no shared global location, so each links to the repo's AGENTS.md.
 # Edits apply right away, without reinstalling.
 agentsFile="$PWD/src/AGENTS.md"

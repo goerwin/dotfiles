@@ -16,6 +16,14 @@ These `git pull --ff-only` first. Add `NO_UPDATE=1` to install the local
 checkout as is, uncommitted changes included (`--no-update` when running a
 `bin/` script directly).
 
+## Codex usage footer
+
+`make install` enables the experimental **Custom status line** on Codex CLI
+installs that have Python 3.9 or later. Restart Codex to see the current thread
+details above the GoCode and Cursor spend and budget percentages. The local MCP
+provider runs the [same budget query as Herdr](src/.config/herdr-app/README.md#godaddy-ai-usage)
+once a minute and uses the same local credentials.
+
 ## Homebrew
 
 ```sh

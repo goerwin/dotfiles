@@ -1,0 +1,209 @@
+"""Render the Codex context and GoDaddy AI budgets as a local MCP status line."""
+
+from concurrent.futures import ThreadPoolExecutor
+import json
+import math
+import os
+from pathlib import Path
+import subprocess
+import sys
+import time
+
+URI = "ui://godaddy-usage-statusline/footer"
+STATE_KEY = "com.openai/codex-statusline-state"
+TOOL = {
+    "name": "statusline",
+    "title": "GoDaddy AI usage",
+    "description": "Show the current Codex context and GoCode and Cursor budgets.",
+    "inputSchema": {"type": "object", "properties": {}},
+    "_meta": {
+        "openai/ui": {"entrypoints": [{"type": "statusline", "resourceUri": URI}]}
+    },
+}
+PROVIDERS = (
+    ("GoCode", "gocode", ("-f",), 20),
+    ("Cursor", "cursor", (), 12),
+)
+QUERY = Path.home() / ".config/herdr-app/mods/godaddy-ai/query.zsh"
+
+
+def query_budget(provider, shell_options, timeout):
+    env = os.environ.copy()
+    env["PATH"] = f"{env.get('PATH') or os.defpath}:/opt/homebrew/bin:/usr/local/bin"
+    try:
+        result = subprocess.run(
+            ["/bin/zsh", *shell_options, str(QUERY), provider],
+            env=env,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            check=True,
+            timeout=timeout,
+        )
+        budget = json.loads(result.stdout)
+        spend, limit = budget["spend"], budget["max_budget"]
+        if not math.isfinite(spend) or (limit is not None and not math.isfinite(limit)):
+            return None
+        return spend, limit
+    except (OSError, subprocess.SubprocessError, ValueError, TypeError, KeyError):
+        return None
+
+
+class Budgets:
+    def __init__(self, executor):
+        self.executor = executor
+        self.refresh_at = 0
+        self.pending = {}
+        self.values = {}
+
+    def read(self):
+        for name, request in list(self.pending.items()):
+            if request.done():
+                self.values[name] = request.result()
+                del self.pending[name]
+
+        now = time.monotonic()
+        if not self.pending and now >= self.refresh_at:
+            self.refresh_at = now + 60
+            self.pending = {
+                name: self.executor.submit(query_budget, provider, options, timeout)
+                for name, provider, options, timeout in PROVIDERS
+            }
+        return self.values
+
+
+def git_branch(cwd):
+    try:
+        result = subprocess.run(
+            ["git", "-C", cwd, "symbolic-ref", "--quiet", "--short", "HEAD"],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            encoding="utf-8",
+            errors="replace",
+            check=True,
+            timeout=0.2,
+        )
+        return result.stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def text(value, color):
+    return {"type": "text", "props": {"color": color}, "children": [value]}
+
+
+def budget_label(name, values):
+    if name not in values:
+        return text(f"{name} checking…", "status-metadata")
+    if values[name] is None:
+        return text(f"{name} unavailable", "status-metadata")
+
+    spend, limit = values[name]
+    amount = f"{spend:.2f}".rstrip("0").rstrip(".")
+    percent = math.floor(spend / limit * 100 + 0.5) if limit and limit > 0 else None
+    if percent is None:
+        color, usage = "status-usage", "$" + amount
+    else:
+        color = "red" if percent >= 90 else "yellow" if percent >= 70 else "green"
+        usage = f"${amount} · {percent}%"
+    return text(f"{name} {usage}", color)
+
+
+def context_window(size):
+    for scale, suffix in ((1_000_000, "M"), (1_000, "K")):
+        if size >= scale:
+            compact = f"{size / scale:.1f}".removesuffix(".0")
+            return f"{compact}{suffix} window"
+    return f"{size} window"
+
+
+def footer(state, budgets):
+    thread = state.get("thread", {})
+    model = thread.get("model", {})
+    cwd = thread.get("workspace", {}).get("cwd")
+    context = thread.get("usage", {}).get("context", {})
+    model_label = model.get("display_name") or "Codex"
+    if effort := model.get("reasoning_level"):
+        model_label += f" {effort}"
+
+    first = [text(model_label, "status-model")]
+    if cwd:
+        home = str(Path.home())
+        display_path = cwd
+        if cwd == home or cwd.startswith(home + "/"):
+            display_path = "~" + cwd[len(home):]
+        first.append(text(display_path, "status-path"))
+        if branch := git_branch(cwd):
+            first.append(text(branch, "status-branch"))
+    if (used := context.get("used_percentage")) is not None:
+        first.append(text(f"Context {used}% used", "status-usage"))
+    if (size := context.get("context_window_size")) is not None:
+        first.append(text(context_window(size), "status-usage"))
+
+    second = [budget_label(name, budgets) for name, *_ in PROVIDERS]
+    children = []
+    for row, separator in ((first, " · "), (second, "  •  ")):
+        if children:
+            children.append("\n")
+        for index, item in enumerate(row):
+            if index:
+                children.append(separator)
+            children.append(item)
+    return {"type": "text", "children": children}
+
+
+def respond(method, params, budgets):
+    if method == "initialize":
+        return {
+            "protocolVersion": "2025-06-18",
+            "capabilities": {"tools": {}, "resources": {}},
+            "serverInfo": {"name": "godaddy-usage-statusline", "version": "1.0"},
+        }
+    if method == "ping":
+        return {}
+    if method == "tools/list":
+        return {"tools": [TOOL]}
+    if method == "tools/call" and params.get("name") == TOOL["name"]:
+        return {"content": [{"type": "text", "text": f"The status line resource is {URI}."}]}
+    if method == "resources/list":
+        return {"resources": [{"name": "footer", "uri": URI, "mimeType": "application/json"}]}
+    if method == "resources/templates/list":
+        return {"resourceTemplates": []}
+    if method == "resources/read" and params.get("uri") == URI:
+        state = params.get("_meta", {}).get(STATE_KEY, {})
+        return {
+            "contents": [{
+                "uri": URI,
+                "mimeType": "application/json",
+                "text": json.dumps(footer(state, budgets.read()), ensure_ascii=False),
+            }]
+        }
+    raise KeyError(method)
+
+
+def main():
+    with ThreadPoolExecutor(max_workers=len(PROVIDERS)) as executor:
+        budgets = Budgets(executor)
+        for line in sys.stdin.buffer:
+            reply = {"jsonrpc": "2.0", "id": None}
+            try:
+                request = json.loads(line)
+                if not isinstance(request, dict) or not isinstance(request.get("method"), str):
+                    reply["error"] = {"code": -32600, "message": "Invalid request"}
+                elif "id" not in request:
+                    continue
+                else:
+                    reply["id"] = request["id"]
+                    reply["result"] = respond(request["method"], request.get("params", {}), budgets)
+            except json.JSONDecodeError:
+                reply["error"] = {"code": -32700, "message": "Parse error"}
+            except KeyError:
+                reply["error"] = {"code": -32601, "message": "Method not found"}
+            except (TypeError, ValueError, AttributeError):
+                reply["error"] = {"code": -32602, "message": "Invalid parameters"}
+            print(json.dumps(reply), flush=True)
+
+
+if __name__ == "__main__":
+    main()
