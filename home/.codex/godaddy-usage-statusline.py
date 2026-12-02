@@ -101,6 +101,46 @@ def text(value, color):
     return {"type": "text", "props": {"color": color}, "children": [value]}
 
 
+def percent_color(percent):
+    if percent >= 90:
+        return HERDR_COLORS["blocked"]
+    if percent >= 70:
+        return HERDR_COLORS["working"]
+    return HERDR_COLORS["done"]
+
+
+def time_left(resets_at):
+    seconds = int(resets_at - time.time())
+    if seconds <= 0:
+        return None
+    days, hours, minutes = seconds // 86400, seconds % 86400 // 3600, seconds % 3600 // 60
+    if days:
+        return f"{days}d{hours}h"
+    return f"{hours}h{minutes}m" if hours else f"{minutes}m"
+
+
+# Plan limits, e.g. "5h:34% (2h10m) · wk:12% (3d4h)", like the Claude Code status line.
+def limit_labels(account):
+    snapshots = account.get("rate_limits") or []
+    snapshot = next((s for s in snapshots if s.get("limit_id") == "codex"), None)
+    snapshot = snapshot or (snapshots[0] if snapshots else {})
+    labels = []
+    for window in (snapshot.get("primary_limit"), snapshot.get("secondary_limit")):
+        if not window:
+            continue
+        minutes = window.get("window_minutes")
+        name = {300: "5h", 10080: "wk"}.get(minutes) or f"{round((minutes or 0) / 60)}h"
+        percent = math.floor(window["used_percent"] + 0.5)
+        value = f":{percent}%"
+        if window.get("resets_at") and (left := time_left(window["resets_at"])):
+            value += f" ({left})"
+        labels.append({
+            "type": "text",
+            "children": [text(name, HERDR_COLORS["foreground"]), text(value, percent_color(percent))],
+        })
+    return labels
+
+
 def budget_label(name, values):
     dim = HERDR_COLORS["dim"]
     if name not in values:
@@ -114,13 +154,7 @@ def budget_label(name, values):
     if percent is None:
         percentage, color = "—", dim
     else:
-        percentage = f"{percent}%"
-        if percent >= 90:
-            color = HERDR_COLORS["blocked"]
-        elif percent >= 70:
-            color = HERDR_COLORS["working"]
-        else:
-            color = HERDR_COLORS["done"]
+        percentage, color = f"{percent}%", percent_color(percent)
     return {
         "type": "text",
         "children": [
@@ -168,9 +202,13 @@ def footer(state, budgets):
     if (size := context.get("context_window_size")) is not None:
         first.append(text(context_window(size), "status-usage"))
 
-    second = [budget_label(name, budgets) for name, *_ in PROVIDERS]
+    limits = limit_labels(state.get("account", {}))
+    budget_row = [budget_label(name, budgets) for name, *_ in PROVIDERS]
     children = []
-    for row, separator in ((first, " · "), (second, text(" • ", HERDR_COLORS["dim"]))):
+    rows = ((first, " · "), (limits, " · "), (budget_row, text(" • ", HERDR_COLORS["dim"])))
+    for row, separator in rows:
+        if not row:
+            continue
         if children:
             children.append("\n")
         for index, item in enumerate(row):
