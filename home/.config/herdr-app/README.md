@@ -46,7 +46,7 @@ The existing `confirm-close` and `open-cursor` mods remain separate shortcuts.
 The `main-godaddy-ai` layout shows one status bar mod with the current spend and
 the rounded percentage of the budget used for GoCode and Cursor, for example
 `GoCode $366.49:46% • Cursor $201:40%`. It runs the shared
-[`godaddy-ai-budget`](../../../README.md#godaddy-ai-usage) script, which also
+[`godaddy-ai-budget`](../../.local/bin/README.md#godaddy-ai-budget) script, which also
 explains the credentials setup. After installing the dotfiles, select the
 layout to show the usage bar:
 
