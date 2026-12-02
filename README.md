@@ -1,51 +1,44 @@
 # Dotfiles
 
-Personal macOS dotfiles: shell, Homebrew packages, window management,
-key remaps, VS Code / Cursor settings, and agent skills.
+Personal macOS dotfiles: shell, Homebrew packages, window management, key
+remaps, editor settings, and agent skills.
 
 ## Install
 
 ```sh
-make install                    # Dotfiles, editor settings, and agent skills
-make install-skills             # Agent skills
+make install                                # Dotfiles, editor settings, and agent skills
+make install-skills                         # Agent skills only
 make install-apps APP=mic-muter             # Local apps; omit APP for all
-make install-apps APP=financer PLATFORM=ios # ios or mac installs only that platform
+make install-apps APP=financer PLATFORM=ios # Only that platform (ios or mac)
 ```
 
-These `git pull --ff-only` first. Add `NO_UPDATE=1` to install the local
-checkout as is, uncommitted changes included (`--no-update` when running a
-`bin/` script directly).
+These run `git pull --ff-only` first. Add `NO_UPDATE=1` to install the local
+checkout as is (`--no-update` when running a `bin/` script directly).
 
 ## Layout
 
-| Folder        | Ends up in                                                         |
-| ------------- | ------------------------------------------------------------------ |
-| `home/`       | `$HOME`, same paths. Skips `README.md`, `tests/` and `.gitignore`. |
-| `generators/` | Generated files added to `home/` at install (`LOCAL_PW` from `.env`) |
-| `editors/`    | VS Code and Cursor `User/` folders                                 |
-| `agents/`     | `AGENTS.md` (linked), skills, and Codex/Claude settings (merged)   |
-| `launchd/`    | `~/Library/LaunchAgents`                                           |
-| `bin/`        | Install scripts, run by `make` or Alfred                           |
-| `lib/`        | Shared install code, also used by the app repos                    |
+| Folder        | Ends up in                                                     |
+| ------------- | -------------------------------------------------------------- |
+| `home/`       | `$HOME`, same paths, minus `README.md`, `tests/`, `.gitignore` |
+| `generators/` | Generated configs added at install (Karabiner, Key Remapper)   |
+| `editors/`    | VS Code and Cursor `User/` folders                             |
+| `agents/`     | `AGENTS.md` (linked), skills, and Codex/Claude settings        |
+| `launchd/`    | `~/Library/LaunchAgents`                                       |
+| `bin/`        | Install scripts, run by `make` or Alfred                       |
+| `lib/`        | Shared install code, also used by the app repos                |
 
 Install removes files it copied before that the repo no longer has.
-
-## GoDaddy AI usage
-
-The status lines in Codex, Claude Code and Herdr show GoCode and Cursor spend.
-Setup: [`godaddy-ai-budget`](home/.local/bin/README.md#godaddy-ai-budget).
 
 ## Homebrew
 
 ```sh
 make save-brew          # Rewrite home/.Brewfile from installed packages
-make install-brew       # Install or upgrade listed packages; keep extras
+make install-brew       # Install or upgrade listed packages
 make install-brew-force # Same, then remove unlisted packages
 ```
 
-Homebrew must be on your PATH (follow its `brew shellenv` instructions on a new
-Mac). Backup drops custom comments and ordering; commit `home/.Brewfile` after
-it. It installs as `~/.Brewfile`, so `brew bundle --global` works anywhere.
+`home/.Brewfile` installs as `~/.Brewfile`, so `brew bundle --global` works
+anywhere. `save-brew` drops custom comments and ordering.
 
 ## Development
 
@@ -56,18 +49,12 @@ make build-skills # Preview built skills in build/skills
 
 ## Skills
 
-Skills live in `agents/skills/`. A `<!-- include: name.md -->` line pulls
-in `agents/skills/shared/name.md`, and installing builds each skill into
-one self-contained file.
+Skills live in `agents/skills/`. A `<!-- include: name.md -->` line pulls in
+`agents/skills/shared/name.md`. All skills are explicit-only and ask before
+pushing or posting to GitHub. Reports go to `~/goerwin-reviews/`.
 
-- `$goerwin-babysit`: take work to a ready state, from implementing and
-  addressing PR feedback through multi-model review rounds and CI to a draft PR
-- `$goerwin-review`: review work by this session or several models, without
-  fixing
+- `$goerwin-babysit`: take work to a draft PR (implement, review rounds, CI)
+- `$goerwin-review`: review work by this session or several models
 - `$goerwin-architecture`: review a codebase or folder for design risks
 - `$goerwin-mutation`: mutation-test a change's tests
-- `$goerwin-handoff`: launch a fresh visible agent
-
-Reports are saved to `~/goerwin-reviews/`. All skills are explicit-only and
-ask before pushing or posting to GitHub. Worktrees and agent sessions are left
-to the agent orchestrator's own instructions.
+- `$goerwin-handoff`: hand off to a fresh, visible agent
