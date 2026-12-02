@@ -78,6 +78,7 @@ bar() {
 # Usage colors from Herdr's Graphite theme, shared by plan limits and AI budgets
 rgb() { printf '\033[38;2;%d;%d;%dm' "0x${1:0:2}" "0x${1:2:2}" "0x${1:4:2}"; }
 dim=$(rgb 696a6d)
+white=$(rgb eeeeef)
 percent_color() {
   if [ "$1" -ge 90 ]; then rgb f0705f; elif [ "$1" -ge 70 ]; then rgb e5c07b; else rgb 76a8ff; fi
 }
@@ -89,14 +90,14 @@ limit_part() {
   color=$(percent_color "$pct")
   left=$([ -n "$reset" ] && fmt_left "$reset")
   case "$usage_style" in
-    used) text="$label $pct% used${left:+ ($left)}" ;;
-    left) text="$label $(( 100 - pct ))% left${left:+ ($left)}" ;;
-    bar) text="$label $(bar "$pct" █ ░) $pct%${left:+ ($left)}" ;;
-    blocks) text="$label $(bar "$pct" ▰ ▱) $pct%${left:+ ($left)}" ;;
-    dots) text="$label $(bar "$pct" ● ○) $pct%${left:+ ($left)}" ;;
-    *) text="$label:$pct%${left:+ ($left)}" ;;
+    used) text=" $pct% used${left:+ ($left)}" ;;
+    left) text=" $(( 100 - pct ))% left${left:+ ($left)}" ;;
+    bar) text=" $(bar "$pct" █ ░) $pct%${left:+ ($left)}" ;;
+    blocks) text=" $(bar "$pct" ▰ ▱) $pct%${left:+ ($left)}" ;;
+    dots) text=" $(bar "$pct" ● ○) $pct%${left:+ ($left)}" ;;
+    *) text=":$pct%${left:+ ($left)}" ;;
   esac
-  printf '%s%s\033[0m' "$color" "$text"
+  printf '%s%s%s%s\033[0m' "$white" "$label" "$color" "$text"
 }
 
 five_pct=$(echo "$input" | jq -r '.rate_limits.five_hour.used_percentage // empty')
@@ -138,7 +139,7 @@ budget_part() {
   pct=$(awk -v s="$spend" -v l="$limit" 'BEGIN { if (l > 0) printf "%d", s / l * 100 + 0.5 }')
   if [ -z "$pct" ]; then pct="—" color=$dim
   else color=$(percent_color "$pct") pct+="%"; fi
-  printf '%s%s \033[1m%s$%s%s:%s%s\033[0m' "$dim" "$name" "$(rgb eeeeef)" "$amount" "$dim" "$color" "$pct"
+  printf '%s%s \033[1m%s$%s%s:%s%s\033[0m' "$dim" "$name" "$white" "$amount" "$dim" "$color" "$pct"
 }
 
 budget_line=""
