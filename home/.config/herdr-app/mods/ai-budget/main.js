@@ -3,6 +3,8 @@ import { div, View } from 'gpui-kit';
 import { checking, exec, home, settings, theme, window } from 'herdr';
 
 const refreshInterval = 60_000;
+// The query's exit code for a provider without credentials, which is hidden.
+const notSetUp = 78;
 const providers = [
   { id: 'gocode', name: 'GoCode', shellOptions: ['-f'], timeout: 20_000 },
   { id: 'cursor', name: 'Cursor', shellOptions: [], timeout: 12_000 },
@@ -74,6 +76,8 @@ export default class AIBudget extends View {
               if (result.code === 0) {
                 Object.assign(budget, usage(JSON.parse(result.stdout)));
                 status = null;
+              } else if (result.code === notSetUp) {
+                status = 'hidden';
               }
             } catch {
               // Command and parsing errors leave this provider unavailable.
@@ -117,7 +121,8 @@ export default class AIBudget extends View {
   render(cx) {
     this.refresh(cx);
     const colors = theme();
-    const children = this.budgets.flatMap((budget, index) => [
+    const shown = this.budgets.filter((budget) => budget.status !== 'hidden');
+    const children = shown.flatMap((budget, index) => [
       ...(index ? [div().text_color(colors.dim).child('•')] : []),
       this.budgetView(budget, colors),
     ]);
@@ -135,7 +140,9 @@ export default class AIBudget extends View {
           .gap(8)
           .text_size(11.8)
           .overflow_hidden()
-          .tooltip(this.budgets.map(plainLabel).join(' • '))
+          .when(shown.length > 0, (el) =>
+            el.tooltip(shown.map(plainLabel).join(' • ')),
+          )
           .children(children),
       );
   }

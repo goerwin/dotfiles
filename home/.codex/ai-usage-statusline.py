@@ -25,6 +25,8 @@ PROVIDERS = (
     ("Cursor", "cursor", (), 12),
 )
 QUERY = Path.home() / ".local/bin/ai-budget"
+# The query's exit code for a provider without credentials, which is hidden.
+NOT_SET_UP = 78
 # Budget colors from Herdr's Graphite theme.
 HERDR_COLORS = {
     "dim": "#696a6d",
@@ -53,6 +55,8 @@ def query_budget(provider, shell_options, timeout):
         if not math.isfinite(spend) or (limit is not None and not math.isfinite(limit)):
             return None
         return spend, limit
+    except subprocess.CalledProcessError as error:
+        return NOT_SET_UP if error.returncode == NOT_SET_UP else None
     except (OSError, subprocess.SubprocessError, ValueError, TypeError, KeyError):
         return None
 
@@ -203,7 +207,11 @@ def footer(state, budgets):
         first.append(text(context_window(size), "status-usage"))
 
     limits = limit_labels(state.get("account", {}))
-    budget_row = [budget_label(name, budgets) for name, *_ in PROVIDERS]
+    budget_row = [
+        budget_label(name, budgets)
+        for name, *_ in PROVIDERS
+        if budgets.get(name) != NOT_SET_UP
+    ]
     children = []
     rows = ((first, " · "), (limits, " · "), (budget_row, text(" • ", HERDR_COLORS["dim"])))
     for row, separator in rows:

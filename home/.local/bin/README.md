@@ -6,7 +6,8 @@
 budget as JSON. GoCode shows the key's spend and `max_budget` when the key has
 a budget. Otherwise it reads the key owner's spend and budget. Cursor uses the
 individual team usage limit. GoCode uses the existing local `GOCODE_API_KEY`
-and `GOCODE_BASE_URL`.
+and `GOCODE_BASE_URL`. A provider without credentials exits with code 78, and the
+status lines hide it, so a machine with neither shows no budgets.
 
 Set up Cursor in your local `~/.zshenv` using the usage dashboard in Chrome:
 

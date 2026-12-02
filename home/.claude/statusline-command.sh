@@ -114,7 +114,8 @@ usage_parts=()
 
 # GoCode and Cursor budgets, e.g. "GoCode $366.49:46% • Cursor $201:40%".
 # The query can take seconds, so it runs in the background at most once a minute
-# and the status line shows the last cached result.
+# and the status line shows the last cached result. A provider without
+# credentials (exit 78) is hidden.
 budget_query="$HOME/.local/bin/ai-budget"
 budget_cache="${XDG_CACHE_HOME:-$HOME/.cache}/claude-statusline"
 
@@ -123,9 +124,13 @@ refresh_budget() {
   [ -n "$(find "$file.checked" -mmin -1 2>/dev/null)" ] && return
   mkdir -p "$budget_cache" && touch "$file.checked" || return
   (
-    # An empty result means the last query failed
-    perl -e 'alarm shift; exec @ARGV' "$timeout" /bin/zsh $shell_option "$budget_query" "$provider" >"$file.tmp" ||
-      : >"$file.tmp"
+    # An empty result means the last query failed; "off" means not set up.
+    perl -e 'alarm shift; exec @ARGV' "$timeout" /bin/zsh $shell_option "$budget_query" "$provider" >"$file.tmp"
+    case $? in
+      0) ;;
+      78) echo off >"$file.tmp" ;;
+      *) : >"$file.tmp" ;;
+    esac
     mv "$file.tmp" "$file.json"
   ) </dev/null >/dev/null 2>&1 &
 }
@@ -133,6 +138,7 @@ refresh_budget() {
 budget_part() {
   local name=$1 file="$budget_cache/$2.json" spend limit amount pct color
   if [ ! -f "$file" ]; then printf '%s%s checking…\033[0m' "$dim" "$name"; return; fi
+  [ "$(cat "$file")" = off ] && return
   read -r spend limit < <(jq -r '[.spend, (.max_budget // "")] | @tsv' "$file" 2>/dev/null)
   if [ -z "$spend" ]; then printf '%s%s unavailable\033[0m' "$dim" "$name"; return; fi
   amount=$(printf '%.2f' "$spend" | sed -e 's/0*$//' -e 's/\.$//')
@@ -146,7 +152,11 @@ budget_line=""
 if [ -f "$budget_query" ]; then
   refresh_budget gocode 20 -f
   refresh_budget cursor 12
-  budget_line="$(budget_part GoCode gocode)${dim} • \033[0m$(budget_part Cursor cursor)"
+  for part in "$(budget_part GoCode gocode)" "$(budget_part Cursor cursor)"; do
+    [ -z "$part" ] && continue
+    [ -n "$budget_line" ] && budget_line+="${dim} • \033[0m"
+    budget_line+=$part
+  done
 fi
 
 printf '%s' "${parts[*]}"
