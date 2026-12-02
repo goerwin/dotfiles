@@ -6,5 +6,5 @@ set -euo pipefail
 
 cd "${0:A:h:h}" || exit 1
 
-brew bundle install --file=src/.Brewfile --upgrade
-install -m 644 src/.Brewfile "$HOME/.Brewfile"
+brew bundle install --file=home/.Brewfile --upgrade
+install -m 644 home/.Brewfile "$HOME/.Brewfile"

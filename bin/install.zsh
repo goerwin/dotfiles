@@ -39,63 +39,58 @@ if [[ ! -d "$homeDir/.zsh/zsh-z" ]]; then
   git clone https://github.com/agkozak/zsh-z.git "$homeDir/.zsh/zsh-z"
 fi
 
-if command -v node &>/dev/null; then
-  generatedKarabinerDestination=".config/karabiner/karabiner.json"
-  node "src/.config/karabiner/_template.ts" >"src/$generatedKarabinerDestination" || exit 1
-  echo "⚙️  $generatedKarabinerDestination generated"
-
-  generatedLocalPwDestination="keyRemapperMac/rules/_localPw.json"
-  node "src/keyRemapperMac/rules/_localPw.ts" >"src/$generatedLocalPwDestination" || exit 1
-  echo "⚙️  $generatedLocalPwDestination generated"
-fi
-
-homeDir=$(cd "$homeDir" && pwd -P)
-echo "\n📂 Copying dotfiles → $homeDir"
-
-# Remove keyRemapper folders first so renamed/deleted files don't linger
-for folder in keyRemapperMac keyRemapperWin; do
-  if [ -d "$homeDir/$folder" ]; then
-    rm -rf "$homeDir/$folder"
-    echo "  🗑️  removed $folder"
-  fi
-done
-
-setopt GLOB_DOTS
-ignoredItems=("vscode-cursor" ".DS_Store" "AGENTS.md")
-capsLockAgentRelativePath="Library/LaunchAgents/local.dotfiles.caps-lock-delay.plist"
-
-recursiveListingFolders=(".local")
-
-installEntry() {
-  local entry="$1"
-  local destination="$2"
-  local file
-
-  rsync -a --exclude='.DS_Store' --exclude='/.agents/skills' \
-    --exclude='__pycache__' --exclude='*.pyc' \
-    --exclude="/$capsLockAgentRelativePath" "$entry" "$destination/" || return 1
-  [[ "${entry:t}" == ".DS_Store" ]] && return 0
-
-  local topLevelFolder="${entry#./src/}"
-  topLevelFolder="${topLevelFolder%%/*}"
-  if (( ${recursiveListingFolders[(Ie)$topLevelFolder]} == 0 )); then
-    print -r -- "  ✅ $destination/${entry:t}"
-    return 0
-  fi
-
-  for file in "$entry"/**/*(ND^/) "$entry"(N^/); do
-    [[ "${file:t}" == ".DS_Store" ]] && continue
-    print -r -- "  ✅ $destination/${entry:t}${file#"$entry"}"
-  done
+# Copies the files of a repo folder into a staging folder, leaving out what
+# git ignores and the notes and tests kept next to the configs.
+stage_files() {
+  local source=$1 stage=$2 file
+  rm -rf "$stage"
+  mkdir -p "$stage"
+  git -C "$source" ls-files --cached --others --exclude-standard \
+    | grep -vE '(^|/)(README\.md|\.gitignore|tests/.*)$' \
+    | while IFS= read -r file; do
+        if [[ -e "$source/$file" || -L "$source/$file" ]]; then print -r -- "$file"; fi
+      done \
+    | rsync -a --files-from=- "$source/" "$stage/"
 }
 
-for entry in ./src/*; do
-  entryName=$(basename "$entry")
-  case " ${ignoredItems[@]} " in
-  *" $entryName "*) echo "  ➖ $entryName" ;;
-  *) installEntry "$entry" "$homeDir" || exit 1 ;;
-  esac
-done
+# Copies a staged folder into destination. Files the previous sync with the
+# same manifest copied but the folder no longer has are removed.
+sync_files() {
+  local source=$1 destination=$2 manifest=$3 file entry folder
+  local -a files previous
+  files=("${(@f)$(cd "$source" && find . -type f -o -type l | sed 's#^\./##' | sort)}")
+  [[ -f "$manifest" ]] && previous=("${(@f)$(<"$manifest")}")
+
+  rsync -a "$source/" "$destination/" || return 1
+  for entry in "$source"/*(DN); do
+    print -r -- "  ✅ $destination/${entry:t}"
+  done
+
+  for file in ${previous:|files}; do
+    [[ -n "$file" && ( -e "$destination/$file" || -L "$destination/$file" ) ]] || continue
+    rm -f "$destination/$file"
+    print -r -- "  🗑️  $destination/$file"
+    folder="$destination/${file:h}"
+    while [[ "$folder" != "$destination" ]] && rmdir "$folder" 2>/dev/null; do
+      folder=${folder:h}
+    done
+  done
+
+  mkdir -p "${manifest:h}"
+  print -rl -- "${files[@]}" >"$manifest"
+}
+
+stage_files home build/home
+mkdir -p build/home/.config/karabiner
+node --env-file-if-exists=.env generators/karabiner/_template.ts \
+  >build/home/.config/karabiner/karabiner.json
+node --env-file-if-exists=.env generators/key-remapper/_localPw.ts \
+  >build/home/keyRemapperMac/rules/_localPw.json
+
+homeDir=$(cd "$homeDir" && pwd -P)
+manifestDir="$homeDir/.local/state/dotfiles"
+echo "\n📂 Copying dotfiles → $homeDir"
+sync_files build/home "$homeDir" "$manifestDir/home.txt" || exit 1
 
 if command -v codex &>/dev/null && command -v python3 &>/dev/null; then
   python3 bin/install-codex-statusline.py "$homeDir/.codex/godaddy-usage-statusline.py"
@@ -104,24 +99,20 @@ fi
 
 # Agents have no shared global location, so each links to the repo's AGENTS.md.
 # Edits apply right away, without reinstalling.
-agentsFile="$PWD/src/AGENTS.md"
+agentsFile="$PWD/agents/AGENTS.md"
 for agentInstructions in .claude/CLAUDE.md .codex/AGENTS.md; do
   mkdir -p "$homeDir/${agentInstructions:h}"
   ln -sfn "$agentsFile" "$homeDir/$agentInstructions"
   print -r -- "  🔗 $homeDir/$agentInstructions → $agentsFile"
 done
 
-[ -d "./src/vscode-cursor" ] && {
-  echo "\n🖥️  Syncing editor settings"
-  for editor in Code Cursor; do
-    editorDir="$homeDir/Library/Application Support/$editor/User"
-    if [ -d "$editorDir" ]; then
-      for entry in ./src/vscode-cursor/*; do
-        installEntry "$entry" "$editorDir" || exit 1
-      done
-    fi
-  done
-}
+echo "\n🖥️  Syncing editor settings"
+stage_files editors build/editors
+for editor in Code Cursor; do
+  editorDir="$homeDir/Library/Application Support/$editor/User"
+  [[ -d "$editorDir" ]] || continue
+  sync_files build/editors "$editorDir" "$manifestDir/${(L)editor}.txt" || exit 1
+done
 
 GOERWIN_SKILLS_HOME="$homeDir" zsh bin/install-skills.zsh --no-update
 
@@ -133,11 +124,11 @@ defaults write com.apple.dt.Xcode IDECustomDerivedDataLocation "$homeDir/Library
 
 # hidutil settings reset after restarts.
 capsLockHelper="$homeDir/.local/bin/caps-lock-delay-fix"
-capsLockAgent="$homeDir/$capsLockAgentRelativePath"
+capsLockAgent="$homeDir/Library/LaunchAgents/local.dotfiles.caps-lock-delay.plist"
 capsLockAgentTemp=$(mktemp)
 trap 'rm -f "$capsLockAgentTemp"' EXIT
 /usr/bin/plutil -insert ProgramArguments.0 -string "$capsLockHelper" \
-  -o "$capsLockAgentTemp" "src/$capsLockAgentRelativePath"
+  -o "$capsLockAgentTemp" launchd/local.dotfiles.caps-lock-delay.plist
 capsLockAgentChanged=0
 if ! cmp -s "$capsLockAgentTemp" "$capsLockAgent"; then
   mkdir -p "${capsLockAgent:h}"

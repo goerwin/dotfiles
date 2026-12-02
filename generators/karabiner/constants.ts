@@ -3,19 +3,6 @@
  * reusable condition arrays, and env-derived values.
  */
 
-// @ts-expect-error - no definitions
-import { fileURLToPath } from 'node:url';
-
-try {
-  // @ts-expect-error - process.loadEnvFile is not defined in the type definitions
-  process.loadEnvFile(fileURLToPath(import.meta.resolve('../../../.env')));
-} catch (error: unknown) {
-  console.warn(
-    "Warning: couldn't load .env file, perhaps it doesn't exist:",
-    (error as Error)?.message,
-  );
-}
-
 // @ts-expect-error - process.env is not defined in the type definitions
 export const LOCAL_PW = process.env.LOCAL_PW;
 

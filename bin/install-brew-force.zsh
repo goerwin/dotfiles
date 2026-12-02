@@ -7,4 +7,4 @@ set -euo pipefail
 cd "${0:A:h:h}" || exit 1
 
 ./bin/install-brew.zsh
-brew bundle cleanup --file=src/.Brewfile --formula --cask --tap --uv --force
+brew bundle cleanup --file=home/.Brewfile --formula --cask --tap --uv --force

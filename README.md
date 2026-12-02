@@ -16,6 +16,20 @@ These `git pull --ff-only` first. Add `NO_UPDATE=1` to install the local
 checkout as is, uncommitted changes included (`--no-update` when running a
 `bin/` script directly).
 
+## Layout
+
+| Folder        | Ends up in                                                         |
+| ------------- | ------------------------------------------------------------------ |
+| `home/`       | `$HOME`, same paths. Skips `README.md`, `tests/` and `.gitignore`. |
+| `generators/` | Generated files added to `home/` at install (`LOCAL_PW` from `.env`) |
+| `editors/`    | VS Code and Cursor `User/` folders                                 |
+| `agents/`     | `AGENTS.md` (linked), skills in `~/.agents/skills`                 |
+| `launchd/`    | `~/Library/LaunchAgents`                                           |
+| `bin/`        | Install scripts, run by `make` or Alfred                           |
+| `lib/`        | Shared install code, also used by the app repos                    |
+
+Install removes files it copied before that the repo no longer has.
+
 ## GoDaddy AI usage
 
 `~/.local/bin/godaddy-ai-budget gocode|cursor` prints the current spend and
@@ -33,7 +47,7 @@ export CURSOR_TEAM_ID='…'
 export CURSOR_SESSION='…'
 ```
 
-Codex, Claude Code and [Herdr](src/.config/herdr-app/README.md#godaddy-ai-usage)
+Codex, Claude Code and [Herdr](home/.config/herdr-app/README.md#godaddy-ai-usage)
 each run it on their own, at most once a minute, and show
 `GoCode $366.49:46% • Cursor $201:40%`:
 
@@ -47,13 +61,13 @@ each run it on their own, at most once a minute, and show
 ## Homebrew
 
 ```sh
-make save-brew          # Rewrite src/.Brewfile from installed packages
+make save-brew          # Rewrite home/.Brewfile from installed packages
 make install-brew       # Install or upgrade listed packages; keep extras
 make install-brew-force # Same, then remove unlisted packages
 ```
 
 Homebrew must be on your PATH (follow its `brew shellenv` instructions on a new
-Mac). Backup drops custom comments and ordering; commit `src/.Brewfile` after
+Mac). Backup drops custom comments and ordering; commit `home/.Brewfile` after
 it. It installs as `~/.Brewfile`, so `brew bundle --global` works anywhere.
 
 ## Development
@@ -65,8 +79,8 @@ make build-skills # Preview built skills in build/skills
 
 ## Skills
 
-Skills live in `src/.agents/skills/`. A `<!-- include: name.md -->` line pulls
-in `src/.agents/skills/shared/name.md`, and installing builds each skill into
+Skills live in `agents/skills/`. A `<!-- include: name.md -->` line pulls
+in `agents/skills/shared/name.md`, and installing builds each skill into
 one self-contained file.
 
 - `$goerwin-babysit`: take work to a ready state, from implementing and

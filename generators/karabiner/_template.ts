@@ -1,7 +1,6 @@
 /**
- *  This file is used to generate the karabiner.json file.
- *  You can run it via node (eg. node _template.ts > karabiner.json)
- *  Use the .env at root to set the LOCAL_PW
+ *  Generates karabiner.json. `make install` writes it to build/home and reads
+ *  LOCAL_PW from the repo's .env.
  *
  *  The config is split across sibling modules:
  *   - constants.ts : global variable names, key maps, condition arrays, env values

@@ -1,21 +1,7 @@
 /**
- *  This file is used to generate the _localPw.json file (Alt + V types LOCAL_PW).
- *  You can run it via node (eg. node _localPw.ts > _localPw.json)
- *  Use the .env at root to set the LOCAL_PW
+ *  Generates keyRemapperMac/rules/_localPw.json (Alt + V types LOCAL_PW).
+ *  `make install` writes it to build/home and reads LOCAL_PW from the repo's .env.
  */
-
-// @ts-expect-error - no definitions
-import { fileURLToPath } from 'node:url';
-
-try {
-  // @ts-expect-error - process.loadEnvFile is not defined in the type definitions
-  process.loadEnvFile(fileURLToPath(import.meta.resolve('../../../.env')));
-} catch (error: unknown) {
-  console.warn(
-    "Warning: couldn't load .env file, perhaps it doesn't exist:",
-    (error as Error)?.message,
-  );
-}
 
 // @ts-expect-error - process.env is not defined in the type definitions
 const LOCAL_PW: string | undefined = process.env.LOCAL_PW;
