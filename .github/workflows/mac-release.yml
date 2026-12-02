@@ -76,6 +76,7 @@ jobs:
         env:
           BUILD_CERTIFICATE_BASE64: ${{ secrets.MAC_BUILD_CERTIFICATE_BASE64 }}
           P12_PASSWORD: ${{ secrets.MAC_BUILD_CERTIFICATE_BASE64_PASSWORD }}
+          APP_CERTIFICATE: ${{ secrets.MAC_APP_CERTIFICATE }}
         run: zsh "$DOTFILES_DIR/lib/mac-release/keychain.zsh"
 
       - name: Build the DMG

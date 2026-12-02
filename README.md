@@ -57,9 +57,15 @@ Each app repository needs these secrets:
 | `MAC_APP_CERTIFICATE`                   | Its name, like `Apple Development: Name (TEAMID)`         |
 | `SPARKLE_PRIVATE_KEY`                   | The EdDSA key for `SUPublicEDKey`, shared by all the apps |
 
-`lib/mac-release/set-secrets.zsh <owner/repo> [sparkle-key-file]` sets them
-from this Mac: it exports the certificate from the login keychain and takes the
-Sparkle key from the file (`generate_keys -x` exports it) or the keychain.
+`lib/mac-release/set-secrets.zsh [--sparkle-key <file>] <owner/repo>...` sets
+them from this Mac: the newest valid certificate in the login keychain, checked
+with Apple, and the Sparkle key from the file (`generate_keys -x` exports it) or
+the keychain.
+
+To renew the certificate, create a new one in Xcode > Settings > Accounts >
+Manage Certificates > + > Apple Development, then run `set-secrets.zsh` with
+every app repository. Releases warn 30 days before it expires and stop with an
+error when it's expired or revoked.
 
 ## Homebrew
 
