@@ -37,7 +37,7 @@ function plainLabel({ name, status, amount, percent }) {
   return `${name} ${status ?? `${amount}:${percent === null ? '—' : `${percent}%`}`}`;
 }
 
-export default class GoDaddyAI extends View {
+export default class AIBudget extends View {
   init() {
     this.budgets = providers.map((provider) => ({
       ...provider,
@@ -59,7 +59,7 @@ export default class GoDaddyAI extends View {
       this.refresh(cx);
     });
     this.refreshing = true;
-    const script = `${home()}/.local/bin/godaddy-ai-budget`;
+    const script = `${home()}/.local/bin/ai-budget`;
     cx.spawn(async (cx) => {
       try {
         await Promise.all(

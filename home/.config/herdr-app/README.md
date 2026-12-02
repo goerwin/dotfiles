@@ -14,7 +14,7 @@ Personal Herdr App shortcuts and mods.
 Cmd+W (tab), Cmd+Shift+W (pane), and the tab and pane "x" buttons ask before
 closing running work. See [`confirm-close`](mods/confirm-close/README.md).
 
-The buttons need the `main-guarded` layout, a copy of Herdr's `main` that uses
+The buttons need the `main-custom` layout, a copy of Herdr's `main` that uses
 `tabs-guarded` and `pane-guarded`. Those are copies of Herdr's `tabs` and
 `pane` mods with one change: their close button opens `confirm-close`. Herdr
 doesn't update copies, so compare them with new Herdr versions now and then.
@@ -33,24 +33,18 @@ From the dotfiles repo, run `make install`. For a custom `$HERDR_APP_HOME`,
 copy this directory's contents there instead. Then pick the layout:
 
 ```sh
-herdr-app do layout.switch --name main-guarded
+herdr-app do layout.switch --name main-custom
 ```
 
 In the Agents sidebar, open the sort menu next to **Agents** and choose
 **Grouped by space**. Herdr remembers the layout and grouping.
 
-## GoDaddy AI usage
+## AI usage
 
-The `main-godaddy-ai` layout shows one status bar mod with the current spend and
-the rounded percentage of the budget used for GoCode and Cursor, for example
-`GoCode $366.49:46% • Cursor $201:40%`. It runs the shared
-[`godaddy-ai-budget`](../../.local/bin/README.md#godaddy-ai-budget) script, which also
-explains the credentials setup. After installing the dotfiles, select the
-layout to show the usage bar:
-
-```sh
-herdr-app do layout.switch --name main-godaddy-ai
-```
+`main-custom` also shows GoCode and Cursor spend and budget use in the bottom
+status bar, for example `GoCode $366.49:46% • Cursor $201:40%`. It runs the
+shared [`ai-budget`](../../.local/bin/README.md#ai-budget) script, which also
+explains the credentials setup.
 
 ## Validate
 
@@ -63,6 +57,6 @@ herdr-app check ~/.config/herdr-app/mods/confirm-close
 herdr-app check ~/.config/herdr-app/mods/confirm-close-pane
 herdr-app check ~/.config/herdr-app/mods/tabs-guarded
 herdr-app check ~/.config/herdr-app/mods/pane-guarded
-herdr-app check ~/.config/herdr-app/mods/godaddy-ai
+herdr-app check ~/.config/herdr-app/mods/ai-budget
 herdr-app status
 ```

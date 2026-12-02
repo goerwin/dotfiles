@@ -10,7 +10,7 @@ from pathlib import Path
 import sys
 import tomllib
 
-SERVER = "godaddy_usage_statusline"
+SERVER = "ai_usage_statusline"
 
 
 def leaves(table, prefix=""):

@@ -1,8 +1,8 @@
 # Scripts
 
-## godaddy-ai-budget
+## ai-budget
 
-`~/.local/bin/godaddy-ai-budget gocode|cursor` prints the current spend and
+`~/.local/bin/ai-budget gocode|cursor` prints the current spend and
 budget as JSON. GoCode shows the key's spend and `max_budget` when the key has
 a budget. Otherwise it reads the key owner's spend and budget. Cursor uses the
 individual team usage limit. GoCode uses the existing local `GOCODE_API_KEY`
@@ -17,7 +17,7 @@ export CURSOR_TEAM_ID='…'
 export CURSOR_SESSION='…'
 ```
 
-Codex, Claude Code and [Herdr](../../.config/herdr-app/README.md#godaddy-ai-usage)
+Codex, Claude Code and [Herdr](../../.config/herdr-app/README.md#ai-usage)
 each run it on their own, at most once a minute, and show
 `GoCode $366.49:46% • Cursor $201:40%`:
 

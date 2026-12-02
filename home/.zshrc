@@ -1,5 +1,4 @@
 # Keep shared environment variables and secrets in .zshenv (read by all shells).
-# export MACHINE_TYPE="godaddy"
 # export GOCODE_BASE_URL="xxx"
 # export GOCODE_API_KEY="xxx"
 # export ANTHROPIC_BASE_URL="$GOCODE_BASE_URL"
@@ -144,21 +143,6 @@ bindkey '^[[1;3C' forward-word
 
 # Let lowercase completion input match uppercase characters.
 zstyle ':completion:*' matcher-list 'm:{a-z}={A-Z}'
-
-# Godaddy
-
-if [[ "$MACHINE_TYPE" == "godaddy" ]]; then
-  # AWS setup godaddy
-  # https://pep-docs.uxp.gdcorp.tools/docs/onboarding/machine-setup/aws/
-
-  # NOTE: Maybe you need to uncomment this when needing to do AWS stuff
-  # export USER=egaitan # user should be your godaddy email username
-  alias kasm='. kasm-wrapper'
-  export AWS_REGION=us-west-2 # (ar does not set the region properly, so doing it manually)
-
-  # Before commands such as deploy-assets, select a profile (e.g. ap uxp_prod_ops).
-  # AWS_REGION above sets the region; authenticate through SSO if prompted.
-fi
 
 # Load line editor plugins after completion setup and custom widgets.
 [[ -r "$HOMEBREW_PREFIX/share/zsh-autosuggestions/zsh-autosuggestions.zsh" ]] &&

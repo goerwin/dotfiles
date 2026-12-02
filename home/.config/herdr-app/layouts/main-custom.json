@@ -168,10 +168,10 @@
               }
             },
             {
-              "id": "gocode-budget",
+              "id": "ai-budget",
               "type": "block",
               "content": {
-                "mod": "godaddy-ai"
+                "mod": "ai-budget"
               },
               "size": {
                 "px": 312

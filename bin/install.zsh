@@ -94,7 +94,7 @@ sync_files build/home "$homeDir" "$manifestDir/home.txt" || exit 1
 
 if command -v codex &>/dev/null && command -v python3 &>/dev/null; then
   python3 bin/install-codex-config.py agents/codex-config.toml \
-    "$homeDir/.codex/godaddy-usage-statusline.py"
+    "$homeDir/.codex/ai-usage-statusline.py"
   print -r -- "  ✅ Codex settings"
 fi
 

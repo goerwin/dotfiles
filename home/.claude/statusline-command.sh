@@ -115,7 +115,7 @@ usage_parts=()
 # GoCode and Cursor budgets, e.g. "GoCode $366.49:46% • Cursor $201:40%".
 # The query can take seconds, so it runs in the background at most once a minute
 # and the status line shows the last cached result.
-budget_query="$HOME/.local/bin/godaddy-ai-budget"
+budget_query="$HOME/.local/bin/ai-budget"
 budget_cache="${XDG_CACHE_HOME:-$HOME/.cache}/claude-statusline"
 
 refresh_budget() {

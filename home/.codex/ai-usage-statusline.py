@@ -1,4 +1,4 @@
-"""Render the Codex context and GoDaddy AI budgets as a local MCP status line."""
+"""Render the Codex context and AI budgets as a local MCP status line."""
 
 from concurrent.futures import ThreadPoolExecutor
 import json
@@ -9,11 +9,11 @@ import subprocess
 import sys
 import time
 
-URI = "ui://godaddy-usage-statusline/footer"
+URI = "ui://ai-usage-statusline/footer"
 STATE_KEY = "com.openai/codex-statusline-state"
 TOOL = {
     "name": "statusline",
-    "title": "GoDaddy AI usage",
+    "title": "AI usage",
     "description": "Show the current Codex context and GoCode and Cursor budgets.",
     "inputSchema": {"type": "object", "properties": {}},
     "_meta": {
@@ -24,7 +24,7 @@ PROVIDERS = (
     ("GoCode", "gocode", ("-f",), 20),
     ("Cursor", "cursor", (), 12),
 )
-QUERY = Path.home() / ".local/bin/godaddy-ai-budget"
+QUERY = Path.home() / ".local/bin/ai-budget"
 # Budget colors from Herdr's Graphite theme.
 HERDR_COLORS = {
     "dim": "#696a6d",
@@ -223,7 +223,7 @@ def respond(method, params, budgets):
         return {
             "protocolVersion": "2025-06-18",
             "capabilities": {"tools": {}, "resources": {}},
-            "serverInfo": {"name": "godaddy-usage-statusline", "version": "1.0"},
+            "serverInfo": {"name": "ai-usage-statusline", "version": "1.0"},
         }
     if method == "ping":
         return {}

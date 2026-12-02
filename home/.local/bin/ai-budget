@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Print GoCode or Cursor spend and budget as JSON: godaddy-ai-budget gocode|cursor
+# Print GoCode or Cursor spend and budget as JSON: ai-budget gocode|cursor
 set +x
 setopt pipefail
 
@@ -15,7 +15,7 @@ case ${1:-} in
             [[ ${2:-} != --from-interactive-shell ]] || exit 78
             # GUI launches may only see the GoCode exports after .zshrc runs.
             exec /bin/zsh -ic 'exec /bin/zsh -f "$1" gocode --from-interactive-shell >&3 2>&4' \
-                godaddy-ai "${0:A}" 3>&1 4>&2 >/dev/null 2>&1
+                ai-budget "${0:A}" 3>&1 4>&2 >/dev/null 2>&1
         fi
 
         base_url=${GOCODE_BASE_URL%/}
