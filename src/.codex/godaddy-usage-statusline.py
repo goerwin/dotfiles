@@ -25,6 +25,14 @@ PROVIDERS = (
     ("Cursor", "cursor", (), 12),
 )
 QUERY = Path.home() / ".config/herdr-app/mods/godaddy-ai/query.zsh"
+# Budget colors from Herdr's Graphite theme.
+HERDR_COLORS = {
+    "dim": "#696a6d",
+    "foreground": "#eeeeef",
+    "done": "#76a8ff",
+    "working": "#e5c07b",
+    "blocked": "#f0705f",
+}
 
 
 def query_budget(provider, shell_options, timeout):
@@ -94,20 +102,39 @@ def text(value, color):
 
 
 def budget_label(name, values):
+    dim = HERDR_COLORS["dim"]
     if name not in values:
-        return text(f"{name} checking…", "status-metadata")
+        return text(f"{name} checking…", dim)
     if values[name] is None:
-        return text(f"{name} unavailable", "status-metadata")
+        return text(f"{name} unavailable", dim)
 
     spend, limit = values[name]
     amount = f"{spend:.2f}".rstrip("0").rstrip(".")
     percent = math.floor(spend / limit * 100 + 0.5) if limit and limit > 0 else None
     if percent is None:
-        color, usage = "status-usage", "$" + amount
+        percentage, color = "—", dim
     else:
-        color = "red" if percent >= 90 else "yellow" if percent >= 70 else "green"
-        usage = f"${amount} · {percent}%"
-    return text(f"{name} {usage}", color)
+        percentage = f"{percent}%"
+        if percent >= 90:
+            color = HERDR_COLORS["blocked"]
+        elif percent >= 70:
+            color = HERDR_COLORS["working"]
+        else:
+            color = HERDR_COLORS["done"]
+    return {
+        "type": "text",
+        "children": [
+            text(f"{name} ", dim),
+            {
+                "type": "bold",
+                "children": [
+                    text(f"${amount}", HERDR_COLORS["foreground"]),
+                    text(":", dim),
+                    text(percentage, color),
+                ],
+            },
+        ],
+    }
 
 
 def context_window(size):
@@ -143,7 +170,7 @@ def footer(state, budgets):
 
     second = [budget_label(name, budgets) for name, *_ in PROVIDERS]
     children = []
-    for row, separator in ((first, " · "), (second, "  •  ")):
+    for row, separator in ((first, " · "), (second, text(" • ", HERDR_COLORS["dim"]))):
         if children:
             children.append("\n")
         for index, item in enumerate(row):
