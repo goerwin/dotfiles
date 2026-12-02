@@ -1,7 +1,7 @@
 #!/bin/zsh
 # alfred-title: Install Apps
 # alfred-subtitle: Pull and install apps · Tab → an app, ios or mac, and/or --no-update
-# alfred-args: financer, noter, daylier, mic-muter, key-remapper, chatter, flyder (empty = all) · ios or mac · --no-update: skip git pull
+# alfred-args: e.g. mic-muter, financer ios · ios or mac · --no-update · empty = all · help = list apps
 set -euo pipefail
 
 # Keeps a step when no platform was requested, or it is the requested one.
