@@ -27,8 +27,6 @@ main() {
         consider mac "Financer (macOS)|Installed|make -C ${(q)HOME}/Projects/financer/ios install-mac" apple
         consider ios "Financer (iOS)|Installed|zsh ${(q)HOME}/Projects/financer/ios/install.zsh" apple
         ;;
-      noter)
-        consider ios "Noter (iOS)|Installed|zsh ${(q)HOME}/Projects/noter/install.zsh" apple ;;
       daylier)
         consider mac "Daylier (macOS)|Installed|make -C ${(q)HOME}/Projects/daylier install-mac" apple
         consider ios "Daylier (iOS)|Installed|make -C ${(q)HOME}/Projects/daylier install" apple
@@ -40,7 +38,9 @@ main() {
       chatter)
         consider mac "Chatter|Installed|make -C ${(q)HOME}/Projects/chatter install" local ;;
       flyder)
-        consider mac "Flyder|Installed|make -C ${(q)HOME}/Projects/flyder install" local ;;
+        consider mac "Flyder|Installed|make -C ${(q)HOME}/Projects/flyder install" local
+        consider ios "Flyder (iOS)|Installed|make -C ${(q)HOME}/Projects/flyder ios-install" apple
+        ;;
     esac
     if (( ! ${#appInstalls} )); then
       if [[ -n "$requestedApp" ]]; then
@@ -82,7 +82,7 @@ platform_name() {
 
 usage() {
   print -r -- "Usage: install-apps.zsh [--no-update] [app] [ios|mac]"
-  print -r -- "Apps: financer, noter, daylier, mic-muter, key-remapper, chatter, flyder"
+  print -r -- "Apps: financer, daylier, mic-muter, key-remapper, chatter, flyder"
   print -r -- "Omit the app to install all. ios or mac installs only that platform."
   print -r -- "--no-update skips pulling the app repos, to install local changes."
 }
@@ -105,12 +105,11 @@ for word in ${=*}; do
 done
 requestedApp="${(L)words[*]}"
 
-apps=(financer noter daylier mic-muter key-remapper chatter flyder)
+apps=(financer daylier mic-muter key-remapper chatter flyder)
 if [[ -n "$requestedApp" ]]; then
   case "${requestedApp//[-_[:space:]]/}" in
     help|h) usage; exit 0 ;;
     financer) apps=(financer) ;;
-    noter) apps=(noter) ;;
     daylier) apps=(daylier) ;;
     micmuter) apps=(mic-muter) ;;
     keyremapper) apps=(key-remapper) ;;
