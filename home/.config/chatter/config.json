@@ -8,8 +8,8 @@
       "type": "anthropic"
     }
   ],
-  "defaultModel": "codex:gpt-6-luna",
   "defaultEffort": "low",
+  "defaultModel": "codex:gpt-6-luna",
   "models": [
     {
       "id": "default",
@@ -34,5 +34,9 @@
       "name": "GPT-6-Luna",
       "source": "codex"
     }
-  ]
+  ],
+  "shortcuts": {
+    "Chat: Next Chat": ["cmd+l", "f4"],
+    "Chat: Previous Chat": ["cmd+h", "f3"]
+  }
 }
