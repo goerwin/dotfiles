@@ -1,0 +1,3 @@
+#compdef agentdesk
+# The installed CLI prints the completion and its candidates, so this follows `agentdesk help`.
+(( $+commands[agentdesk] )) && eval "$(agentdesk completion)"
