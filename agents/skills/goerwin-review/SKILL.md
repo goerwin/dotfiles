@@ -31,3 +31,24 @@ paths.
 <!-- include: rubrics.md -->
 
 <!-- include: reports.md -->
+
+<!-- include: agentdesk.md -->
+
+When the prompt gives an Agentdesk review run, you are one of its reviewers:
+record each finding with the `agentdesk review finding add` and
+`agentdesk review done` commands it gives, instead of a findings file.
+
+When you review a PR yourself, also record the merged findings there, so the
+user can turn them into review comments:
+
+```sh
+agentdesk review new --space SPACE --repo OWNER/REPO --pr N [--rubric design|adversarial] \
+  --reviewer "MODEL A" --reviewer "MODEL B"
+agentdesk review finding add --run RUN --reviewer "MODEL A" --path FILE --line N \
+  [--end-line N] [--side RIGHT|LEFT] --severity SEVERITY --title TITLE --body-file F
+agentdesk review done --run RUN --reviewer "MODEL A" --score N
+```
+
+- Record each merged finding once, under the reviewer that found it. Leave out
+  `--path` and the line options for a general finding.
+- The Markdown report is still saved either way.

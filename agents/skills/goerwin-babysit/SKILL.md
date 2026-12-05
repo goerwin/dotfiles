@@ -112,7 +112,8 @@ edits.
      short, precise description: what changed and why.
    - **A PR:** push, post the drafted replies (all or some), and update the
      description if the change made it wrong. Push before replying so replies
-     can reference the fix.
+     can reference the fix. With [Agentdesk](#agentdesk), record the replies
+     there instead and skip this step and CI.
 4. Wait for CI (`gh pr checks --watch`). Fix failures the branch causes and
    push the fixes to the same branch; the approved push covers them. Report
    failures the branch didn't cause instead of working around them.
@@ -143,6 +144,25 @@ gh pr comment URL --body "$BODY"
 
 Confirm the posted URLs. If posting stops partway, list what was already
 posted and retry only the rest.
+
+<!-- include: agentdesk.md -->
+
+When the user or brief says to leave replies in Agentdesk, record each reply
+there and don't push or post; the user reviews, pushes, and posts from
+Agentdesk:
+
+```sh
+agentdesk draft add --space SPACE --repo OWNER/REPO --pr N --thread THREAD_ID \
+  --outcome applied --commit SHA --body-file reply.md
+```
+
+- `--thread` is the review thread ID, or the comment's node ID for a
+  top-level comment. `--outcome` is `applied`, `pushed-back`, or `waiting`.
+  Agentdesk adds the outcome label, so the body leaves it out.
+- Pass `--commit` once for each commit that fixes the thread.
+- Check the result with
+  `agentdesk draft list --space SPACE --repo OWNER/REPO --pr N --json`.
+- Finish by reporting the recorded drafts and the local commits.
 
 <!-- include: reviewers.md -->
 
