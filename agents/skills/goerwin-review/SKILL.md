@@ -51,4 +51,6 @@ agentdesk review done --run RUN --reviewer "MODEL A" --score N
 
 - Record each merged finding once, under the reviewer that found it. Leave out
   `--path` and the line options for a general finding.
+- `--severity` is `blocking`, `suggestion`, `critical`, `high`, `medium`, or
+  `low`. `review new` prints the run ID and its Agentdesk link.
 - The Markdown report is still saved either way.
