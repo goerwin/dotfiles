@@ -1,6 +1,8 @@
 tap "cameroncooke/axe"
 # Native desktop automation CLI for AI agents
 brew "agent-desktop"
+# Improved shell history for zsh, bash, fish and nushell
+brew "atuin"
 # Official Amazon AWS command-line interface
 brew "awscli"
 # Incredibly fast JavaScript runtime, bundler, test runner, and package manager
