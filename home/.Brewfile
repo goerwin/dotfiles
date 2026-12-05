@@ -23,8 +23,6 @@ brew "herdr"
 brew "jq"
 # LLM inference in C/C++
 brew "llama.cpp"
-# High performance static file server
-brew "miniserve"
 # Run LLMs with MLX
 brew "mlx-lm"
 # AI coding agent, built for the terminal
@@ -39,6 +37,8 @@ brew "starship"
 brew "swiftformat"
 # Tool to enforce Swift style and conventions
 brew "swiftlint"
+# Easiest, most secure way to use WireGuard and 2FA
+brew "tailscale"
 # Extremely fast Python package installer and resolver, written in Rust
 brew "uv"
 # CLI for Git worktree management, designed for parallel AI agent workflows
@@ -53,10 +53,14 @@ brew "zsh-completions"
 brew "zsh-syntax-highlighting"
 # CLI tool for interacting with iOS Simulators via accessibility and HID APIs
 brew "cameroncooke/axe/axe", trusted: true
+# Terminal interface for Antigravity agents
+cask "antigravity-cli"
 # Terminal-based AI coding assistant
 cask "claude-code"
 # OpenAI's coding agent that runs in your terminal
 cask "codex"
+# Command-line agent for Cursor
+cask "cursor-cli"
 # Graphically shows disk usage within a file system
 cask "grandperspective"
 # Write, edit, and chat about your code with AI
