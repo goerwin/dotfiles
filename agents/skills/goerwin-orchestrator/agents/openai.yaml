@@ -1,0 +1,5 @@
+interface:
+  display_name: "Goerwin Orchestrator"
+  short_description: "Lead an Agentdesk space: plan, delegate to Herdr agents, track tasks, link the desk"
+policy:
+  allow_implicit_invocation: false
