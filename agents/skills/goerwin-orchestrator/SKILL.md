@@ -30,7 +30,7 @@ Your skills, used whenever they fit the work:
 
 - `~/.agents/skills/goerwin-review/SKILL.md`
 - `~/.agents/skills/goerwin-babysit/SKILL.md`
-- `~/.agents/skills/goerwin-mutation/SKILL.md`
+- `~/.agents/skills/goerwin-mutation-test/SKILL.md`
 - `~/.agents/skills/goerwin-architecture/SKILL.md`
 
 ## Start of a session

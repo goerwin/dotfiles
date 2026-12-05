@@ -94,5 +94,5 @@ pushing or posting to GitHub. Reports go to `~/goerwin-reviews/`.
 - `$goerwin-babysit`: take work to a draft PR (implement, review rounds, CI)
 - `$goerwin-review`: review work by this session or several models
 - `$goerwin-architecture`: review a codebase or folder for design risks
-- `$goerwin-mutation`: mutation-test a change's tests
+- `$goerwin-mutation-test`: mutation-test a change, folder, or the whole repo
 - `$goerwin-handoff`: hand off to a fresh, visible agent
