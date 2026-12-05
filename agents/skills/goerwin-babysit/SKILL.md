@@ -148,21 +148,10 @@ posted and retry only the rest.
 <!-- include: agentdesk.md -->
 
 When the user or brief says to leave replies in Agentdesk, record each reply
-there and don't push or post; the user reviews, pushes, and posts from
-Agentdesk:
-
-```sh
-agentdesk draft add --space SPACE --repo OWNER/REPO --pr N --thread THREAD_ID \
-  --outcome applied --commit SHA --body-file reply.md
-```
-
-- `--thread` is the review thread ID, or the comment's node ID for a
-  top-level comment. `--outcome` is `applied`, `pushed-back`, or `waiting`.
-  Agentdesk adds the outcome label, so the body leaves it out.
-- Pass `--commit` once for each commit that fixes the thread.
-- Check the result with
-  `agentdesk draft list --space SPACE --repo OWNER/REPO --pr N --json`.
-- Finish by reporting the recorded drafts and the local commits.
+there as a draft, following `agentdesk guide --section address-feedback`, and
+don't push or post; the user reviews, pushes, and posts from Agentdesk.
+Agentdesk adds the outcome label, so the reply body leaves it out. Finish by
+reporting the recorded drafts and the local commits.
 
 <!-- include: reviewers.md -->
 

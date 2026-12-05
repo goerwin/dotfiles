@@ -6,6 +6,7 @@ only when `agentdesk` is installed and knows the PR's repository
 section. A failed call says why: fix the input and retry. If it still fails,
 carry on without Agentdesk and say so.
 
-An Agentdesk link (`http://127.0.0.1:4317/s/SPACE/...`) names the space in its
-path; `agentdesk show <url>` prints the full context behind it, including the
-repository and PR.
+`agentdesk guide` explains how it works, and `agentdesk guide --section NAME`
+prints one workflow (`--list` names them); `agentdesk help COMMAND` gives the
+exact flags. `agentdesk show URL` prints the full context behind an Agentdesk
+link.
