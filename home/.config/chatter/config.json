@@ -9,7 +9,6 @@
     }
   ],
   "defaultEffort": "low",
-  "defaultModel": "codex:gpt-6-luna",
   "models": [
     {
       "id": "default",
@@ -33,6 +32,16 @@
       "id": "gpt-6-luna",
       "name": "GPT-6-Luna",
       "source": "codex"
+    },
+    {
+      "effort": "low",
+      "id": "claude-haiku-5-5",
+      "source": "gocode"
+    },
+    {
+      "effort": "low",
+      "id": "gpt-6-luna",
+      "source": "gocode"
     }
   ],
   "shortcuts": {
