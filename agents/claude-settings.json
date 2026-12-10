@@ -1,6 +1,7 @@
 {
   "env": {
-    "CLAUDE_CODE_SCROLL_SPEED": "1"
+    "CLAUDE_CODE_SCROLL_SPEED": "1",
+    "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "300000"
   },
   "permissions": {
     "defaultMode": "auto"
