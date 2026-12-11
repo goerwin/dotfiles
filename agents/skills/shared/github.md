@@ -1,4 +1,4 @@
-## Rules
+## Git and GitHub
 
 - **Git:** commit as needed, in small commits with short conventional subjects
   (`fix: keep cursors stable across pages`). Never squash or rewrite history

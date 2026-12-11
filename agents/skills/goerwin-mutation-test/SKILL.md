@@ -40,7 +40,7 @@ count in [Mutants](#mutants):
   covered the code it tests; otherwise report "no kills among sampled
   mutants".
 
-<!-- include: base.md -->
+<!-- include: diff-base.md -->
 
 <!-- include: mutation.md -->
 

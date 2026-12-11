@@ -11,7 +11,7 @@ Take the current work to a ready state in one run. Make the technical
 decisions yourself; ask the user only about intent, approach, and facts you
 can't find, batched as described in the [review loop](#review-loop).
 
-<!-- include: rules.md -->
+<!-- include: github.md -->
 
 ## Starting point
 
@@ -36,7 +36,7 @@ Use what the user gave; with nothing given, use the current branch and its PR.
 Make sure you have the intent, goal, and context; ask for anything missing in
 one batch.
 
-<!-- include: base.md -->
+<!-- include: diff-base.md -->
 
 ## PR feedback
 
@@ -155,6 +155,8 @@ Agentdesk adds the outcome label, so the reply body leaves it out. Finish by
 reporting the recorded drafts and the local commits.
 
 <!-- include: reviewers.md -->
+
+<!-- include: agents.md -->
 
 <!-- include: mutation.md -->
 

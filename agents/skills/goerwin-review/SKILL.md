@@ -12,7 +12,7 @@ user asks for more reviewers or names models, run the
 [reviewers](#reviewers) and merge their findings into one report. A PR URL
 must belong to this checkout's repository; never clone.
 
-<!-- include: base.md -->
+<!-- include: diff-base.md -->
 
 ## Review
 
@@ -23,6 +23,8 @@ design, judge it against the goal and cite its sections instead of file
 paths.
 
 <!-- include: reviewers.md -->
+
+<!-- include: agents.md -->
 
 <!-- include: ../../AGENTS.md#Code -->
 

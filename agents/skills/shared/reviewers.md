@@ -22,7 +22,7 @@ findings in the findings format, a score out of 10, and any questions only the
 user can answer.
 
 Use the harness's own subagents when they support the model. Otherwise start
-the reviewer as a separate agent, the way your agent orchestrator documents.
+the reviewer as a separate agent, as in [Starting agents](#starting-agents).
 Write its prompt to a file (e.g. `/tmp/reviewers/REVIEWER-prompt.md`) and have
 it write its findings to another.
 

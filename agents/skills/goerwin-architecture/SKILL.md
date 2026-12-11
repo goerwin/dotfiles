@@ -15,7 +15,7 @@ asks.
 For large codebases, ask for a scope (a folder, feature, or layer) or start
 with the highest-impact areas.
 
-<!-- include: rules.md -->
+<!-- include: github.md -->
 
 ## Understand the codebase first
 
