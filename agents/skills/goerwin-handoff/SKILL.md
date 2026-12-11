@@ -38,12 +38,8 @@ action, and what the agent may do. Wait for confirmation.
 
 Create the checkout and start the agent as in
 [Starting agents](#starting-agents), so it outlives this session, with the
-prompt "Read /tmp/handoff-NAME.md and follow it."
-
-Confirm the agent is running the right program in the right folder and read
-its acknowledgment. If it shows a trust or approval prompt, leave it for the
-user and say so. A timeout doesn't prove failure: check whether the agent
-started before doing anything else, and never launch a duplicate.
+prompt "Read /tmp/handoff-NAME.md and follow it." Then read its
+acknowledgment.
 
 Report the checkout, model and effort, where the agent runs, and whether it
 acknowledged the handoff. After a continuation handoff, end your turn.
