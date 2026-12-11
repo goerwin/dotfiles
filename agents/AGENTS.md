@@ -29,15 +29,20 @@ Shortcuts (always respond using a Writing Block with `variant="standard"`):
 - The user may be on another device (phone, another computer). To show them something visual from this machine (image, video, HTML page, local web app), use `tailnet-share` (see `tailnet-share --help`). Plain web URLs can be shared directly.
 - Write commit messages using Conventional Commits (e.g. `feat: ...`). Keep them to 1 or 2 short lines. Avoid additional descriptions unless strictly necessary, and never add anyone as a co-author.
 - When creating new branches, use conventional branch names (e.g. `feat/calendar`, `fix/button`, `chore/tooling...`).
-- When fixing a bug, first reproduce it in an end-to-end scenario that closely matches how an end user experiences it. Base the fix on the reproduced behavior.
-- Add comments only when they explain something the code does not make clear. Keep them concise, and follow project conventions for code documentation (e.g. JSDoc).
-- Update documentation only when needed to keep it accurate or explain relevant usage. Keep it concise and omit unnecessary implementation details.
-- When making technical decisions, prioritize correctness, simplicity, robustness, scalability, and long-term maintainability over implementation effort, unless the user explicitly asks for the quickest or lowest-cost solution.
-- Preserve the user's existing coding style unless there is a clear reason to change it.
-- Keep changes focused on the request. Reshaping the code the request is about is in scope; unrelated refactors and drive-by improvements are not.
-- Avoid duplicating logic, component structure, or styles. Prefer reusage. Extract shared code when duplication is intentional and likely to be maintained together, but do not introduce unnecessary abstractions for one-off cases.
+## Code
 
-## Architecture
+The repository's own guidance and established patterns win over these rules.
+
+- When making technical decisions, prioritize correctness, simplicity, robustness, scalability, and long-term maintainability over implementation effort, unless the user explicitly asks for the quickest or lowest-cost solution.
+- Preserve the existing coding style unless there is a clear reason to change it.
+- Keep changes focused on the request. Reshaping the code the request is about is in scope; unrelated refactors and drive-by improvements are not.
+- When fixing a bug, first reproduce it in an end-to-end scenario that closely matches how an end user experiences it. Base the fix on the reproduced behavior.
+- Avoid duplicating logic, component structure, or styles. Prefer reusage. Extract shared code when duplication is intentional and likely to be maintained together, but do not introduce unnecessary abstractions for one-off cases.
+- Prefer the platform, framework, or library feature over reimplementing it.
+- Add comments only for a constraint the code can't show, or for API documentation following project conventions (e.g. JSDoc). Don't restate the code, explain an approach the code should show, or narrate earlier versions, rejected alternatives, or why the code changed.
+- Update documentation only when needed to keep it accurate or explain relevant usage. Keep it high-level: don't log every fix, explain internals, or over-explain.
+
+### Structure
 
 - Follow the existing structure of the project. These rules are the default for new projects or areas without a clear convention.
 - Organize code by feature, not by file type. A feature folder holds everything it needs: UI, state, logic, data access, types, and tests.
@@ -66,7 +71,7 @@ utils/        # small generic helpers (date, format...)
 - Search for existing code that already does what you need (UI components, logic, utils, types). Reuse or extend it instead of creating a near-duplicate.
 - Check whether the current design still fits the new requirements. If it doesn't, reshape it (generalize, merge, replace) instead of adding a special case, flag, wrapper, or parallel path on top. Aim for code that looks as if it had been designed for today's requirements from the start.
 - Decide where the code belongs before writing it.
-- If code you touch is now in the wrong place, duplicated, or needed by more than one feature, move or refactor it as part of the change. This is an exception to "Keep changes focused", but only for the code your change touches. Suggest bigger restructures instead of doing them.
+- If code you touch is now in the wrong place, duplicated, or needed by more than one feature, move or refactor it as part of the change. Suggest restructures beyond the code your change touches instead of doing them.
 - After the change, remove anything left unused (exports, files, styles, tests).
 - Before finishing, check `git diff --stat`. A bug fix or feedback change that adds more lines than it removes needs a reason. Fewer lines isn't the goal by itself; don't cram code to shrink a diff.
 
@@ -82,7 +87,9 @@ utils/        # small generic helpers (date, format...)
 - Follow the platform's best practices and official guides for structure and testing.
 - Test behavior the way a user experiences it, not implementation details. Interact with the UI like a user and find elements by what they see, such as roles, labels, or text (e.g. React Testing Library with `user-event`, or XCUITest with accessibility labels).
 - Don't assert on internal state, private functions, or view structure. A refactor that keeps behavior the same should not break tests.
-- Employ Mutation Testing to prevent the creation of redundant or ineffective tests.
 - Mock only at the edges (adapters, network), never the code under test.
 - If something is hard to test this way, treat it as a design problem and fix the structure, not the test.
 - Add a regression test when a bug fix changes real behavior that could break again. Skip it for small tweaks or changes that don't affect behavior.
+- Prefer extending an existing test over adding one that duplicates its coverage. Adapt an existing test only when its original purpose and assertions remain.
+- Refactors keep existing tests passing unchanged and don't add new ones.
+- When you add or edit a test, briefly remove or reverse the behavior it covers, confirm the test fails, then restore the code exactly. Drop or rework a test that still passes.

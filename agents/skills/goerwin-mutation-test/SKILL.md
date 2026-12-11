@@ -44,6 +44,8 @@ count in [Mutants](#mutants):
 
 <!-- include: mutation.md -->
 
+<!-- include: ../../AGENTS.md#Code -->
+
 <!-- include: criteria.md -->
 
 <!-- include: reports.md -->

@@ -18,7 +18,8 @@ can't find, batched as described in the [review loop](#review-loop).
 Use what the user gave; with nothing given, use the current branch and its PR.
 
 - **A task with no work yet:** create a branch from the up-to-date default
-  branch, implement the task following the [standards](#standards), and run
+  branch, implement the task following the [code rules](#code) and
+  [standards](#standards), and run
   the project's checks.
 - **Work on a branch without a PR:** start from it. If the work is on the
   default branch, ask for a branch name.
@@ -156,6 +157,8 @@ reporting the recorded drafts and the local commits.
 <!-- include: reviewers.md -->
 
 <!-- include: mutation.md -->
+
+<!-- include: ../../AGENTS.md#Code -->
 
 <!-- include: criteria.md -->
 

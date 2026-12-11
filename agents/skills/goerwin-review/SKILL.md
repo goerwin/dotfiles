@@ -24,6 +24,8 @@ paths.
 
 <!-- include: reviewers.md -->
 
+<!-- include: ../../AGENTS.md#Code -->
+
 <!-- include: criteria.md -->
 
 <!-- include: probes.md -->

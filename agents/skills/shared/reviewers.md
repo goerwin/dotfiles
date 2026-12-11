@@ -10,7 +10,7 @@ Reviewers are models from different providers, each reviewing independently.
   plus the rubric and any round limit. Wait for confirmation.
 
 Give each reviewer the request, intent, context, and review base, plus the
-[Standards](#standards), [What to report](#what-to-report),
+[code rules](#code), [Standards](#standards), [What to report](#what-to-report),
 [Findings format](#findings-format), [Probes](#probes), and the rubric copied
 into its prompt. Tell each to read the repository's `AGENTS.md`,
 `.github/copilot-instructions.md`, `.github/instructions/*`, and any docs or
