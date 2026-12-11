@@ -49,4 +49,19 @@ for source in ./build/skills/*(/N); do
   ln -sfn "../../.agents/skills/$skill" "$codexLink"
   print -r -- "Installed $skill"
 done
+
+# Removes goerwin-* skills no longer in the repo; other skills are left alone.
+for installed in "$skillsInstallHome"/.agents/skills/goerwin-*(/N); do
+  skill="${installed:t}"
+  if [[ -d "./build/skills/$skill" ]]; then
+    continue
+  fi
+  for link in "$skillsInstallHome/.claude/skills/$skill" "$skillsInstallHome/.codex/skills/$skill"; do
+    if [[ -L "$link" && "${link:A}" == "${installed:A}" ]]; then
+      rm "$link"
+    fi
+  done
+  rm -rf "$installed"
+  print -r -- "Removed $skill"
+done
 mkdir -p "$skillsInstallHome/goerwin-reviews"
