@@ -7,9 +7,9 @@ const refreshInterval = 60_000;
 // and checked again less often.
 const notSetUp = 78;
 const notSetUpRefreshInterval = 30 * 60_000;
-// This mod's block in layouts/main-custom.json, and its width there.
+// This mod's block in the generated main-custom layout, and its height there.
 const block = 'ai-budget';
-const width = 312;
+const height = 28;
 const providers = [
   { id: 'gocode', name: 'GoCode', shellOptions: ['-f'], timeout: 20_000 },
   { id: 'cursor', name: 'Cursor', shellOptions: [], timeout: 12_000 },
@@ -98,7 +98,7 @@ export default class AIBudget extends View {
         // this mod running (a hidden block's mod doesn't start on launch), and
         // Herdr remembers the size across restarts.
         const px = this.budgets.some((budget) => budget.status !== 'hidden')
-          ? width
+          ? height
           : 0;
         if (px !== this.px) {
           this.px = px;

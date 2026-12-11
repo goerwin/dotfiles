@@ -1,0 +1,130 @@
+/**
+ *  Generates Herdr App's main-custom layout from the installed Herdr's `main`
+ *  layout: its tab and pane close buttons ask before closing running work, and
+ *  it shows the AI budget bar. `make install` writes it to build/home.
+ *
+ *  Usage: node generators/herdr-app/main-custom.mjs <herdr home> <output dir>
+ */
+
+import { execFileSync } from 'node:child_process';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { dirname, join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const guardSource = join(dirname(fileURLToPath(import.meta.url)), 'guard.js');
+// Herdr's mods that get guarded, and the close command each one runs.
+const guardedMods = [
+  { name: 'sheet-tabs', closes: 'tab.close' },
+  { name: 'sheet-pane', closes: 'pane.close' },
+];
+const herdrImport = /(from\s*)(["'])herdr\2/g;
+const otherHerdrImport = /(from|import)\s*\(?\s*(["'])herdr\2/;
+const budgetBlock = {
+  id: 'ai-budget',
+  type: 'block',
+  size: { px: 28 },
+  content: { mod: 'ai-budget' },
+};
+
+function changed(what) {
+  return new Error(
+    `Herdr App's ${what} changed, so the close buttons can't be guarded. Update generators/herdr-app.`,
+  );
+}
+
+function guardMod(herdrHome, outputDir, { name, closes }) {
+  const target = join(outputDir, 'mods', `${name}-guarded`);
+  rmSync(target, { recursive: true, force: true });
+  cpSync(join(herdrHome, 'mods', name), target, { recursive: true });
+  cpSync(guardSource, join(target, 'guard.js'));
+
+  let code = '';
+  for (const file of readdirSync(target, { recursive: true })) {
+    if (!file.endsWith('.js') || file === 'guard.js') continue;
+    const path = join(target, file);
+    const guard = relative(dirname(path), join(target, 'guard.js'));
+    const original = readFileSync(path, 'utf8');
+    const text = original.replace(
+      herdrImport,
+      `$1$2${guard.startsWith('.') ? guard : `./${guard}`}$2`,
+    );
+    if (otherHerdrImport.test(text)) throw changed(`${name} mod (${file})`);
+    if (text !== original) writeFileSync(path, text);
+    code += text;
+  }
+  if (!code.includes('guard.js') || !new RegExp(`["']${closes}["']`).test(code))
+    throw changed(`${name} mod`);
+}
+
+function herdrVersion() {
+  try {
+    return execFileSync('herdr-app', ['--version'], { encoding: 'utf8' })
+      .trim()
+      .split(' ')
+      .at(-1);
+  } catch {
+    return null;
+  }
+}
+
+function findNode(node, id) {
+  if (node.id === id) return node;
+  for (const child of node.children ?? []) {
+    const found = findNode(child, id);
+    if (found) return found;
+  }
+  return null;
+}
+
+function guardLayout(herdrHome, outputDir) {
+  const layout = JSON.parse(
+    readFileSync(join(herdrHome, 'layouts/main.json'), 'utf8'),
+  );
+  const replaced = new Set();
+  (function visit(value) {
+    if (!value || typeof value !== 'object') return;
+    if (guardedMods.some(({ name }) => name === value.mod)) {
+      replaced.add(value.mod);
+      value.mod = `${value.mod}-guarded`;
+    }
+    Object.values(value).forEach(visit);
+  })(layout);
+  for (const { name } of guardedMods)
+    if (!replaced.has(name)) throw changed(`main layout (no ${name})`);
+
+  const work = findNode(layout, 'work');
+  const bottom = work?.children?.findIndex((node) => node.id === 'work-bottom');
+  if (bottom === undefined || bottom === -1)
+    throw changed('main layout (no work-bottom)');
+  work.children.splice(bottom, 0, budgetBlock);
+
+  layout.title = 'Herdr custom';
+  layout.cloned_from = { name: 'main', version: herdrVersion() };
+  mkdirSync(join(outputDir, 'layouts'), { recursive: true });
+  writeFileSync(
+    join(outputDir, 'layouts/main-custom.json'),
+    `${JSON.stringify(layout, null, 2)}\n`,
+  );
+}
+
+const [herdrHome, outputDir] = process.argv.slice(2);
+if (!herdrHome || !outputDir) {
+  console.error('Usage: main-custom.mjs <herdr home> <output dir>');
+  process.exit(1);
+}
+if (!existsSync(join(herdrHome, 'layouts/main.json'))) {
+  console.warn(
+    "⚠️  Herdr App hasn't run yet, so main-custom was skipped. Open it once, then run make install again.",
+  );
+  process.exit(0);
+}
+for (const mod of guardedMods) guardMod(herdrHome, outputDir, mod);
+guardLayout(herdrHome, outputDir);

@@ -14,10 +14,13 @@ Personal Herdr App shortcuts and mods.
 Cmd+W (tab), Cmd+Shift+W (pane), and the tab and pane "x" buttons ask before
 closing running work. See [`confirm-close`](mods/confirm-close/README.md).
 
-The buttons need the `main-custom` layout, a copy of Herdr's `main` that uses
-`tabs-guarded` and `pane-guarded`. Those are copies of Herdr's `tabs` and
-`pane` mods with one change: their close button opens `confirm-close`. Herdr
-doesn't update copies, so compare them with new Herdr versions now and then.
+Herdr's own mods can't be changed, so the buttons need the `main-custom`
+layout. `make install` builds it from the installed Herdr's `main` layout
+([`generators/herdr-app`](../../../generators/herdr-app/main-custom.mjs)). Its
+`sheet-tabs-guarded` and `sheet-pane-guarded` mods are Herdr's tab bar and pane
+header with `tab.close` and `pane.close` sent to `confirm-close`. Run
+`make install` after a Herdr update to pick up its UI changes. If Herdr changes
+those mods too much, the install stops instead of building an unguarded copy.
 
 ## Tab shortcuts
 
@@ -29,20 +32,24 @@ command palette.
 
 ## Install
 
-From the dotfiles repo, run `make install`. For a custom `$HERDR_APP_HOME`,
-copy this directory's contents there instead. Then pick the layout:
+Open Herdr App once, then run `make install` from the dotfiles repo with it
+open. It copies this folder, builds `main-custom` and switches to it. If Herdr
+App was closed, run this afterwards:
 
 ```sh
 herdr-app do layout.switch --name main-custom
 ```
+
+For a custom `$HERDR_APP_HOME`, copy this directory's contents there and build
+the layout with `node generators/herdr-app/main-custom.mjs "$HERDR_APP_HOME" "$HERDR_APP_HOME"`.
 
 In the Agents sidebar, open the sort menu next to **Agents** and choose
 **Grouped by space**. Herdr remembers the layout and grouping.
 
 ## AI usage
 
-`main-custom` also shows GoCode and Cursor spend and budget use in the bottom
-status bar, for example `GoCode $366.49:46% • Cursor $201:40%`. It runs the
+`main-custom` also shows GoCode and Cursor spend and budget use in a bar at the
+bottom, for example `GoCode $366.49:46% • Cursor $201:40%`. It runs the
 shared [`ai-budget`](../../.local/bin/README.md#ai-budget) script, which also
 explains the credentials setup. Providers without credentials are hidden, and the bar
 collapses when none are set up.
@@ -56,8 +63,14 @@ herdr-app check ~/.config/herdr-app/mods/move-tab-left
 herdr-app check ~/.config/herdr-app/mods/move-tab-right
 herdr-app check ~/.config/herdr-app/mods/confirm-close
 herdr-app check ~/.config/herdr-app/mods/confirm-close-pane
-herdr-app check ~/.config/herdr-app/mods/tabs-guarded
-herdr-app check ~/.config/herdr-app/mods/pane-guarded
+herdr-app check ~/.config/herdr-app/mods/sheet-tabs-guarded
+herdr-app check ~/.config/herdr-app/mods/sheet-pane-guarded
 herdr-app check ~/.config/herdr-app/mods/ai-budget
 herdr-app status
+```
+
+The layout generator has tests (they don't touch a real Herdr App):
+
+```sh
+node --experimental-vm-modules --test generators/herdr-app/tests/main-custom.test.mjs
 ```

@@ -11,9 +11,10 @@ Idle shells close silently after an invisible process check.
    under `global`. For a single pane, also install `confirm-close-pane` and
    bind `mod.open:confirm-close-pane`.
 
-Herdr's own close buttons skip this check. The `tabs-guarded` and
-`pane-guarded` mods are copies of Herdr's tab bar and pane header whose "x"
-opens this mod with `{ tab }` or `{ pane }` props.
+Herdr's own close buttons skip this check. The generated `main-custom` layout
+uses copies of Herdr's tab bar and pane header that open this mod with
+`{ tab }` or `{ scope: 'pane', pane }` props (see the
+[Herdr app README](../../README.md#close-confirmation)).
 
 ## Behavior
 

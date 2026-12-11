@@ -1,0 +1,121 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import test from 'node:test';
+import vm from 'node:vm';
+
+const generator = new URL('../main-custom.mjs', import.meta.url).pathname;
+
+function herdrHome({
+  tabs = `import { run } from "herdr";\nexport const close = (id) => run("tab.close", { id });\n`,
+} = {}) {
+  const home = mkdtempSync(join(tmpdir(), 'herdr-home-'));
+  const files = {
+    'mods/sheet-tabs/main.js': tabs,
+    'mods/sheet-pane/main.js': `import { run } from "herdr";\nexport const close = (pane) => run("pane.close", { pane });\nexport const split = (pane) => run("pane.split", { pane });\n`,
+    'layouts/main.json': JSON.stringify({
+      id: 'root',
+      type: 'row',
+      children: [
+        {
+          id: 'work',
+          type: 'column',
+          children: [
+            { id: 'tabs', type: 'block', content: { mod: 'sheet-tabs' } },
+            {
+              id: 'main',
+              type: 'block',
+              content: { pane: { header: { content: { mod: 'sheet-pane' } } } },
+            },
+            { id: 'work-bottom', type: 'row', children: [] },
+          ],
+        },
+      ],
+    }),
+  };
+  for (const [file, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(home, file)), { recursive: true });
+    writeFileSync(join(home, file), text);
+  }
+  return home;
+}
+
+function generate(home) {
+  const output = mkdtempSync(join(tmpdir(), 'herdr-output-'));
+  const result = spawnSync('node', [generator, home, output], {
+    encoding: 'utf8',
+  });
+  return { ...result, output };
+}
+
+async function loadMod(output, mod) {
+  const calls = { run: [], open: [] };
+  const plain = (value) => JSON.parse(JSON.stringify(value));
+  const herdr = {
+    run: (name, args) => calls.run.push(plain([name, args])),
+    openOverlay: (spec) => calls.open.push(plain(spec)),
+  };
+  const context = vm.createContext({});
+  const fake = new vm.SyntheticModule(
+    Object.keys(herdr),
+    function () {
+      for (const [key, value] of Object.entries(herdr))
+        this.setExport(key, value);
+    },
+    { context },
+  );
+  const folder = join(output, 'mods', mod);
+  const source = (file) =>
+    new vm.SourceTextModule(readFileSync(join(folder, file), 'utf8'), {
+      context,
+    });
+  const guard = source('guard.js');
+  const main = source('main.js');
+  await main.link((name) => {
+    if (name === 'herdr') return fake;
+    if (name === './guard.js') return guard;
+    throw new Error(`unexpected import ${name}`);
+  });
+  await main.evaluate();
+  return { mod: main.namespace, calls };
+}
+
+test('tab and pane close buttons open confirm-close; other commands still run', async () => {
+  const { output, status, stderr } = generate(herdrHome());
+  assert.equal(status, 0, stderr);
+
+  const tabs = await loadMod(output, 'sheet-tabs-guarded');
+  tabs.mod.close('t1');
+  assert.deepEqual(tabs.calls.run, []);
+  assert.equal(tabs.calls.open[0].mod, 'confirm-close');
+  assert.deepEqual(tabs.calls.open[0].props, { tab: 't1' });
+
+  const pane = await loadMod(output, 'sheet-pane-guarded');
+  pane.mod.close('p1');
+  pane.mod.split('p1');
+  assert.deepEqual(pane.calls.open[0].props, { scope: 'pane', pane: 'p1' });
+  assert.deepEqual(pane.calls.run, [['pane.split', { pane: 'p1' }]]);
+});
+
+test('the layout uses the guarded mods and adds the budget bar', () => {
+  const { output } = generate(herdrHome());
+  const layout = readFileSync(join(output, 'layouts/main-custom.json'), 'utf8');
+  assert.match(layout, /"mod": "sheet-tabs-guarded"/);
+  assert.match(layout, /"mod": "sheet-pane-guarded"/);
+  assert.doesNotMatch(layout, /"mod": "sheet-(tabs|pane)"/);
+  const work = JSON.parse(layout).children[0].children.map((node) => node.id);
+  assert.deepEqual(work, ['tabs', 'main', 'ai-budget', 'work-bottom']);
+});
+
+test('fails instead of building an unguarded copy when Herdr changes', () => {
+  for (const tabs of [
+    'export const close = () => globalThis.herdr.run("tab.close");\n',
+    'import { theme } from "herdr";\nconst herdr = await import("herdr");\nexport const close = () => herdr.run("tab.close", theme());\n',
+  ]) {
+    const { status, stderr } = generate(herdrHome({ tabs }));
+    assert.notEqual(status, 0);
+    assert.match(stderr, /can't be guarded/);
+  }
+});

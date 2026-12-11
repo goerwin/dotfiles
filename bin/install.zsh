@@ -86,6 +86,9 @@ node --env-file-if-exists=.env generators/karabiner/_template.ts \
   >build/home/.config/karabiner/karabiner.json
 node --env-file-if-exists=.env generators/key-remapper/_localPw.ts \
   >build/home/keyRemapperMac/rules/_localPw.json
+# Built from the installed Herdr App, so its updates reach the custom layout.
+node generators/herdr-app/main-custom.mjs "$homeDir/.config/herdr-app" \
+  build/home/.config/herdr-app
 
 homeDir=$(cd "$homeDir" && pwd -P)
 manifestDir="$homeDir/.local/state/dotfiles"
@@ -118,6 +121,14 @@ for agentInstructions in .claude/CLAUDE.md .codex/AGENTS.md; do
   ln -sfn "$agentsFile" "$homeDir/$agentInstructions"
   print -r -- "  🔗 $homeDir/$agentInstructions → $agentsFile"
 done
+
+if command -v herdr-app &>/dev/null; then
+  if herdr-app do layout.switch --name main-custom &>/dev/null; then
+    print -r -- "  ✅ Herdr App layout: main-custom"
+  else
+    print -r -- "  ⚠️  Herdr App isn't open. Open it, then run: herdr-app do layout.switch --name main-custom"
+  fi
+fi
 
 echo "\n🖥️  Syncing editor settings"
 stage_files editors build/editors
