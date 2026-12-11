@@ -35,14 +35,3 @@ paths.
 <!-- include: rubrics.md -->
 
 <!-- include: reports.md -->
-
-<!-- include: agentdesk.md -->
-
-Follow `agentdesk guide --section review-a-pr` to record a review there:
-
-- When the prompt gives an Agentdesk review run, you are one of its reviewers:
-  record your findings in that run instead of a findings file.
-- When you review a PR yourself, create one run with every reviewer's name
-  and record each merged finding once, under the reviewer that found it, so
-  the user can turn them into review comments. Mark each reviewer done.
-- The Markdown report is still saved either way.
