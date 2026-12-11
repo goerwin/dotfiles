@@ -88,7 +88,8 @@ make build-skills # Preview built skills in build/skills
 ## Skills
 
 Skills live in `agents/skills/`. A `<!-- include: name.md -->` line pulls in
-`agents/skills/shared/name.md`. All skills are explicit-only and ask before
+`agents/skills/shared/name.md`, and `name.md#Heading` pulls in only that
+section (skills use `../../AGENTS.md#Code` to share the code rules). All skills are explicit-only and ask before
 pushing or posting to GitHub. Reports go to `~/goerwin-reviews/`.
 
 - `$goerwin-babysit`: take work to a draft PR (implement, review rounds, CI)
