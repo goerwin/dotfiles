@@ -34,7 +34,7 @@ Shortcuts (always respond using a Writing Block with `variant="standard"`):
 - Update documentation only when needed to keep it accurate or explain relevant usage. Keep it concise and omit unnecessary implementation details.
 - When making technical decisions, prioritize correctness, simplicity, robustness, scalability, and long-term maintainability over implementation effort, unless the user explicitly asks for the quickest or lowest-cost solution.
 - Preserve the user's existing coding style unless there is a clear reason to change it.
-- Keep changes focused. Avoid unrelated refactors or drive-by improvements unless they are necessary to implement the requested change.
+- Keep changes focused on the request. Reshaping the code the request is about is in scope; unrelated refactors and drive-by improvements are not.
 - Avoid duplicating logic, component structure, or styles. Prefer reusage. Extract shared code when duplication is intentional and likely to be maintained together, but do not introduce unnecessary abstractions for one-off cases.
 
 ## Architecture
@@ -64,9 +64,11 @@ utils/        # small generic helpers (date, format...)
 ### Before writing or changing code
 
 - Search for existing code that already does what you need (UI components, logic, utils, types). Reuse or extend it instead of creating a near-duplicate.
+- Check whether the current design still fits the new requirements. If it doesn't, reshape it (generalize, merge, replace) instead of adding a special case, flag, wrapper, or parallel path on top. Aim for code that looks as if it had been designed for today's requirements from the start.
 - Decide where the code belongs before writing it.
 - If code you touch is now in the wrong place, duplicated, or needed by more than one feature, move or refactor it as part of the change. This is an exception to "Keep changes focused", but only for the code your change touches. Suggest bigger restructures instead of doing them.
 - After the change, remove anything left unused (exports, files, styles, tests).
+- Before finishing, check `git diff --stat`. A bug fix or feedback change that adds more lines than it removes needs a reason. Fewer lines isn't the goal by itself; don't cram code to shrink a diff.
 
 ### Dependencies and testability
 

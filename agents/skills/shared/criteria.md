@@ -12,6 +12,12 @@ These apply both when reviewing and when addressing feedback.
   suggestions, polish, and style preferences are pushed back.
 - Fix root causes with established patterns. Fixes never introduce an issue
   from [What to report](#what-to-report).
+- Reshape before adding: when a fix or feedback doesn't fit the current
+  design, reshape it (generalize, merge, replace) instead of adding a special
+  case, flag, wrapper, or parallel path, so the code reads as if it had been
+  designed for today's requirements. Before finishing, check
+  `git diff --stat`; a fix that adds more lines than it removes needs a
+  reason, so delete what it made redundant. Don't cram code to shrink a diff.
 - After each fix, sweep every branch, variant, slot, sibling, and shared base
   type with the same contract. Fix them in the same commit, preferably at the
   shared layer. Recheck combinations the fix touches, including interaction
@@ -32,6 +38,9 @@ Report what the author would likely act on:
   that materially harm correctness or maintenance.
 - Code that is needlessly complex, hard to follow, or poorly structured when a
   simpler shape would do.
+- Additive patching: a special case, flag, wrapper, or parallel path bolted
+  onto code that should have been reshaped, or code the change made redundant
+  but left in place. Show the alternative that removes code.
 - Workarounds that hide a cause (sleeps, retries, casts, suppressions, special
   cases), or test-only changes that force a pass.
 - Hardcoded values that should adapt or come from one source: fixed sizes
