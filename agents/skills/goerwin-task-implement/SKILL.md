@@ -50,7 +50,7 @@ checks you ran, and anything left. When the work is done, the next step is
 
 [Include: base.md](../shared/base.md)
 
-[Include: AGENTS.md#code](../../AGENTS.md#code)
+[Include: code.md](../shared/code.md)
 
 [Include: standards.md](../shared/standards.md)
 

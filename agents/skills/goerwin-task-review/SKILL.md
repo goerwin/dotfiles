@@ -48,7 +48,7 @@ your pass to `task-ledger.md` as in [Writing](#writing), with
 `scope: task.md` and `merge_base: null`. End with the next step:
 `goerwin-task-reconcile`.
 
-[Include: AGENTS.md#code](../../AGENTS.md#code)
+[Include: code.md](../shared/code.md)
 
 [Include: findings.md](../shared/findings.md)
 

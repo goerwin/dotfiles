@@ -7,7 +7,7 @@ remaps, editor settings, and agent skills.
 
 ```sh
 make install                                # Dotfiles, editor settings, and agent skills
-make install-skills                         # Agent skills only
+make install-skills                         # Agent skills and AGENTS.md only
 make install-apps APP=mic-muter             # Local apps; omit APP for all
 make install-apps APP=financer PLATFORM=ios # Only that platform (ios or mac)
 ```
@@ -22,9 +22,9 @@ checkout as is (`--no-update` when running a `bin/` script directly).
 | `home/`       | `$HOME`, same paths, minus `README.md`, `tests/`, `.gitignore` |
 | `generators/` | Generated configs added at install (Karabiner, Key Remapper)   |
 | `editors/`    | VS Code and Cursor `User/` folders                             |
-| `agents/`     | `AGENTS.md` (linked), skills, and Codex/Claude settings        |
+| `agents/`     | `AGENTS.md` and skills (built, then copied), agent settings    |
 | `launchd/`    | `~/Library/LaunchAgents`                                       |
-| `bin/`        | Install scripts, run by `make` or Alfred                       |
+| `bin/`        | Install scripts, run by `make`                                 |
 | `lib/`        | Shared install and release code, also used by the app repos    |
 
 Install removes files it copied before that the repo no longer has.
@@ -82,13 +82,17 @@ anywhere. `save-brew` drops custom comments and ordering.
 
 ```sh
 make lint         # make fix to apply fixes
-make build-skills # Preview built skills in build/skills
+make test         # Script tests in agents/ and generators/
+make build-skills # Preview built skills and AGENTS.md in build/
 ```
 
 ## Skills
 
 Skills live in `agents/skills/`. A `[Include: name.md](../shared/name.md)`
 line pulls in `agents/skills/shared/name.md`, and `name.md#heading` pulls in
-only that section (skills use `../../AGENTS.md#code` to share the code rules).
-The lines stay clickable links on GitHub. All skills are explicit-only; start
-with `$goerwin-work`, which leads the other steps.
+only that section. The lines stay clickable links on GitHub. `AGENTS.md`
+includes shared files the same way, so after editing it or a shared file, run
+`make install-skills`. Only files used by two or more skills or `AGENTS.md` go in
+`shared/`. A skill that mentions `scripts/name` gets a copy of
+`agents/skills/shared/scripts/name`. All skills are explicit-only; start with
+`$goerwin-work`, which leads the other steps.

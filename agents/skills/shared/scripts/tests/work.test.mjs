@@ -3,15 +3,17 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import {
   appendFileSync,
   chmodSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 
-const script = new URL('../facts.mjs', import.meta.url).pathname;
+const script = new URL('../work.mjs', import.meta.url).pathname;
 
 const fakeGh = `#!/usr/bin/env node
 const { readFileSync } = require('node:fs');
@@ -83,8 +85,17 @@ function setup({ threads = [] } = {}) {
 
   const setPr = (pr) => writeFileSync(fixture, JSON.stringify({ pr, threads }));
   setPr(null);
+  const work = (...args) =>
+    spawnSync('node', [script, ...args], { cwd: repo, env, encoding: 'utf8' });
+  const succeed = (...args) => {
+    const result = work(...args);
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout;
+  };
+  let entries = 0;
   return {
     storage: join(home, '.goerwin-work/app/feat/calendar'),
+    head: () => git(repo, 'rev-parse', 'HEAD'),
     commit,
     write,
     setPr,
@@ -94,16 +105,81 @@ function setup({ threads = [] } = {}) {
         input: text,
         encoding: 'utf8',
       }).trim(),
-    facts: (...args) => {
-      const result = spawnSync('node', [script, ...args], {
-        cwd: repo,
-        env,
-        encoding: 'utf8',
-      });
-      assert.equal(result.status, 0, result.stderr);
-      return result.stdout;
+    work,
+    succeed,
+    facts: (...args) => succeed('facts', ...args),
+    append: (kind, text, ...args) => {
+      entries += 1;
+      const file = join(root, `entry-${entries}.md`);
+      writeFileSync(file, text);
+      return work('append', kind, file, ...args);
     },
   };
+}
+
+function pass(head) {
+  return `# Pass · claude-opus-5-5
+
+\`\`\`yaml
+skill: goerwin-code-review
+head: ${head}
+task: null
+merge_base: null
+worktree: /tmp/app
+uncommitted: false
+scope: .
+model: claude-opus-5-5
+effort: high
+rubric: null
+\`\`\`
+
+One bug.
+
+## Areas reviewed
+
+- Bugs: F1
+- Design: clean
+
+### F1: Off by one
+
+\`src/date.ts:4\` · Bugs · high
+
+The loop skips the last day.
+`;
+}
+
+function reconcile(head, covers, findings = ['L1']) {
+  const sections = findings.map(
+    (id) => `## ${id}: Off by one
+
+\`src/date.ts:4\` · Bugs · high · accepted
+
+Passes: ${covers} F1 (1/1)
+`,
+  );
+  return `# Reconcile · claude-opus-5-5
+
+\`\`\`yaml
+covers:
+  - ${covers}
+head: ${head}
+task: null
+decided_by: feedback-bar
+\`\`\`
+
+${sections.join('\n')}`;
+}
+
+function appendedPass(result) {
+  assert.equal(result.status, 0, result.stderr);
+  return result.stdout.match(/# Pass ([0-9a-f]{8}) /)[1];
+}
+
+function refused(result, ...problems) {
+  assert.equal(result.status, 1, result.stdout);
+  assert.match(result.stderr, /Not appended/);
+  for (const problem of problems)
+    assert.ok(result.stderr.includes(problem), result.stderr);
 }
 
 function has(output, line) {
@@ -311,4 +387,128 @@ test('counts open PR threads and tells whose PR it is', () => {
     `fingerprint: ${work.hashText('Build the calendar\n').slice(0, 12)}`,
   );
   has(section(output, 'code_ledger'), 'pass_at_pr_head: false');
+});
+
+test('prints the storage folder and the task fingerprint', () => {
+  const work = setup();
+  assert.equal(work.succeed('path').trim(), work.storage);
+  assert.equal(work.succeed('fingerprint').trim(), 'null');
+
+  const taskFile = join(work.storage, 'task.md');
+  work.write(taskFile, '# Task: calendar\n');
+  assert.equal(work.succeed('fingerprint').trim(), work.hash(taskFile));
+});
+
+test('appends a pass with its ID and time, starting the ledger', () => {
+  const work = setup();
+  const result = work.append('code', pass(work.head()));
+  assert.match(
+    result.stdout,
+    /^Appended "# Pass [0-9a-f]{8} · \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ · claude-opus-5-5" to ~\/\.goerwin-work\/app\/feat\/calendar\/code-ledger\.md$/m,
+  );
+  const id = appendedPass(result);
+
+  const ledger = readFileSync(join(work.storage, 'code-ledger.md'), 'utf8');
+  assert.match(
+    ledger,
+    /^---\nproject: app\nrepository: goerwin\/app\nbranch: feat\/calendar\nbase: main\npr: null\n---\n/,
+  );
+  assert.match(ledger, /### F1: Off by one/);
+  assert.match(
+    section(work.facts(), 'code_ledger'),
+    new RegExp(`pending_passes:\\n {4}- ${id} claude-opus-5-5\\n`),
+  );
+});
+
+test('refuses a malformed pass and writes nothing', () => {
+  const work = setup();
+  const head = work.head();
+  refused(
+    work.append(
+      'code',
+      pass(head)
+        .replace('rubric: null\n', '')
+        .replace('`src/date.ts:4` · Bugs · high', '`src/date.ts:4` · Bugs')
+        .concat('\n### F2: Unlisted\n\n`src/a.ts:1` · Design · low\n'),
+    ),
+    'add the yaml keys: rubric',
+    'F1 needs the line',
+    'list F2 under its area',
+  );
+  refused(
+    work.append('code', pass(head).replace('task: null', 'task: abc123')),
+    'task must be a full 40-character hash or null',
+  );
+  assert.equal(existsSync(join(work.storage, 'code-ledger.md')), false);
+
+  const timed = work.append(
+    'code',
+    pass(head).replace('# Pass ·', '# Pass 1234abcd · 2026-12-12T10:00:00Z ·'),
+  );
+  assert.equal(timed.status, 1);
+  assert.match(timed.stderr, /Start the entry with/);
+});
+
+test('checks a reconcile against the passes and reconciles before it', () => {
+  const work = setup();
+  const head = work.head();
+  const id = appendedPass(work.append('code', pass(head)));
+
+  refused(
+    work.append('code', reconcile(head, 'deadbeef'), '--after', 'none'),
+    "covers lists deadbeef, which isn't a pass in this ledger",
+  );
+  refused(
+    work.append('code', reconcile(head, id)),
+    'pass --after with the newest # Reconcile heading you read, or none',
+  );
+  const first = work.append('code', reconcile(head, id), '--after', 'none');
+  assert.equal(first.status, 0, first.stderr);
+  const heading = first.stdout.match(/"(# Reconcile [^"]+)"/)[1];
+
+  refused(
+    work.append('code', reconcile(head, id, ['L2']), '--after', 'none'),
+    'another reconcile was added since you read the ledger',
+    'keep L1',
+  );
+  const second = work.append(
+    'code',
+    reconcile(head, id, ['L1', 'L2']),
+    '--after',
+    heading,
+  );
+  assert.equal(second.status, 0, second.stderr);
+
+  refused(
+    work.append(
+      'code',
+      `# Address · claude-opus-5-5
+
+\`\`\`yaml
+head: ${head}
+task: null
+applied:
+  - L9
+threads: []
+pushed: false
+\`\`\`
+`,
+    ),
+    "applied lists L9, which the newest reconcile entry doesn't have",
+  );
+});
+
+test('stops at a lock held for over 10 minutes', () => {
+  const work = setup();
+  const lock = join(work.storage, 'code-ledger.lock');
+  mkdirSync(lock, { recursive: true });
+  writeFileSync(
+    join(lock, 'since'),
+    String(Math.floor(Date.now() / 1000) - 700),
+  );
+
+  const result = work.append('code', pass(work.head()));
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /Ask the user; never remove someone else's lock/);
+  assert.equal(existsSync(lock), true);
 });

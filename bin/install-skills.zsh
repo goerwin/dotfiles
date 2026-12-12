@@ -1,6 +1,6 @@
 #!/bin/zsh
 # alfred-title: Install Skills
-# alfred-subtitle: Pull, then install agent skills
+# alfred-subtitle: Pull, then install agent skills and AGENTS.md
 # alfred-args: --no-update: skip git pull and install the local skills as is
 
 set -euo pipefail
@@ -65,3 +65,12 @@ for installed in "$skillsInstallHome"/.agents/skills/goerwin-*(/N); do
   print -r -- "Removed $skill"
 done
 mkdir -p "$skillsInstallHome/.goerwin-work"
+
+# Agents have no shared global location, so each gets a copy of AGENTS.md.
+for agentInstructions in .claude/CLAUDE.md .codex/AGENTS.md; do
+  destination="$skillsInstallHome/$agentInstructions"
+  mkdir -p "${destination:h}"
+  rm -f "$destination"
+  install -m 644 build/AGENTS.md "$destination"
+  print -r -- "Installed $destination"
+done

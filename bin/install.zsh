@@ -113,15 +113,6 @@ install -m 644 "$claudeSettingsTemp" "$claudeSettings"
 rm -f "$claudeSettingsTemp"
 print -r -- "  ✅ Claude Code settings"
 
-# Agents have no shared global location, so each links to the repo's AGENTS.md.
-# Edits apply right away, without reinstalling.
-agentsFile="$PWD/agents/AGENTS.md"
-for agentInstructions in .claude/CLAUDE.md .codex/AGENTS.md; do
-  mkdir -p "$homeDir/${agentInstructions:h}"
-  ln -sfn "$agentsFile" "$homeDir/$agentInstructions"
-  print -r -- "  🔗 $homeDir/$agentInstructions → $agentsFile"
-done
-
 if command -v herdr-app &>/dev/null; then
   if herdr-app do layout.switch --name main-custom &>/dev/null; then
     print -r -- "  ✅ Herdr App layout: main-custom"

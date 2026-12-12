@@ -130,7 +130,7 @@ count in [Mutants](#mutants), and pre-existing issues are in scope:
   covered the code it tests; otherwise report "no kills among sampled
   mutants".
 
-[Include: AGENTS.md#code](../../AGENTS.md#code)
+[Include: code.md](../shared/code.md)
 
 [Include: standards.md](../shared/standards.md)
 

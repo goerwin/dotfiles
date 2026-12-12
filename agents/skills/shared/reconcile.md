@@ -55,13 +55,13 @@ reported.
 ### Record
 
 When this skill posts findings, post them first so the entry records the
-comment URLs. Append one entry as in [Writing](#writing). Before appending,
-while holding the lock, check that no `# Reconcile` entry was added since you
-read the ledger; if one was, release the lock, read it, and redo the merge
-with it.
+comment URLs. Append one entry as in [Writing](#writing), adding
+`--after "<the newest # Reconcile heading you read>"`, or `--after none`.
+When another reconcile entry was added since, the script refuses: read it
+and redo the merge with it.
 
 ~~~md
-# Reconcile · 2026-12-12T15:02:11Z · claude-opus-5-5
+# Reconcile · claude-opus-5-5
 
 ```yaml
 covers:
@@ -87,7 +87,7 @@ Evidence, then the root-cause fix.
 
 - The entry is the full current state: every finding, including rejected
   ones (they suppress repeats) and fixed ones (they catch regressions). Fixed
-  and obsolete findings keep only their title line.
+  and obsolete findings keep only their heading and status line.
 - IDs (L1, L2, …) are stable forever; a new finding takes the next unused
   number. Status is one of open, accepted, rejected, waiting, fixed, obsolete.
 - `decided_by` is `user`, or `feedback-bar` when this skill decided by the

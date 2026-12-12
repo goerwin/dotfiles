@@ -33,7 +33,7 @@ Look for the [issues](#issues), run the [probes](#probes), and apply the
 `code-ledger.md` as in [Writing](#writing). End with the next step:
 `goerwin-code-reconcile`.
 
-[Include: AGENTS.md#code](../../AGENTS.md#code)
+[Include: code.md](../shared/code.md)
 
 [Include: standards.md](../shared/standards.md)
 

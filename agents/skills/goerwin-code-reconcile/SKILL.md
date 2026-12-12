@@ -59,7 +59,7 @@ finding's `GitHub:` line.
 
 [Include: outcomes.md](../shared/outcomes.md)
 
-[Include: AGENTS.md#code](../../AGENTS.md#code)
+[Include: code.md](../shared/code.md)
 
 [Include: standards.md](../shared/standards.md)
 

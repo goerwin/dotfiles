@@ -1,7 +1,7 @@
 ---
 name: goerwin-work
 description: Lead a branch's work from any point as a state machine; work out the current state from the task, ledgers, git, and PR, hand each step to a separate agent running its goerwin skill, and talk to the user until there's a ready draft PR. "status" only shows the state. Never edits code itself. Use only when explicitly invoked.
-argument-hint: "[status] [request | branch | PR URL] [with model:effort, …] [no task review]"
+argument-hint: "[status] [request | branch | PR URL] [with model:effort, …] [no task review] [mutation test]"
 disable-model-invocation: true
 ---
 
@@ -24,10 +24,10 @@ its work.
 ## State
 
 Work out the state only from facts, never from memory, guesses, or reading
-code. Before every step, get them by running
-`node scripts/facts.mjs [branch | PR URL]` from this skill's folder, in any
-checkout of the repository. It reads the [task](#task), both ledgers, git,
-and the PR, and prints what the rows below check: the task's fingerprint
+code. Before every step, get them with
+`node scripts/work.mjs facts [branch | PR URL]` (see [Storage](#storage)).
+It reads the [task](#task), both ledgers, git, and the PR, and prints what
+the rows below check: the task's fingerprint
 and whether it changed since a ledger recorded it, each ledger's last entry,
 pending passes (`# Pass` entries no `# Reconcile` lists under `covers`), and
 accepted findings not yet addressed, plus HEAD, uncommitted and unpushed
@@ -53,12 +53,15 @@ Run steps marked "you" yourself; hand every other step to an agent.
 | C3 | The newest code `# Reconcile` has accepted findings with no code `# Address` after it | `goerwin-code-address` |
 | C4 | The last code entry is an `# Implement` | Code review round |
 | C5 | The last code entry is an `# Address` that applied a high or medium finding | Code review round |
-| C6 | The diff touches tests and no mutation pass came after the last `# Implement` | `goerwin-code-mutation-test` |
+| C6 | The user asked for a mutation test, the diff touches tests, and no mutation pass came after the last `# Implement` | `goerwin-code-mutation-test`, once the user confirms |
 | C7 | No PR, or unpushed commits | `goerwin-code-publish` |
 | C8 | The PR has open threads | `goerwin-code-address` |
 | - | None of the above | Done: the work is pushed to a draft PR with no open threads |
 
-When the user said "no task review", skip T2 to T5.
+When the user said "no task review", skip T2 to T5. Mutation tests take a
+long time: run one only when the user asked for it, and confirm before each
+run. If the user declines, treat C6 as not matching. Otherwise, when the diff
+touches tests, list a mutation test among the follow-ups at the end.
 
 The usual flow, as a map only; the table decides the state. The task:
 
@@ -80,7 +83,7 @@ flowchart LR
   R --> RC["Reconcile<br>C2"]
   RC -->|accepted| A["Address<br>C3"]
   A -->|high or medium, C5| R
-  RC -->|nothing accepted| M["Mutation test<br>C6, if tests changed"]
+  RC -->|nothing accepted| M["Mutation test<br>C6, only if asked"]
   A -->|only low| M
   M -. its pass .-> RC
   M --> P["Publish<br>C7"]
@@ -102,8 +105,8 @@ the steps goes back to implement.
 Never implement, address, or publish on someone else's PR.
 
 Say the state and the facts that decided it, then run its step. After each
-step, run the facts script again. If the same step ends twice in a row without writing its entry,
-or the facts fit no row, stop and ask the user.
+step, get the facts again. If the same step ends twice in a row without
+writing its entry, or the facts fit no row, stop and ask the user.
 
 **Status:** with `status` in the request, show the facts, the state, and the
 next step, then stop without running anything.
@@ -140,7 +143,7 @@ next step, then stop without running anything.
 
 ## Agents
 
-[Include: AGENTS.md#starting-agents](../../AGENTS.md#starting-agents)
+[Include: starting-agents.md](../shared/starting-agents.md)
 
 For every step:
 

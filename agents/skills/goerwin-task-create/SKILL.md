@@ -30,6 +30,6 @@ End with the path to `task.md`. `goerwin-work status` shows the next step.
 
 [Include: task.md#task-on-a-pr](../shared/task.md#task-on-a-pr)
 
-[Include: AGENTS.md#code](../../AGENTS.md#code)
+[Include: code.md](../shared/code.md)
 
 [Include: storage.md#storage](../shared/storage.md#storage)
