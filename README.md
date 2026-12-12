@@ -90,16 +90,24 @@ make build-skills # Preview built skills in build/skills
 Skills live in `agents/skills/`. A `[Include: name.md](../shared/name.md)`
 line pulls in `agents/skills/shared/name.md`, and `name.md#heading` pulls in
 only that section (skills use `../../AGENTS.md#code` to share the code rules).
-The lines stay clickable links on GitHub. All skills are explicit-only and ask before
-pushing or posting to GitHub. Each branch's task, assets, and review ledger
-live in `~/.goerwin-work/<project>/<branch>/`.
+The lines stay clickable links on GitHub. All skills are explicit-only and ask
+before pushing or posting to GitHub. Each branch's task, assets, and review
+ledgers (`task-ledger.md`, `code-ledger.md`) live in
+`~/.goerwin-work/<project>/<branch>/`.
 
-- `$goerwin-task`: define or refine a branch's task with you
-- `$goerwin-task-review`: review a task in one blind pass
-- `$goerwin-code-review`: review code in one blind pass
-- `$goerwin-code-review-multiple`: run code reviews on several models in parallel
-- `$goerwin-reconcile`: decide on review passes with you and post them to the PR
-- `$goerwin-address`: apply accepted findings and PR threads
-- `$goerwin-babysit`: take your own work from a task to a draft PR
-- `$goerwin-architecture`: review a codebase or folder for design risks
-- `$goerwin-mutation-test`: mutation-test a change, folder, or the whole repo
+Each skill is one step and works on its own, from any point:
+
+- `$goerwin-task-create`: define or refine a branch's task with you
+- `$goerwin-task-review`: review the task in one blind pass
+- `$goerwin-task-reconcile`: decide on task review passes with you
+- `$goerwin-task-address`: apply accepted task findings
+- `$goerwin-task-implement`: build the task, or continue it, with tests
+- `$goerwin-code-review`: review the code in one blind pass
+- `$goerwin-code-architecture`: review a codebase or folder for design risks
+- `$goerwin-code-mutation-test`: mutation-test a change, folder, or the whole repo
+- `$goerwin-code-reconcile`: decide on code review passes and post them to the PR
+- `$goerwin-code-address`: apply accepted code findings and PR threads
+- `$goerwin-pr`: push, open or update the draft PR, and watch CI
+
+`$goerwin-work` leads the whole flow: it works out the current step and hands
+each one to an agent in Herdr. It's the only skill that starts agents.

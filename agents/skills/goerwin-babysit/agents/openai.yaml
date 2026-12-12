@@ -1,5 +1,0 @@
-interface:
-  display_name: "Goerwin Babysit"
-  short_description: "Take your own work from a task to a ready draft PR"
-policy:
-  allow_implicit_invocation: false

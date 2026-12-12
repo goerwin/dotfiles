@@ -5,8 +5,8 @@ Turn the ledger's passes into one decided list.
 ### Read
 
 - The newest `# Reconcile` entry is the current state. Pending passes are the
-  `# Pass` entries whose ID no reconcile entry lists under `covers`. Read older entries
-  only when history helps.
+  `# Pass` entries whose ID no reconcile entry lists under `covers`. Read
+  older entries only when history helps.
 - Read the [task](#task) and the repository's `AGENTS.md`.
 - For each GitHub comment URL in the current state, read its thread: replies,
   pushback, and whether it's resolved. The author's replies are input to the
@@ -14,16 +14,15 @@ Turn the ledger's passes into one decided list.
 
 ### Merge
 
-1. Match each pending finding to the current state by root cause, using the
-   file and symbol, not the line or commit. When unsure, keep it separate and
-   note "possibly same as L3".
-2. Verify every open, accepted, waiting, and new finding against current code
-   (task findings against current `task.md`): still present, **fixed**, or
-   **obsolete** (the code it's about is gone). A fixed finding that's back is
-   reopened as a regression.
-3. Apply past decisions: drop a match of a rejected finding when the code it's
-   about hasn't changed since the decision. If that code changed, ask whether
-   the rejection still holds instead of reopening it.
+1. Match each pending finding to the current state by root cause, using what
+   it's about (a file and symbol, or a task section), not the line or commit.
+   When unsure, keep it separate and note "possibly same as L3".
+2. Verify every open, accepted, waiting, and new finding against the current
+   code or `task.md`: still present, **fixed**, or **obsolete** (what it's
+   about is gone). A fixed finding that's back is reopened as a regression.
+3. Apply past decisions: drop a match of a rejected finding when what it's
+   about hasn't changed since the decision. If it changed, ask whether the
+   rejection still holds instead of reopening it.
 4. Mark a pass that reviewed the wrong code or broke off as discarded, with
    the reason.
 5. Don't add findings of your own. If you notice something no pass raised,
@@ -33,10 +32,8 @@ Turn the ledger's passes into one decided list.
 
 Recommend an [outcome](#outcomes) for each new, reopened, or still-open
 finding, with the evidence and agreement count (found by 2 of 3 passes).
-Agreement is information, never a vote. Who decides depends on the skill:
-the user, or this session by the [feedback bar](#feedback-bar). Task findings
-are always the user's call. Ask in one batch; findings without an answer stay
-open.
+Agreement is information, never a vote. This skill says who decides. Ask in
+one batch; findings without an answer stay open.
 
 ### Rules
 
@@ -92,4 +89,5 @@ Evidence, then the root-cause fix.
   and obsolete findings keep only their title line.
 - IDs (L1, L2, …) are stable forever; a new finding takes the next unused
   number. Status is one of open, accepted, rejected, waiting, fixed, obsolete.
-- `decided_by` is `user` or the skill that applied the feedback bar.
+- `decided_by` is `user`, or `feedback-bar` when this skill decided by the
+  feedback bar.

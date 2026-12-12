@@ -7,18 +7,18 @@ Each branch's work lives in `~/.goerwin-work/<project>/<branch>/`:
   `basename "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"`.
 - `<branch>` is the branch name as nested folders (`feat/calendar` →
   `feat/calendar/`). A fork PR's branch goes under `forks/<owner>/<branch>/`.
-- The folder holds `task.md`, `.assets/`, and `ledger.md`. Git forbids branch
-  names with a part that starts with `.` or ends with `.lock`, so these names
-  can't collide with another branch's folder.
-- If the ledger's `pr` is merged or closed and the branch now belongs to a
+- The folder holds `task.md`, `.assets/`, and two ledgers: `task-ledger.md`
+  for reviews of the task and `code-ledger.md` for reviews of the code. Git
+  forbids branch names with a part that starts with `.` or ends with `.lock`,
+  so these names can't collide with another branch's folder.
+- If a ledger's `pr` is merged or closed and the branch now belongs to a
   different PR, move the folder's contents to `.archive/pr-NUMBER/` inside it
   before writing anything.
 
 ## Ledger
 
-`ledger.md` is the branch's append-only history. Never edit or remove what's
-already in it. It starts with this frontmatter (`null` when a key doesn't
-apply):
+A ledger is an append-only history. Never edit or remove what's already in
+it. It starts with this frontmatter (`null` when a key doesn't apply):
 
 ```yaml
 ---
@@ -68,26 +68,28 @@ rubric: null
 | `effort` | This session's reasoning effort, or `default` |
 | `rubric` | The rubric used, if any |
 
-A reviewer doesn't read the ledger before or while reviewing.
+A reviewer doesn't read the ledger before or while reviewing, and writes
+only its own pass.
 
 ### Writing
 
 Write the entry to a temporary file (`$entry`) and the ledger's frontmatter
 to another (`$frontmatter`, used only when the ledger doesn't exist yet).
-Append only while holding the lock, in one command:
+Append only while holding the ledger's lock, in one command (`LEDGER` is
+`task-ledger` or `code-ledger`):
 
 ```sh
-dir=~/.goerwin-work/PROJECT/BRANCH
-mkdir -p "$dir" && mkdir "$dir/ledger.lock" && {
-  date +%s > "$dir/ledger.lock/since"
-  [ -e "$dir/ledger.md" ] || cat "$frontmatter" > "$dir/ledger.md"
-  { echo; cat "$entry"; } >> "$dir/ledger.md"
-  rm -r "$dir/ledger.lock"
+dir=~/.goerwin-work/PROJECT/BRANCH ledger=LEDGER
+mkdir -p "$dir" && mkdir "$dir/$ledger.lock" && {
+  date +%s > "$dir/$ledger.lock/since"
+  [ -e "$dir/$ledger.md" ] || cat "$frontmatter" > "$dir/$ledger.md"
+  { echo; cat "$entry"; } >> "$dir/$ledger.md"
+  rm -r "$dir/$ledger.lock"
 }
 ```
 
-If `mkdir` fails, another agent holds the lock: check again shortly. If
-`ledger.lock/since` is more than 10 minutes old, report it and ask the user;
-never remove someone else's lock.
+If `mkdir` fails, another agent holds the lock: check again shortly. If the
+lock's `since` is more than 10 minutes old, report it and ask the user; never
+remove someone else's lock.
 
 Show the full entry in the reply, then link the ledger.

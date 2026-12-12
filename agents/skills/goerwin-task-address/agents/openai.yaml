@@ -1,0 +1,5 @@
+interface:
+  display_name: "Goerwin Task Address"
+  short_description: "Apply accepted task review findings to the task"
+policy:
+  allow_implicit_invocation: false

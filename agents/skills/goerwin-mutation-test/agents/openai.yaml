@@ -1,5 +1,0 @@
-interface:
-  display_name: "Goerwin Mutation Test"
-  short_description: "Mutation-test a change, folders, or the whole repo"
-policy:
-  allow_implicit_invocation: false

@@ -1,0 +1,5 @@
+interface:
+  display_name: "Goerwin Task Implement"
+  short_description: "Build or continue a branch's task with tests"
+policy:
+  allow_implicit_invocation: false

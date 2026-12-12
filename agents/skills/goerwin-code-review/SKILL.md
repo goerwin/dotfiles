@@ -1,6 +1,6 @@
 ---
 name: goerwin-code-review
-description: Review the code of a branch, PR, or uncommitted work in one blind pass and add it to the branch's ledger. Reviews only; never fixes or posts. Use only when explicitly invoked.
+description: Review the code of a branch, PR, or uncommitted work in one blind pass and add it to the branch's code ledger. Reviews only; never fixes or posts. Use only when explicitly invoked.
 argument-hint: "[PR URL | branch] [adversarial | design]"
 disable-model-invocation: true
 ---
@@ -8,11 +8,13 @@ disable-model-invocation: true
 # Goerwin Code Review
 
 Review the code against its task. Don't change the repository, `task.md`, or
-GitHub; the only write is your pass in the ledger. This session is the only
-reviewer; never start other agents.
+GitHub; the only write is your pass in `code-ledger.md`. This session is the
+only reviewer; never start other agents.
 
-Review blind: don't read the ledger, PR comments, or other reviewers' output.
-`goerwin-reconcile` merges passes and drops repeats later.
+Review blind: don't read the ledgers, PR comments, or other reviewers' output.
+`goerwin-code-reconcile` merges passes and drops repeats later.
+
+[Include: lead.md](../shared/lead.md)
 
 [Include: target.md](../shared/target.md)
 
@@ -29,8 +31,9 @@ note the conflict. Read callers and surrounding code to establish behavior,
 and run focused checks when they establish a finding.
 
 Look for the [issues](#issues), run the [probes](#probes), and apply the
-[rubric](#rubrics) when one was given. Then append your pass to the ledger as
-in [Writing](#writing).
+[rubric](#rubrics) when one was given. Then append your pass to
+`code-ledger.md` as in [Writing](#writing). End with the next step:
+`goerwin-code-reconcile`.
 
 [Include: AGENTS.md#code](../../AGENTS.md#code)
 
