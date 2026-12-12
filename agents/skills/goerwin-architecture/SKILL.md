@@ -32,8 +32,7 @@ Everything under [What to report](#what-to-report), applied to existing code
 - **Structure:** code that breaks the [structure](#structure) or [testability](#dependencies-and-testability) rules. A folder holds code outside its scope (a `Signin` folder with unrelated code, a `Database` folder with business logic), shared code imports from features, features use each other's internals, imports are circular, or a module can't be tested in isolation with fakes only at its edges, which means its boundary is in the wrong place.
 - **Unused code:** check indirect usages first (dynamic imports, config files, routes, public exports, scripts, tests).
 
-Use severity high, medium, or low, list every affected path, and record the
-scope (`.` for the whole repository) in the report.
+Use severity high, medium, or low, and list every affected path.
 
 ## Applying fixes
 

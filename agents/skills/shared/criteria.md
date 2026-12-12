@@ -62,8 +62,8 @@ snapshots. Severity: blocking or suggestion.
 
 ## Findings format
 
-Start with the reviewed SHAs and a short assessment, then every area you
-checked with its finding IDs, or "clean":
+Start with a short assessment, then every area you checked with its finding
+IDs, or "clean":
 
 ~~~md
 ## Areas reviewed
