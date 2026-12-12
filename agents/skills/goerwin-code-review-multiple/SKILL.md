@@ -13,12 +13,12 @@ rubric only when the user names one. Don't review, reconcile, fix, or post
 yourself, and don't read the passes' findings. When all passes are in, list
 them and point to `goerwin-reconcile`.
 
-<!-- include: parallel-reviews.md -->
+[Include: parallel-reviews.md](../shared/parallel-reviews.md)
 
-<!-- include: target.md -->
+[Include: target.md](../shared/target.md)
 
-<!-- include: task.md#Task -->
+[Include: task.md#task](../shared/task.md#task)
 
-<!-- include: agents.md -->
+[Include: agents.md](../shared/agents.md)
 
-<!-- include: reports.md#Storage -->
+[Include: reports.md#storage](../shared/reports.md#storage)

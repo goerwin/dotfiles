@@ -15,7 +15,7 @@ asks.
 For large codebases, ask for a scope (a folder, feature, or layer) or start
 with the highest-impact areas.
 
-<!-- include: github.md -->
+[Include: github.md](../shared/github.md)
 
 ## Understand the codebase first
 
@@ -40,10 +40,10 @@ When the user asks, make small, focused changes one finding at a time. Run type
 checks, linters, and tests after each change when appropriate; skip them for
 documentation-only changes unless the docs are covered by configured checks.
 
-<!-- include: ../../AGENTS.md#Code -->
+[Include: AGENTS.md#code](../../AGENTS.md#code)
 
-<!-- include: criteria.md -->
+[Include: criteria.md](../shared/criteria.md)
 
-<!-- include: findings.md -->
+[Include: findings.md](../shared/findings.md)
 
-<!-- include: reports.md -->
+[Include: reports.md](../shared/reports.md)

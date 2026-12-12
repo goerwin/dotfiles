@@ -22,12 +22,12 @@ start agents.
 End with the path to `task.md` and how to start the work, e.g.
 `$goerwin-babysit BRANCH`.
 
-<!-- include: github.md -->
+[Include: github.md](../shared/github.md)
 
-<!-- include: target.md -->
+[Include: target.md](../shared/target.md)
 
-<!-- include: task.md -->
+[Include: task.md](../shared/task.md)
 
-<!-- include: ../../AGENTS.md#Code -->
+[Include: AGENTS.md#code](../../AGENTS.md#code)
 
-<!-- include: reports.md#Storage -->
+[Include: reports.md#storage](../shared/reports.md#storage)

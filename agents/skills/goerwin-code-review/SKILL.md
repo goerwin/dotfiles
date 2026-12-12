@@ -14,11 +14,11 @@ reviewer; never start other agents.
 Review blind: don't read the ledger, PR comments, or other reviewers' output.
 `goerwin-reconcile` merges passes and drops repeats later.
 
-<!-- include: target.md -->
+[Include: target.md](../shared/target.md)
 
-<!-- include: task.md#Task -->
+[Include: task.md#task](../shared/task.md#task)
 
-<!-- include: diff-base.md -->
+[Include: diff-base.md](../shared/diff-base.md)
 
 ## Review
 
@@ -29,14 +29,14 @@ note the conflict. Read callers and surrounding code to establish behavior,
 and run focused checks when they establish a finding. Then append your pass
 to the ledger as in [Writing](#writing).
 
-<!-- include: ../../AGENTS.md#Code -->
+[Include: AGENTS.md#code](../../AGENTS.md#code)
 
-<!-- include: criteria.md -->
+[Include: criteria.md](../shared/criteria.md)
 
-<!-- include: findings.md -->
+[Include: findings.md](../shared/findings.md)
 
-<!-- include: probes.md -->
+[Include: probes.md](../shared/probes.md)
 
-<!-- include: rubrics.md -->
+[Include: rubrics.md](../shared/rubrics.md)
 
-<!-- include: reports.md -->
+[Include: reports.md](../shared/reports.md)

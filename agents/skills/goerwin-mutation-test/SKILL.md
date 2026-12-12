@@ -40,14 +40,14 @@ count in [Mutants](#mutants):
   covered the code it tests; otherwise report "no kills among sampled
   mutants".
 
-<!-- include: diff-base.md -->
+[Include: diff-base.md](../shared/diff-base.md)
 
-<!-- include: mutation.md -->
+[Include: mutation.md](../shared/mutation.md)
 
-<!-- include: ../../AGENTS.md#Code -->
+[Include: AGENTS.md#code](../../AGENTS.md#code)
 
-<!-- include: criteria.md -->
+[Include: criteria.md](../shared/criteria.md)
 
-<!-- include: findings.md -->
+[Include: findings.md](../shared/findings.md)
 
-<!-- include: reports.md -->
+[Include: reports.md](../shared/reports.md)

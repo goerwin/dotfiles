@@ -15,18 +15,18 @@ this on a branch you can push to.
 End with what was applied, pushed back, and left waiting, plus the checks you
 ran.
 
-<!-- include: github.md -->
+[Include: github.md](../shared/github.md)
 
-<!-- include: target.md -->
+[Include: target.md](../shared/target.md)
 
-<!-- include: task.md#Task -->
+[Include: task.md#task](../shared/task.md#task)
 
-<!-- include: address.md -->
+[Include: address.md](../shared/address.md)
 
-<!-- include: outcomes.md -->
+[Include: outcomes.md](../shared/outcomes.md)
 
-<!-- include: ../../AGENTS.md#Code -->
+[Include: AGENTS.md#code](../../AGENTS.md#code)
 
-<!-- include: criteria.md -->
+[Include: criteria.md](../shared/criteria.md)
 
-<!-- include: reports.md#Storage -->
+[Include: reports.md#storage](../shared/reports.md#storage)

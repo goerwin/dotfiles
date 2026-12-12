@@ -17,9 +17,9 @@ Review blind: don't read the ledger or other reviewers' output.
 Resolve the branch as in [Target](#target). A task can exist before its git
 branch does; then read the code from the default branch.
 
-<!-- include: target.md -->
+[Include: target.md](../shared/target.md)
 
-<!-- include: task.md#Task -->
+[Include: task.md#task](../shared/task.md#task)
 
 ## What to report
 
@@ -44,10 +44,10 @@ task's sections (`task.md#Requirements`) instead of file paths. Then append
 your pass to the ledger as in [Writing](#writing), with `scope: task.md` and
 `merge_base: null`.
 
-<!-- include: ../../AGENTS.md#Code -->
+[Include: AGENTS.md#code](../../AGENTS.md#code)
 
-<!-- include: findings.md -->
+[Include: findings.md](../shared/findings.md)
 
-<!-- include: rubrics.md -->
+[Include: rubrics.md](../shared/rubrics.md)
 
-<!-- include: reports.md -->
+[Include: reports.md](../shared/reports.md)

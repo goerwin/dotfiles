@@ -45,20 +45,20 @@ comment URLs with
 (and the review's own URL for findings in its body), and record each on its
 finding's `GitHub:` line.
 
-<!-- include: github.md -->
+[Include: github.md](../shared/github.md)
 
-<!-- include: target.md -->
+[Include: target.md](../shared/target.md)
 
-<!-- include: task.md#Task -->
+[Include: task.md#task](../shared/task.md#task)
 
-<!-- include: reconcile.md -->
+[Include: reconcile.md](../shared/reconcile.md)
 
-<!-- include: outcomes.md -->
+[Include: outcomes.md](../shared/outcomes.md)
 
-<!-- include: ../../AGENTS.md#Code -->
+[Include: AGENTS.md#code](../../AGENTS.md#code)
 
-<!-- include: criteria.md -->
+[Include: criteria.md](../shared/criteria.md)
 
-<!-- include: findings.md -->
+[Include: findings.md](../shared/findings.md)
 
-<!-- include: reports.md -->
+[Include: reports.md](../shared/reports.md)

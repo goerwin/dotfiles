@@ -14,7 +14,7 @@ the user only about the task and facts you can't find. Never use this on
 someone else's PR, since it pushes; point to `goerwin-code-review-multiple`
 and `goerwin-reconcile` instead.
 
-<!-- include: github.md -->
+[Include: github.md](../shared/github.md)
 
 ## Starting point
 
@@ -93,32 +93,32 @@ nothing dangling); extend existing tests without duplicate coverage. Run the
 
 End with the ledger's link and the findings left open.
 
-<!-- include: target.md -->
+[Include: target.md](../shared/target.md)
 
-<!-- include: task.md -->
+[Include: task.md](../shared/task.md)
 
-<!-- include: diff-base.md -->
+[Include: diff-base.md](../shared/diff-base.md)
 
-<!-- include: parallel-reviews.md -->
+[Include: parallel-reviews.md](../shared/parallel-reviews.md)
 
-<!-- include: agents.md -->
+[Include: agents.md](../shared/agents.md)
 
-<!-- include: reconcile.md -->
+[Include: reconcile.md](../shared/reconcile.md)
 
-<!-- include: outcomes.md -->
+[Include: outcomes.md](../shared/outcomes.md)
 
-<!-- include: address.md -->
+[Include: address.md](../shared/address.md)
 
-<!-- include: mutation.md -->
+[Include: mutation.md](../shared/mutation.md)
 
-<!-- include: ../../AGENTS.md#Code -->
+[Include: AGENTS.md#code](../../AGENTS.md#code)
 
-<!-- include: criteria.md -->
+[Include: criteria.md](../shared/criteria.md)
 
-<!-- include: findings.md -->
+[Include: findings.md](../shared/findings.md)
 
-<!-- include: probes.md -->
+[Include: probes.md](../shared/probes.md)
 
-<!-- include: rubrics.md -->
+[Include: rubrics.md](../shared/rubrics.md)
 
-<!-- include: reports.md -->
+[Include: reports.md](../shared/reports.md)
