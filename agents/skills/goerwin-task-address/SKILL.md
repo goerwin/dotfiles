@@ -31,8 +31,6 @@ End with what was applied. `goerwin-work status` shows the next step.
 
 [Include: task.md](../shared/task.md)
 
-[Include: AGENTS.md#code](../../AGENTS.md#code)
-
 [Include: storage.md#storage](../shared/storage.md#storage)
 
 [Include: storage.md#ledger](../shared/storage.md#ledger)

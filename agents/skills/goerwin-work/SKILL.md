@@ -15,8 +15,8 @@ its work.
 - Run `goerwin-task-create` and `goerwin-task-address` yourself, by reading
   and following their skill files: they're conversations with the user.
 - Every other step runs in a separate agent, as in [Agents](#agents). Don't
-  read code, review, or edit files: read ledger entries and agents' reports,
-  pick the next step, and talk to the user.
+  read code, ledgers, or reviews, or edit files: read the facts and agents'
+  reports, pick the next step, and talk to the user.
 - Make technical calls yourself. Ask the user only about the task, findings
   that would change it, facts you can't find, and anything that leaves the
   machine.
@@ -24,21 +24,16 @@ its work.
 ## State
 
 Work out the state only from facts, never from memory, guesses, or reading
-code. Gather them before every step:
-
-- **Task:** whether there is one (see [Task](#task)), and its fingerprint:
-  `git hash-object task.md`, or once the branch has a PR,
-  `gh pr view --json body --jq .body | git hash-object --stdin`.
-- **Ledgers:** each ledger's entries in order (see [Ledger](#ledger)): the
-  last one, pending passes (`# Pass` entries that no `# Reconcile` entry
-  lists under `covers`), and the newest `# Reconcile` entry's accepted
-  findings.
-- **Git:** `git rev-parse HEAD`, `git status --porcelain`, unpushed commits
-  (`git rev-list --count @{u}..HEAD`, or no upstream), and whether the diff
-  from the [base](#base) touches test files (`git diff --name-only`).
-- **PR:** whether there is one, whether you opened it
-  (`gh pr view --json author` against `gh api user --jq .login`), and its
-  [open threads](#open-threads).
+code. Before every step, get them by running
+`node scripts/facts.mjs [branch | PR URL]` from this skill's folder, in any
+checkout of the repository. It reads the [task](#task), both ledgers, git,
+and the PR, and prints what the rows below check: the task's fingerprint
+and whether it changed since a ledger recorded it, each ledger's last entry,
+pending passes (`# Pass` entries no `# Reconcile` lists under `covers`), and
+accepted findings not yet addressed, plus HEAD, uncommitted and unpushed
+work, test files in the diff, whether you opened the PR, and its open
+threads. Don't read the ledgers or run these checks yourself. If it fails,
+or its output contradicts what an agent reported, stop and show the user.
 
 The first row that matches is the state, and its step is the only next one.
 Run steps marked "you" yourself; hand every other step to an agent.
@@ -48,7 +43,7 @@ Run steps marked "you" yourself; hand every other step to an agent.
 | # | State | Next step |
 | --- | --- | --- |
 | T1 | No task | `goerwin-task-create` (you) |
-| T2 | The task ledger is empty, or the task's fingerprint differs from the newest `task` in either ledger | Task review round |
+| T2 | The task ledger is empty, or the task's fingerprint differs from the newest `task` recorded in either ledger | Task review round |
 | T3 | The task ledger has pending passes | `goerwin-task-reconcile` |
 | T4 | The newest task `# Reconcile` has accepted findings with no task `# Address` after it | `goerwin-task-address` (you) |
 | T5 | The last task entry is an `# Address` that applied a high or medium finding | Task review round |
@@ -106,8 +101,8 @@ the steps goes back to implement.
 
 Never implement, address, or publish on someone else's PR.
 
-Say the facts and the state, then run its step. After each step, gather the
-facts again. If the same step ends twice in a row without writing its entry,
+Say the state and the facts that decided it, then run its step. After each
+step, run the facts script again. If the same step ends twice in a row without writing its entry,
 or the facts fit no row, stop and ask the user.
 
 **Status:** with `status` in the request, show the facts, the state, and the
@@ -153,11 +148,13 @@ For every step:
   branch's checkout. Its prompt invokes the step's skill the way that agent
   does (`/goerwin-code-review` in Claude Code, `$goerwin-code-review` in
   Codex) on the branch name, with any options (a rubric, "decide by the
-  feedback bar"), and says: "Send each question and your final report with
-  `hc send $HC_TERMINAL_ID "<message>"`, then wait for the reply. Don't
-  start other agents."
-- Without `$HC_TERMINAL_ID`, leave out the `hc send` part: agents ask in
-  their own terminal and wait. When `hc wait` returns, read the agent's
+  feedback bar"), and says: "Send each question with
+  `hc send $HC_TERMINAL_ID "<message>"` and wait for the reply. When done or
+  stuck, send one or two lines the same way: the entry, commits, or PR link
+  you made, or why you stopped. Don't paste the entry. Don't start other
+  agents."
+- Without `$HC_TERMINAL_ID`, leave out the `hc send` parts: agents ask and
+  report in their own terminal. When `hc wait` returns, read the agent's
   screen (`hc read`) and answer with `hc send <agent>`.
 - Confirm it's running the right program in the right folder and received its
   prompt. If it shows a trust or approval prompt, leave it for the user and
@@ -167,28 +164,20 @@ For every step:
   `goerwin-code-address`, `goerwin-code-publish`, and `goerwin-code-mutation-test`
   (it mutates files). Reviewers and reconcilers only read; run them together, but
   never while an editing agent runs.
-- Answer an agent's question yourself when the task, ledgers, or earlier
+- Answer an agent's question yourself when the task, the facts, or earlier
   answers settle it. Otherwise ask the user and send back the answer. Never
   approve anything that leaves the machine without the user.
-- When an agent reports, check the result is real before moving on: a new
-  `# Pass` heading with its model, a new `# Reconcile` entry, new commits, or
-  the PR link. If it's missing, read the agent's screen before deciding, and
+- When an agent reports, check the facts show its result before moving on: a
+  new pending pass with the reviewer's model, a new last entry, a new HEAD,
+  or the PR. If it's missing, read the agent's screen before deciding, and
   never start a duplicate.
 - Close each agent once you've read its result.
 
-End with the PR link, both ledgers' paths, the findings left open, and any
-follow-ups.
-
-[Include: github.md](../shared/github.md)
+End with the PR link, the storage folder with both ledgers, the unsettled
+findings, and any follow-ups.
 
 [Include: target.md](../shared/target.md)
 
 [Include: task.md#task](../shared/task.md#task)
 
-[Include: base.md](../shared/base.md)
-
-[Include: threads.md](../shared/threads.md)
-
-[Include: findings.md](../shared/findings.md)
-
-[Include: storage.md](../shared/storage.md)
+[Include: storage.md#storage](../shared/storage.md#storage)
