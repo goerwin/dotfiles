@@ -29,6 +29,7 @@ Shortcuts (always respond using a Writing Block with `variant="standard"`):
 - The user may be on another device (phone, another computer). To show them something visual from this machine (image, video, HTML page, local web app), use `tailnet-share` (see `tailnet-share --help`). Plain web URLs can be shared directly.
 - Write commit messages using Conventional Commits (e.g. `feat: ...`). Keep them to 1 or 2 short lines. Avoid additional descriptions unless strictly necessary, and never add anyone as a co-author.
 - When creating new branches, use conventional branch names (e.g. `feat/calendar`, `fix/button`, `chore/tooling...`).
+- Every branch's task lives in `~/.goerwin-work/<project>/<branch>/task.md`, where `<project>` is the main checkout's folder name. Before starting work on a branch, read it; if it's missing, write it (goal, requirements, out of scope, acceptance criteria) and confirm it with the user before writing code. Once the branch has a PR, the file holds only the PR link and any clarifications the PR description lacks.
 
 ### Starting agents
 
