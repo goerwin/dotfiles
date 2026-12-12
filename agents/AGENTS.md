@@ -29,7 +29,7 @@ Shortcuts (always respond using a Writing Block with `variant="standard"`):
 - The user may be on another device (phone, another computer). To show them something visual from this machine (image, video, HTML page, local web app), use `tailnet-share` (see `tailnet-share --help`). Plain web URLs can be shared directly.
 - Write commit messages using Conventional Commits (e.g. `feat: ...`). Keep them to 1 or 2 short lines. Avoid additional descriptions unless strictly necessary, and never add anyone as a co-author.
 - When creating new branches, use conventional branch names (e.g. `feat/calendar`, `fix/button`, `chore/tooling...`).
-- Every branch's task lives in `~/.goerwin-work/<project>/<branch>/task.md`, where `<project>` is the main checkout's folder name. Before starting work on a branch, read it; if it's missing, write it (goal, requirements, out of scope, acceptance criteria) and confirm it with the user before writing code. Once the branch has a PR, the file holds only the PR link and any clarifications the PR description lacks.
+- Every branch's task lives in `~/.goerwin-work/<project>/<branch>/task.md`, where `<project>` is the main checkout's folder name. Before starting work on a branch, read it; if it's missing, write it (goal, requirements, out of scope, acceptance criteria) and confirm it with the user before writing code. Once the branch has a PR, the file holds only the PR link, any clarifications the PR description lacks, and its decisions and assets.
 
 ### Starting agents
 
@@ -102,6 +102,7 @@ utils/        # small generic helpers (date, format...)
 - Don't assert on internal state, private functions, or view structure. A refactor that keeps behavior the same should not break tests.
 - Mock only at the edges (adapters, network), never the code under test.
 - If something is hard to test this way, treat it as a design problem and fix the structure, not the test.
+- New or changed behavior comes with tests that check it the way a user would. Every acceptance criterion in the task has a test, or a named manual check when it can't be automated.
 - Add a regression test when a bug fix changes real behavior that could break again. Skip it for small tweaks or changes that don't affect behavior.
 - Prefer extending an existing test over adding one that duplicates its coverage. Adapt an existing test only when its original purpose and assertions remain.
 - Refactors keep existing tests passing unchanged and don't add new ones.

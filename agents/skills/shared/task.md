@@ -3,8 +3,8 @@
 Every branch has a confirmed task before any work on it. Read it first:
 
 - **With a PR:** the PR description, plus the branch's `task.md` (see
-  [Storage](#storage)), which then holds only the PR link, clarifications the
-  description lacks, decisions, and assets.
+  [Storage](#storage)) when it exists, which then holds only the PR link,
+  clarifications the description lacks, decisions, and assets.
 - **Without a PR:** the branch's `task.md`.
 - Read every asset `task.md` links from `.assets/`; ignore unlinked files.
 - Follow its Decisions: the user's rules for this branch. Don't report what
@@ -42,7 +42,8 @@ reconcile entry.
    ```
 
    Acceptance criteria are checks someone can run or observe. The approach is
-   how it'll be built: the modules it touches, new pieces, and risks.
+   how it'll be built: the modules it touches, new pieces, risks, and how each
+   acceptance criterion will be tested.
    Decisions start empty; reconcile adds the user's review rules there.
 3. List every open question that would change what gets built: edge cases,
    scope edges, unknowns, conflicts with existing code, and how "done" is

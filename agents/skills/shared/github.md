@@ -13,5 +13,3 @@
   narration, or lists and headers in short replies. When the fix speaks for
   itself, "Fixed" or "Done" is the whole reply; add more only when it tells the
   reviewer something the fix doesn't.
-- **Scope:** a PR URL must belong to the current checkout's repository; never
-  clone.

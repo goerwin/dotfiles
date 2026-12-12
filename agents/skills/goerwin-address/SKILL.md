@@ -27,6 +27,6 @@ ran.
 
 [Include: AGENTS.md#code](../../AGENTS.md#code)
 
-[Include: criteria.md](../shared/criteria.md)
+[Include: standards.md](../shared/standards.md)
 
-[Include: reports.md#storage](../shared/reports.md#storage)
+[Include: storage.md#storage](../shared/storage.md#storage)

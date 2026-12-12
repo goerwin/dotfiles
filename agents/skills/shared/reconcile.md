@@ -34,8 +34,9 @@ Turn the ledger's passes into one decided list.
 Recommend an [outcome](#outcomes) for each new, reopened, or still-open
 finding, with the evidence and agreement count (found by 2 of 3 passes).
 Agreement is information, never a vote. Who decides depends on the skill:
-the user, or this session by the feedback bar. Task findings are always the
-user's call. Ask in one batch; findings without an answer stay open.
+the user, or this session by the [feedback bar](#feedback-bar). Task findings
+are always the user's call. Ask in one batch; findings without an answer stay
+open.
 
 ### Rules
 
@@ -56,9 +57,11 @@ reported.
 
 ### Record
 
-Append one entry as in [Writing](#writing). Before appending, while holding
-the lock, check that no `# Reconcile` entry was added since you read the
-ledger; if one was, release the lock, read it, and redo the merge with it.
+When this skill posts findings, post them first so the entry records the
+comment URLs. Append one entry as in [Writing](#writing). Before appending,
+while holding the lock, check that no `# Reconcile` entry was added since you
+read the ledger; if one was, release the lock, read it, and redo the merge
+with it.
 
 ~~~md
 # Reconcile 2026-12-12T15:02:11Z · claude-opus-5-5
@@ -75,7 +78,7 @@ discarded:
 
 ## L1: Short title
 
-`path/to/file.ts:42-48` · Bugs · blocking · accepted
+`path/to/file.ts:42-48` · Bugs · high · accepted
 
 Passes: a3f9c2e1 F1, 7b04d9fe F3 (2/2)
 Decision: reason, given at head 3f2a1c9

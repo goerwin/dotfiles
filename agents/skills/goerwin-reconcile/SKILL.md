@@ -10,19 +10,27 @@ disable-model-invocation: true
 [Reconcile](#reconcile) the branch's ledger with the user deciding every
 finding. Don't change the repository; in `task.md`, change only the
 Decisions section, as in [Rules](#rules). Start with the
-[target](#target), so findings are verified against the code that was
+[target](#target), so findings are verified in the branch the passes
 reviewed.
 
 If there are no pending passes, say so; still check the current state
 against the code and GitHub threads when the user asks.
 
+[Include: github.md](../shared/github.md)
+
+[Include: target.md](../shared/target.md)
+
+[Include: task.md#task](../shared/task.md#task)
+
+[Include: reconcile.md](../shared/reconcile.md)
+
 ## Post
 
 Post only on a PR, and only accepted code findings that aren't on GitHub yet.
-Task findings stay local. Post before appending the reconcile entry, so it
-records the comment URLs.
+Task findings stay local.
 
-Draft one comment per finding, following the GitHub text rules. Show them
+Draft one comment per finding, following the
+[GitHub text rules](#git-and-github). Show them
 with the signed-in account and ask once. Post them as one review so the
 author gets one notification:
 
@@ -45,20 +53,12 @@ comment URLs with
 (and the review's own URL for findings in its body), and record each on its
 finding's `GitHub:` line.
 
-[Include: github.md](../shared/github.md)
-
-[Include: target.md](../shared/target.md)
-
-[Include: task.md#task](../shared/task.md#task)
-
-[Include: reconcile.md](../shared/reconcile.md)
-
 [Include: outcomes.md](../shared/outcomes.md)
 
 [Include: AGENTS.md#code](../../AGENTS.md#code)
 
-[Include: criteria.md](../shared/criteria.md)
+[Include: standards.md](../shared/standards.md)
 
 [Include: findings.md](../shared/findings.md)
 
-[Include: reports.md](../shared/reports.md)
+[Include: storage.md](../shared/storage.md)

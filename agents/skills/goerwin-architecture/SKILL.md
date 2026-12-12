@@ -32,7 +32,9 @@ Everything under [Issues](#issues), applied to existing code
 - **Structure:** code that breaks the [structure](#structure) or [testability](#dependencies-and-testability) rules. A folder holds code outside its scope (a `Signin` folder with unrelated code, a `Database` folder with business logic), shared code imports from features, features use each other's internals, imports are circular, or a module can't be tested in isolation with fakes only at its edges, which means its boundary is in the wrong place.
 - **Unused code:** check indirect usages first (dynamic imports, config files, routes, public exports, scripts, tests).
 
-Use severity high, medium, or low, and list every affected path.
+List every affected path. Then append your pass to the ledger as in
+[Writing](#writing), with the reviewed folder as `scope` and
+`merge_base: null`.
 
 ## Applying fixes
 
@@ -42,8 +44,8 @@ documentation-only changes unless the docs are covered by configured checks.
 
 [Include: AGENTS.md#code](../../AGENTS.md#code)
 
-[Include: criteria.md](../shared/criteria.md)
+[Include: standards.md](../shared/standards.md)
 
 [Include: findings.md](../shared/findings.md)
 
-[Include: reports.md](../shared/reports.md)
+[Include: storage.md](../shared/storage.md)

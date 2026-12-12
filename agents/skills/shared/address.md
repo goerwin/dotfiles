@@ -6,9 +6,10 @@ Apply findings that are already decided. Never run reviews and never edit
 ### Sources
 
 - **Ledger:** findings marked accepted in the newest `# Reconcile` entry.
-  Verify each still holds; skip ones already fixed. Task findings belong to
-  `goerwin-task`. If there are pending passes, list them and point to
-  `goerwin-reconcile`; don't apply them.
+  Verify each still holds; skip ones already fixed. Task findings (those
+  citing `task.md`) belong to `goerwin-task`. If there are pending passes
+  (`# Pass` entries that no `# Reconcile` entry lists under `covers`), list
+  them and point to `goerwin-reconcile`; don't apply them.
 - **PR threads:** list unresolved threads. Skip a thread only when the
   signed-in account replied after someone else's last comment; threads it
   started stay open:
@@ -23,7 +24,7 @@ Apply findings that are already decided. Never run reviews and never edit
 
   Also read the conversation (`gh pr view URL --comments`) and treat only
   comments that ask for a change as findings. Give each an
-  [outcome](#outcomes) by the feedback bar.
+  [outcome](#outcomes) by the [feedback bar](#feedback-bar).
 
 ### Fix
 
@@ -35,8 +36,9 @@ the project's type checks, linters, and tests, then commit.
 ### Replies
 
 Draft one reply per thread. A waiting reply is the question for the reviewer.
-Each reply starts with its outcome, `(applied)`, `(pushed back)`, or
-`(waiting)`, so reviewers see the position at a glance:
+Each reply starts with its [outcome](#outcomes), `(applied)` for accepted,
+`(pushed back)` for rejected, or `(waiting)`, so reviewers see the position
+at a glance:
 
 ```text
 Posting as @<login>:

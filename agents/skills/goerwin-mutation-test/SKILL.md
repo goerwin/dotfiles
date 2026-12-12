@@ -20,13 +20,15 @@ Read the scope from the user's request before anything else:
 - **Repo** ("whole repo", "the project", "everything"): all non-test source
   code, skipping generated, vendored, and config files.
 
-If the request is unclear, ask. Record the chosen scope as the pass's
-`scope`.
+If the request is unclear, ask. Findings use the Tests area: a survivor that
+needs an assertion, or a test that's bloat. When done, append your pass with its
+[tables](#tables) to the ledger as in [Writing](#writing), with the chosen
+scope as `scope`.
 
 ## Wider scopes
 
 For paths and repo scopes, these rules replace [Scope](#scope) and the mutant
-count in [Mutants](#mutants):
+count in [Mutants](#mutants), and pre-existing issues are in scope:
 
 - Split the scope into modules (feature folders, packages, or files in small
   projects). Run the tests that cover each module.
@@ -40,14 +42,14 @@ count in [Mutants](#mutants):
   covered the code it tests; otherwise report "no kills among sampled
   mutants".
 
-[Include: diff-base.md](../shared/diff-base.md)
+[Include: base.md](../shared/base.md)
 
 [Include: mutation.md](../shared/mutation.md)
 
 [Include: AGENTS.md#code](../../AGENTS.md#code)
 
-[Include: criteria.md](../shared/criteria.md)
+[Include: standards.md](../shared/standards.md)
 
 [Include: findings.md](../shared/findings.md)
 
-[Include: reports.md](../shared/reports.md)
+[Include: storage.md](../shared/storage.md)

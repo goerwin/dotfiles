@@ -42,16 +42,17 @@ and unchanged since its last task review.
    recommendations and ask in one batch.
 3. Apply the accepted ones as in [Defining a task](#defining-a-task), and get
    the user's confirmation.
-4. Repeat until nothing blocking is open, no critical, high, or medium task
-   finding is left, and the user confirmed; at most 3 rounds.
+4. Repeat until no high or medium task finding is left and the user
+   confirmed; at most 3 rounds.
 
 ## Implement
 
 Implement the task following the [code rules](#code) and
-[standards](#standards), and run the project's checks. List every promise in
-the new code's docs and types. Cover combinations with one or two stress
-fixtures and invariant assertions (no overlap, every control reachable,
-nothing dangling); extend existing tests without duplicate coverage. Run the
+[standards](#standards), and run the project's checks. Write down every
+promise the new code's docs and types make, and cover their combinations with
+one or two stress fixtures and invariant assertions (no overlap, every control
+reachable, nothing dangling); extend existing tests without duplicate
+coverage. Run the
 [probes](#probes) against the implementation.
 
 ## Review loop
@@ -60,13 +61,14 @@ nothing dangling); extend existing tests without duplicate coverage. Run the
    `goerwin-code-review`. In round 1 with two or more reviewers, give one the
    design rubric and one the adversarial rubric, and alternate the rest; with
    one reviewer, use design. Later rounds use the adversarial rubric.
-2. [Reconcile](#reconcile) them yourself by the feedback bar, with
-   `decided_by: goerwin-babysit`. Ask the user only what changes the task, in
-   one batch per round, and keep fixing unrelated findings while you wait.
+2. [Reconcile](#reconcile) them yourself by the
+   [feedback bar](#feedback-bar), with `decided_by: goerwin-babysit`. Ask the
+   user only what changes the task, in one batch per round, and keep fixing
+   unrelated findings while you wait.
 3. Fix the accepted findings as in [Fix](#fix), without pushing yet.
-4. Round 2 onward confirms fixes. Only critical, high, or medium findings
-   justify another full round; fix and verify low ones locally or propose
-   follow-ups. Blocking counts as high; suggestion as low. Stop when no full
+4. Round 2 onward confirms fixes. Only high or medium findings justify
+   another full round; fix and verify low ones locally or propose
+   follow-ups. Stop when no full
    round is needed, or after 5 rounds unless the user sets another limit.
    List findings left at the limit. Don't let repeated reviews cause scope
    creep.
@@ -97,7 +99,7 @@ End with the ledger's link and the findings left open.
 
 [Include: task.md](../shared/task.md)
 
-[Include: diff-base.md](../shared/diff-base.md)
+[Include: base.md](../shared/base.md)
 
 [Include: parallel-reviews.md](../shared/parallel-reviews.md)
 
@@ -113,7 +115,7 @@ End with the ledger's link and the findings left open.
 
 [Include: AGENTS.md#code](../../AGENTS.md#code)
 
-[Include: criteria.md](../shared/criteria.md)
+[Include: standards.md](../shared/standards.md)
 
 [Include: findings.md](../shared/findings.md)
 
@@ -121,4 +123,4 @@ End with the ledger's link and the findings left open.
 
 [Include: rubrics.md](../shared/rubrics.md)
 
-[Include: reports.md](../shared/reports.md)
+[Include: storage.md](../shared/storage.md)

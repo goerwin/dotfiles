@@ -68,11 +68,12 @@ rubric: null
 | `effort` | This session's reasoning effort, or `default` |
 | `rubric` | The rubric used, if any |
 
-A reviewer doesn't read the ledger before or while reviewing. It writes its
-pass to a temporary file and appends it.
+A reviewer doesn't read the ledger before or while reviewing.
 
 ### Writing
 
+Write the entry to a temporary file (`$entry`) and the ledger's frontmatter
+to another (`$frontmatter`, used only when the ledger doesn't exist yet).
 Append only while holding the lock, in one command:
 
 ```sh

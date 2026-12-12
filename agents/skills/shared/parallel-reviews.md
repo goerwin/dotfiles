@@ -20,12 +20,12 @@ Run several reviewers at once, each a separate, blind agent.
    reviewers can't ask.
 2. Start one agent per reviewer in that worktree, as in
    [Starting agents](#starting-agents), with the model and effort, and a
-   prompt that invokes the review skill on the target, names the rubric if
-   any, and says: "You're unattended: never ask; if you're blocked, stop and
-   report why."
+   prompt that invokes the review skill on the branch name (so it reviews the
+   worktree you prepared), names the rubric if any, and says: "You're
+   unattended: never ask; if you're blocked, stop and report why."
 3. Wait without sleeping; a timeout is a check-in, not a failure. Don't edit
    the worktree while reviewers run.
-4. When an agent stops, check that its `# Pass` heading is in the ledger
-   (`grep '^# Pass ' ledger.md`). If it isn't, read the agent's output before
-   deciding anything, and never start a duplicate.
+4. When an agent stops, check that a new `# Pass` heading with its model is in
+   the ledger (`grep '^# Pass ' ledger.md`). If it isn't, read the agent's
+   output before deciding anything, and never start a duplicate.
 5. Close each agent once its pass is in, and list the passes it added.

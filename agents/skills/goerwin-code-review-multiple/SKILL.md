@@ -21,4 +21,4 @@ them and point to `goerwin-reconcile`.
 
 [Include: agents.md](../shared/agents.md)
 
-[Include: reports.md#storage](../shared/reports.md#storage)
+[Include: storage.md#storage](../shared/storage.md#storage)

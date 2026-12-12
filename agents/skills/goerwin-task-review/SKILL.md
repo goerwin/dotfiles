@@ -15,13 +15,15 @@ Review blind: don't read the ledger or other reviewers' output.
 `goerwin-reconcile` merges passes and drops repeats later.
 
 Resolve the branch as in [Target](#target). A task can exist before its git
-branch does; then read the code from the default branch.
+branch does; then read the code from the default branch. A thin or
+incomplete task is what you report, not a reason to stop; stop only when
+there's no task at all.
 
 [Include: target.md](../shared/target.md)
 
 [Include: task.md#task](../shared/task.md#task)
 
-## What to report
+## Issues
 
 Judge the task against the request and the code it touches. Verify every
 claim it makes about current code. Report what would make the work fail,
@@ -32,14 +34,15 @@ wander, or be built twice, by area:
   edge cases the goal implies but the task misses.
 - **Scope:** "out of scope" excludes something the goal needs, or scope a
   reader would assume is left unsaid.
-- **Acceptance criteria:** a requirement without one, or a criterion nobody
-  can run or observe.
+- **Acceptance criteria:** a requirement without one, a criterion nobody can
+  run or observe, or one the approach doesn't say how to test.
 - **Approach:** breaks the [code rules](#code) or the repository's
   `AGENTS.md`; reimplements what the codebase, platform, or a library already
   has; a simpler design that removes work; risks it doesn't name.
 - **Assets:** a linked asset that's missing or contradicts the text.
 
-Skip wording and style. Severity: blocking or suggestion. Findings cite the
+Skip wording and style. Severity: high (the work would fail or be redone),
+medium (it would wander or need a later fix), or low. Findings cite the
 task's sections (`task.md#Requirements`) instead of file paths. Then append
 your pass to the ledger as in [Writing](#writing), with `scope: task.md` and
 `merge_base: null`.
@@ -50,4 +53,4 @@ your pass to the ledger as in [Writing](#writing), with `scope: task.md` and
 
 [Include: rubrics.md](../shared/rubrics.md)
 
-[Include: reports.md](../shared/reports.md)
+[Include: storage.md](../shared/storage.md)

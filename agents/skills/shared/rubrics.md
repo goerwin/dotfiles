@@ -6,8 +6,7 @@ Use a rubric only when the user or this skill asks for it.
 inputs, boundaries, unusual option combinations, repeated or out-of-order
 actions, races, partial failures, and cleanup; judge APIs as a consumer and
 code as the next maintainer. Each finding needs a concrete failure path or
-maintenance cost, plus a simpler alternative. Severity: critical, high,
-medium, or low.
+maintenance cost, plus a simpler alternative.
 
 **Design:** judge the approach, not the lines. Would you solve the goal this
 way from scratch? Does the change solve the general problem or only the
