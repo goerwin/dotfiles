@@ -90,26 +90,5 @@ make build-skills # Preview built skills in build/skills
 Skills live in `agents/skills/`. A `[Include: name.md](../shared/name.md)`
 line pulls in `agents/skills/shared/name.md`, and `name.md#heading` pulls in
 only that section (skills use `../../AGENTS.md#code` to share the code rules).
-The lines stay clickable links on GitHub. All skills are explicit-only and ask
-before pushing or posting to GitHub. Each branch's task, assets, and review
-ledgers (`task-ledger.md`, `code-ledger.md`) live in
-`~/.goerwin-work/<project>/<branch>/`.
-
-Each skill is one step and works on its own, from any point:
-
-- `$goerwin-task-create`: define or refine a branch's task with you
-- `$goerwin-task-review`: review the task in one blind pass
-- `$goerwin-task-reconcile`: decide on task review passes with you
-- `$goerwin-task-address`: apply accepted task findings
-- `$goerwin-task-implement`: build the task, or continue it, with tests
-- `$goerwin-code-review`: review the code in one blind pass
-- `$goerwin-code-architecture`: review a codebase or folder for design risks
-- `$goerwin-code-mutation-test`: mutation-test a change, folder, or the whole repo
-- `$goerwin-code-reconcile`: decide on code review passes and post them to the PR
-- `$goerwin-code-address`: apply accepted code findings and PR threads
-- `$goerwin-publish`: push unpushed work, and open or update the draft PR
-
-Every step logs an entry in its ledger. `$goerwin-work` reads those entries,
-git, and the PR to work out the current state, then hands each step to an
-agent in Herdr; it's the only skill that starts agents. `$goerwin-work status`
-only shows the state and the next step.
+The lines stay clickable links on GitHub. All skills are explicit-only; start
+with `$goerwin-work`, which leads the other steps.

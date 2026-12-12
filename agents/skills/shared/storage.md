@@ -45,7 +45,7 @@ there's no task.
 | --- | --- | --- | --- |
 | `# Implement` | code | `goerwin-task-implement`, when every acceptance criterion is built and the checks pass | `head`, `task` |
 | `# Address` | code | `goerwin-code-address`, after committing its fixes | `head`, `task`, `applied` (finding IDs), `threads` (replies posted), `pushed` |
-| `# Publish` | code | `goerwin-publish`, after pushing (and cutting `task.md` down) | `head`, `task`, `pr` |
+| `# Publish` | code | `goerwin-code-publish`, after pushing (and cutting `task.md` down) | `head`, `task`, `pr` |
 | `# Address` | task | `goerwin-task-address`, after the user confirms the task | `task`, `applied` |
 
 ~~~md

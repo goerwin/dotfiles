@@ -8,7 +8,7 @@ disable-model-invocation: true
 # Goerwin Task Implement
 
 Turn the branch's confirmed [task](#task) into working, tested code. Commit,
-but never push, open a PR, or post to GitHub; `goerwin-publish` does that.
+but never push, open a PR, or post to GitHub; `goerwin-code-publish` does that.
 
 ## Where to start
 

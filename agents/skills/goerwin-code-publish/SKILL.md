@@ -1,11 +1,11 @@
 ---
-name: goerwin-publish
+name: goerwin-code-publish
 description: Push a branch's unpushed work, opening its draft PR from task.md when there's none or updating the existing PR's description. Never changes code. Use only when explicitly invoked.
 argument-hint: "[branch | PR URL]"
 disable-model-invocation: true
 ---
 
-# Goerwin Publish
+# Goerwin Code Publish
 
 Publish the branch's work: run it whenever the branch has commits that
 aren't pushed. Work in the branch's local checkout: resolve it as in

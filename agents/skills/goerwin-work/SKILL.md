@@ -59,11 +59,42 @@ Run steps marked "you" yourself; hand every other step to an agent.
 | C4 | The last code entry is an `# Implement` | Code review round |
 | C5 | The last code entry is an `# Address` that applied a high or medium finding | Code review round |
 | C6 | The diff touches tests and no mutation pass came after the last `# Implement` | `goerwin-code-mutation-test` |
-| C7 | No PR, or unpushed commits | `goerwin-publish` |
+| C7 | No PR, or unpushed commits | `goerwin-code-publish` |
 | C8 | The PR has open threads | `goerwin-code-address` |
 | - | None of the above | Done: the work is pushed to a draft PR with no open threads |
 
 When the user said "no task review", skip T2 to T5.
+
+The usual flow, as a map only; the table decides the state. The task:
+
+```mermaid
+flowchart LR
+  C["Create<br>T1"] --> R["Review round<br>T2"]
+  R --> RC["Reconcile<br>T3"]
+  RC -->|accepted| A["Address<br>T4"]
+  A -->|high or medium, T5| R
+  RC -->|nothing accepted| D(["Code"])
+  A -->|only low| D
+```
+
+The code:
+
+```mermaid
+flowchart LR
+  I["Implement<br>C0-C1"] --> R["Review round<br>C4"]
+  R --> RC["Reconcile<br>C2"]
+  RC -->|accepted| A["Address<br>C3"]
+  A -->|high or medium, C5| R
+  RC -->|nothing accepted| M["Mutation test<br>C6, if tests changed"]
+  A -->|only low| M
+  M -. its pass .-> RC
+  M --> P["Publish<br>C7"]
+  P -. PR threads, C8 .-> A
+  P --> D(["Done"])
+```
+
+A changed task goes back to the task's review round, and code changed outside
+the steps goes back to implement.
 
 **Someone else's PR:**
 
@@ -133,7 +164,7 @@ For every step:
   say so. A timeout doesn't prove failure: check whether it started before
   doing anything else, and never launch a duplicate.
 - Only one agent changes the checkout at a time: `goerwin-task-implement`,
-  `goerwin-code-address`, `goerwin-publish`, and `goerwin-code-mutation-test`
+  `goerwin-code-address`, `goerwin-code-publish`, and `goerwin-code-mutation-test`
   (it mutates files). Reviewers and reconcilers only read; run them together, but
   never while an editing agent runs.
 - Answer an agent's question yourself when the task, ledgers, or earlier

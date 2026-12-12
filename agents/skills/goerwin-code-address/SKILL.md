@@ -48,7 +48,7 @@ Posting as @<login>:
 4. menu.tsx:140 (waiting) Should multiple selection keep the order users clicked?
 ```
 
-With no threads to answer, don't push; `goerwin-publish` does that.
+With no threads to answer, don't push; `goerwin-code-publish` does that.
 Otherwise show everything that would leave the machine, then ask once. Push
 before replying so replies can reference the fix. Reply to a thread, or post a
 top-level comment:
