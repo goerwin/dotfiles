@@ -1,5 +1,5 @@
 interface:
   display_name: "Goerwin Code Address"
-  short_description: "Apply accepted code review findings and PR threads"
+  short_description: "Triage code reports and PR comments, then fix and reply"
 policy:
   allow_implicit_invocation: false

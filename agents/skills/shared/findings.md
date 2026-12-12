@@ -21,6 +21,7 @@ Then one section per finding:
 Evidence or failure scenario, then a brief root-cause fix.
 ~~~
 
-IDs are unique (F1, F2, …). With no findings, still list the areas, then write
-"No actionable findings." End with the checks you ran and any verification
-limits. Don't pad.
+IDs are unique (F1, F2, …). The location is `path:line`, `path:start-end`,
+`task.md#Section`, or `general`. With no findings, still list the areas,
+then write "No actionable findings." End with a `## Checks` section: the
+checks you ran and any verification limits. Don't pad.

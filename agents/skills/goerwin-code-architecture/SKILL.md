@@ -1,6 +1,6 @@
 ---
 name: goerwin-code-architecture
-description: Review a codebase or folder for structure, dependency direction, duplication, hacky or unused code, and other design risks, added as a pass to the branch's code ledger. Reviews only; never fixes. Use only when explicitly invoked.
+description: Review a codebase or folder for structure, dependency direction, duplication, hacky or unused code, and other design risks, recorded as a pass with the branch's work. Reviews only; never fixes. Use only when explicitly invoked.
 argument-hint: "[folder]"
 disable-model-invocation: true
 ---
@@ -9,14 +9,14 @@ disable-model-invocation: true
 
 Review the codebase for refactoring opportunities, duplication, hacky
 implementations, unused code, poor design decisions, and other risks that make
-it unstable or fragile. Only report findings, as a pass in the current
-branch's `code-ledger.md`; never change code. `goerwin-code-reconcile` decides
-them and `goerwin-code-address` applies the accepted ones.
+it unstable or fragile. Only report findings, as a pass on the current
+branch; never change code. `goerwin-code-address` triages them and applies
+the accepted ones.
 
 For large codebases, ask for a scope (a folder, feature, or layer) or start
-with the highest-impact areas. Then draft your pass as in
-[Pass entries](#pass-entries) with
-`--skill goerwin-code-architecture --scope FOLDER` (`.` for all).
+with the highest-impact areas. Then start your pass as in [Passes](#passes)
+with `pass start code --skill goerwin-code-architecture --scope FOLDER`
+(`.` for all).
 
 ## Understand the codebase first
 
@@ -33,8 +33,8 @@ Everything under [Issues](#issues), applied to existing code
 - **Structure:** code that breaks the [structure](#structure) or [testability](#dependencies-and-testability) rules. A folder holds code outside its scope (a `Signin` folder with unrelated code, a `Database` folder with business logic), shared code imports from features, features use each other's internals, imports are circular, or a module can't be tested in isolation with fakes only at its edges, which means its boundary is in the wrong place.
 - **Unused code:** check indirect usages first (dynamic imports, config files, routes, public exports, scripts, tests).
 
-List every affected path. Then append your pass to `code-ledger.md` as in
-[Writing](#writing). End with the next step: `goerwin-code-reconcile`.
+List every affected path. Then finish your pass. End with the next step:
+`goerwin-code-address`.
 
 [Include: code.md](../shared/code.md)
 

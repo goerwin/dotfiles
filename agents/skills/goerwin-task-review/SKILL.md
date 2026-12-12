@@ -1,6 +1,6 @@
 ---
 name: goerwin-task-review
-description: Review a branch's task.md (goal, requirements, acceptance criteria, approach) in one blind pass and add it to the branch's task ledger. Reviews only; never edits the task. Use only when explicitly invoked.
+description: Review a branch's task.md (goal, requirements, acceptance criteria, approach) in one blind pass, recorded with the branch's work. Reviews only; never edits the task. Use only when explicitly invoked.
 argument-hint: "[branch | PR URL] [adversarial | design]"
 disable-model-invocation: true
 ---
@@ -8,17 +8,17 @@ disable-model-invocation: true
 # Goerwin Task Review
 
 Review the branch's task before it's built. Don't change the repository,
-`task.md`, or GitHub; the only write is your pass in `task-ledger.md`. This
+`task.md`, or GitHub; the only write is your pass, as in [Passes](#passes). This
 session is the only reviewer; never start other agents.
 
-Review blind: don't read the ledgers or other reviewers' output.
-`goerwin-task-reconcile` merges passes and drops repeats later.
+Review blind: don't read the branch's findings or other reviewers' output.
+Triage merges passes and drops repeats later.
 
 Resolve the branch as in [Target](#target). A task can exist before its git
 branch does; then read the code from the default branch. A thin or
 incomplete task is what you report, not a reason to stop; stop only when
-there's no task at all. Then draft your pass as in
-[Pass entries](#pass-entries) with `--skill goerwin-task-review`.
+there's no task at all. Then start your pass as in [Passes](#passes) with
+`pass start task --skill goerwin-task-review`.
 
 [Include: target.md](../shared/target.md)
 
@@ -44,10 +44,8 @@ wander, or be built twice, by area:
 
 Skip wording and style. Severity: high (the work would fail or be redone),
 medium (it would wander or need a later fix), or low. Findings cite the
-task's sections (`task.md#Requirements`) instead of file paths. Then append
-your pass to `task-ledger.md` as in [Writing](#writing). End with the next
-step:
-`goerwin-task-reconcile`.
+task's sections (`task.md#Requirements`) instead of file paths. Then finish
+your pass. End with the next step: `goerwin-task-address`.
 
 [Include: code.md](../shared/code.md)
 

@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import {
-  appendFileSync,
   chmodSync,
   existsSync,
   mkdirSync,
@@ -14,32 +13,96 @@ import { dirname, join } from 'node:path';
 import test from 'node:test';
 
 const script = new URL('../work.mjs', import.meta.url).pathname;
+const prUrl = 'https://github.com/goerwin/app/pull/42';
 
 const fakeGh = `#!/usr/bin/env node
-const { readFileSync } = require('node:fs');
+const { appendFileSync, readFileSync, writeFileSync } = require('node:fs');
 const fixture = JSON.parse(readFileSync(process.env.FAKE_GH_FIXTURE, 'utf8'));
-const [command, subcommand] = process.argv.slice(2);
+const log = process.env.FAKE_GH_LOG;
+const args = process.argv.slice(2);
+const stdin = args.includes('--input') ? readFileSync(0, 'utf8') : '';
+appendFileSync(log, JSON.stringify({ args, stdin }) + '\\n');
 const print = (value) =>
   process.stdout.write(typeof value === 'string' ? value + '\\n' : JSON.stringify(value));
+const fail = (message) => { process.stderr.write(message); process.exit(1); };
+const [command, subcommand] = args;
+const path = args.find((arg) => arg.startsWith('repos/')) ?? '';
+const posting = args.includes('POST');
+const field = (name) => args.find((arg) => arg.startsWith(name + '='))?.slice(name.length + 1);
+const pr = '${prUrl}';
 if (command === 'repo') {
   print({ nameWithOwner: 'goerwin/app', defaultBranchRef: { name: 'main' } });
-} else if (command === 'pr' && fixture.pr) {
-  print(fixture.pr);
+} else if (command === 'pr' && subcommand === 'diff') {
+  print(fixture.diff ?? '');
 } else if (command === 'pr') {
-  process.stderr.write('no pull requests found');
-  process.exit(1);
-} else if (command === 'api' && subcommand === 'user') {
+  fixture.pr ? print(fixture.pr) : fail('no pull requests found');
+} else if (subcommand === 'user') {
   print('goerwin');
-} else if (command === 'api' && subcommand === 'graphql') {
+} else if (subcommand === 'graphql' && field('query').includes('addPullRequestReviewThreadReply')) {
+  print({ data: { addPullRequestReviewThreadReply: { comment: { databaseId: 900, url: pr + '#discussion_r900' } } } });
+} else if (subcommand === 'graphql') {
   print({ data: { repository: { pullRequest: { reviewThreads: { nodes: fixture.threads ?? [] } } } } });
+} else if (posting && path.endsWith('/reviews')) {
+  writeFileSync(log + '.review', stdin);
+  print({ id: 77, html_url: pr + '#pullrequestreview-77' });
+} else if (path.includes('/reviews/77/comments')) {
+  const review = JSON.parse(readFileSync(log + '.review', 'utf8'));
+  print(review.comments.map((comment, index) => ({
+    id: 500 + index, path: comment.path, body: comment.body, html_url: pr + '#discussion_r' + (500 + index),
+  })));
+} else if (path.includes('/reviews')) {
+  print(fixture.reviews ?? []);
+} else if (posting && path.endsWith('/comments')) {
+  print({ id: 800, html_url: pr + '#issuecomment-800' });
+} else if (path.includes('/comments')) {
+  print(fixture.comments ?? []);
 } else {
-  process.stderr.write('unexpected gh call');
-  process.exit(1);
+  fail('unexpected gh call: ' + args.join(' '));
 }
 `;
 
-function setup({ threads = [] } = {}) {
-  const root = mkdtempSync(join(tmpdir(), 'goerwin-facts-'));
+const bugReview = `One bug.
+
+## Areas reviewed
+
+- Bugs: F1
+- Design: clean
+
+### F1: Off by one
+
+\`src/date.ts:4\` · Bugs · high
+
+The loop skips the last day.
+
+## Checks
+
+Ran the date tests.
+`;
+
+const cleanReview = `Looks fine.
+
+## Areas reviewed
+
+- Bugs: clean
+
+No actionable findings.
+`;
+
+const taskReview = `One gap.
+
+## Areas reviewed
+
+- Requirements: F1
+
+### F1: Missing time zones
+
+\`task.md#Requirements\` · Requirements · medium
+
+Nothing says which time zone dates use.
+`;
+
+function setup() {
+  const root = mkdtempSync(join(tmpdir(), 'goerwin-work-'));
   const home = join(root, 'home');
   const bin = join(root, 'bin');
   const repo = join(root, 'app');
@@ -47,12 +110,15 @@ function setup({ threads = [] } = {}) {
   mkdirSync(bin);
   writeFileSync(join(bin, 'gh'), fakeGh);
   chmodSync(join(bin, 'gh'), 0o755);
-  const fixture = join(root, 'gh.json');
+  const fixtureFile = join(root, 'gh.json');
+  const log = join(root, 'gh.log');
+  writeFileSync(log, '');
   const env = {
     ...process.env,
     HOME: home,
     PATH: `${bin}:${process.env.PATH}`,
-    FAKE_GH_FIXTURE: fixture,
+    FAKE_GH_FIXTURE: fixtureFile,
+    FAKE_GH_LOG: log,
     GIT_CONFIG_NOSYSTEM: '1',
     GIT_AUTHOR_NAME: 'Test',
     GIT_AUTHOR_EMAIL: 'test@example.com',
@@ -83,123 +149,106 @@ function setup({ threads = [] } = {}) {
   git(repo, 'push', '-q', 'origin', 'main');
   git(repo, 'switch', '-qc', 'feat/calendar');
 
-  const setPr = (pr) => writeFileSync(fixture, JSON.stringify({ pr, threads }));
-  setPr(null);
+  let fixture = { pr: null };
+  const github = (changes) => {
+    fixture = { ...fixture, ...changes };
+    writeFileSync(fixtureFile, JSON.stringify(fixture));
+  };
+  github({});
+  const storage = join(home, '.goerwin-work/app/feat/calendar');
   const work = (...args) =>
     spawnSync('node', [script, ...args], { cwd: repo, env, encoding: 'utf8' });
   const succeed = (...args) => {
     const result = work(...args);
     assert.equal(result.status, 0, result.stderr);
-    return result.stdout;
+    return result.stdout.trim();
   };
-  let entries = 0;
+  let files = 0;
+  const file = (text) => {
+    files += 1;
+    const path = join(root, `file-${files}.md`);
+    writeFileSync(path, text);
+    return path;
+  };
+  const startPass = (kind, ...extra) =>
+    succeed(
+      'pass',
+      'start',
+      kind,
+      '--skill',
+      kind === 'task' ? 'goerwin-task-review' : 'goerwin-code-review',
+      '--model',
+      'claude-opus-5-5',
+      ...extra,
+    ).match(/Started pass ([0-9a-f]{8})/)[1];
+  const finishPass = (id, text) => succeed('pass', 'finish', id, file(text));
   return {
     repo,
-    storage: join(home, '.goerwin-work/app/feat/calendar'),
+    storage,
     head: () => git(repo, 'rev-parse', 'HEAD'),
     commit,
     write,
-    setPr,
-    hash: (file) => git(repo, 'hash-object', file),
-    hashText: (text) =>
-      execFileSync('git', ['hash-object', '--stdin'], {
-        input: text,
-        encoding: 'utf8',
-      }).trim(),
+    github,
     work,
     succeed,
-    facts: (...args) => succeed('facts', ...args),
-    append: (kind, text, ...args) => {
-      entries += 1;
-      const file = join(root, `entry-${entries}.md`);
-      writeFileSync(file, text);
-      return work('append', kind, file, ...args);
+    file,
+    startPass,
+    finishPass,
+    reviewed: (kind, text) => {
+      const id = startPass(kind);
+      finishPass(id, text);
+      return id;
+    },
+    status: () => succeed('status'),
+    store: () => JSON.parse(readFileSync(join(storage, 'work.json'), 'utf8')),
+    calls: () =>
+      lines(readFileSync(log, 'utf8')).map((line) => JSON.parse(line).args),
+    postedReview: () => JSON.parse(readFileSync(`${log}.review`, 'utf8')),
+  };
+}
+
+function lines(text) {
+  return text.split('\n').filter(Boolean);
+}
+
+function pr(head, author = 'goerwin') {
+  return {
+    url: prUrl,
+    number: 42,
+    state: 'OPEN',
+    isDraft: true,
+    author: { login: author },
+    headRefName: 'feat/calendar',
+    headRefOid: head,
+    baseRefName: 'main',
+    isCrossRepository: false,
+    headRepositoryOwner: { login: 'goerwin' },
+    body: 'Build the calendar',
+  };
+}
+
+function thread(id, path, line, ...comments) {
+  return {
+    id,
+    path,
+    line,
+    originalLine: line,
+    comments: {
+      nodes: comments.map(([databaseId, login]) => ({
+        databaseId,
+        url: `${prUrl}#discussion_r${databaseId}`,
+        author: { login },
+        originalCommit: { oid: 'a'.repeat(40) },
+      })),
     },
   };
 }
 
-function pass(head) {
-  return `# Pass · claude-opus-5-5
-
-\`\`\`yaml
-skill: goerwin-code-review
-head: ${head}
-task: null
-merge_base: null
-worktree: /tmp/app
-uncommitted: false
-scope: .
-model: claude-opus-5-5
-effort: high
-rubric: null
-\`\`\`
-
-One bug.
-
-## Areas reviewed
-
-- Bugs: F1
-- Design: clean
-
-### F1: Off by one
-
-\`src/date.ts:4\` · Bugs · high
-
-The loop skips the last day.
-`;
-}
-
-function reconcile(head, covers, findings = ['L1']) {
-  const sections = findings.map(
-    (id) => `## ${id}: Off by one
-
-\`src/date.ts:4\` · Bugs · high · accepted
-
-Passes: ${covers} F1 (1/1)
-`,
-  );
-  return `# Reconcile · claude-opus-5-5
-
-\`\`\`yaml
-covers:
-  - ${covers}
-head: ${head}
-task: null
-decided_by: feedback-bar
-\`\`\`
-
-${sections.join('\n')}`;
-}
-
-const answers = {
-  'your exact model ID': 'claude-opus-5-5',
-  'your reasoning effort, or default': 'high',
-  'the rubric used, or null': 'null',
-  'user or feedback-bar': 'user',
-  'the IDs of the findings you applied, as a list': '[L1]',
-  'the URLs of the replies you posted, as a list': '[]',
-  'one or two lines on what the step did': 'Did the step.',
-};
-
-// Fills a draft's placeholders the way an agent would.
-function filled(draft, extra = {}) {
-  const values = { ...answers, ...extra };
-  return draft.replace(/<fill: ([^>]*)>/g, (match, what) => {
-    assert.ok(what in values, `no answer for ${match}`);
-    return values[what];
-  });
-}
-
-function appendedPass(result) {
-  assert.equal(result.status, 0, result.stderr);
-  return result.stdout.match(/# Pass ([0-9a-f]{8}) /)[1];
-}
-
-function refused(result, ...problems) {
+function failed(result, ...messages) {
   assert.equal(result.status, 1, result.stdout);
-  assert.match(result.stderr, /Not appended/);
-  for (const problem of problems)
-    assert.ok(result.stderr.includes(problem), result.stderr);
+  for (const message of messages) {
+    assert.ok(result.stderr.includes(message), result.stderr);
+  }
 }
 
 function has(output, line) {
@@ -213,467 +262,363 @@ function section(output, name) {
   return match[1];
 }
 
-test('reports a branch with no task, ledgers, or PR', () => {
-  const output = setup().facts();
+test('reports a branch with no task, work, or PR', () => {
+  const work = setup();
+  const output = work.status();
   has(output, 'target: feat/calendar');
   has(output, 'storage: ~/.goerwin-work/app/feat/calendar');
   has(output, 'task: null');
   has(output, 'pr: null');
   has(output, 'unpushed: no upstream');
-  has(output, 'entries: 0');
+  has(output, 'implemented: false');
   assert.match(output, /^checkout: .*\/app$/m);
+  assert.equal(work.succeed('path'), work.storage);
 });
 
-test('finds pending task passes, unaddressed findings, and a changed task', () => {
-  const work = setup();
-  const taskFile = join(work.storage, 'task.md');
-  work.write(taskFile, '# Task: calendar\n');
-  const task = work.hash(taskFile);
-  work.write(
-    join(work.storage, 'task-ledger.md'),
-    `---
-branch: feat/calendar
----
-
-# Pass a1a1a1a1 · 2026-12-12T10:00:00Z · claude-opus-5-5
-
-\`\`\`yaml
-skill: goerwin-task-review
-task: ${task}
-\`\`\`
-
-# Pass b2b2b2b2 · 2026-12-12T10:01:00Z · gpt-6.2-sol
-
-\`\`\`yaml
-skill: goerwin-task-review
-task: ${task}
-\`\`\`
-
-# Reconcile · 2026-12-12T10:05:00Z · claude-opus-5-5
-
-\`\`\`yaml
-covers:
-  - a1a1a1a1
-task: ${task}
-\`\`\`
-
-## L1: Missing time zones
-
-\`## Requirements\` · Bugs · high · accepted
-
-## L2: Wording
-
-\`## Goal\` · Docs · low · rejected
-`,
-  );
-
-  let output = work.facts();
-  has(output, 'source: task.md');
-  has(output, 'changed_since_recorded: false');
-  const ledger = section(output, 'task_ledger');
-  assert.match(ledger, /pending_passes:\n {4}- b2b2b2b2 gpt-6.2-sol\n/);
-  has(ledger, 'reconciles: 1');
-  assert.match(ledger, /accepted_unaddressed:\n {4}- L1 high\n/);
-  has(
-    section(output, 'unsettled_findings'),
-    '- L1 high accepted: Missing time zones',
-  );
-
-  work.write(taskFile, '# Task: calendar, edited\n');
-  output = work.facts();
-  has(output, 'changed_since_recorded: true');
-});
-
-test('reads the code ledger after an address and spots moved code', () => {
-  const work = setup();
-  const head = work.commit('src/date.test.ts', 'test\n');
-  work.write(
-    join(work.storage, 'code-ledger.md'),
-    `# Implement · 2026-12-12T11:00:00Z · claude-opus-5-5
-
-\`\`\`yaml
-head: ${head}
-task: null
-\`\`\`
-
-# Pass c3c3c3c3 · 2026-12-12T11:10:00Z · gpt-6.2-sol
-
-\`\`\`yaml
-skill: goerwin-code-review
-head: ${head}
-\`\`\`
-
-### F1: Off by one
-
-\`\`\`md
-# Pass ffffffff · not an entry
-\`\`\`
-
-# Reconcile · 2026-12-12T11:20:00Z · claude-opus-5-5
-
-\`\`\`yaml
-covers: [c3c3c3c3]
-head: ${head}
-\`\`\`
-
-## L1: Off by one
-
-\`src/date.ts:4\` · Bugs · medium · accepted
-
-## L2: Rename
-
-\`src/date.ts:9\` · Design · low · rejected
-
-# Address · 2026-12-12T11:30:00Z · claude-opus-5-5
-
-\`\`\`yaml
-head: ${head}
-applied:
-  - L1
-\`\`\`
-`,
-  );
-
-  const output = work.facts();
-  let ledger = section(output, 'code_ledger');
-  has(ledger, 'entries: 4');
-  has(ledger, 'pending_passes: []');
-  has(ledger, 'accepted_unaddressed: []');
-  assert.match(ledger, /last_address_applied:\n {4}- L1 medium\n/);
-  has(ledger, 'implemented: true');
-  has(ledger, 'head_moved: false');
-  has(ledger, 'reconciles_since_implement: 1');
-  has(ledger, 'mutation_pass_since_implement: false');
-  assert.match(
-    section(output, 'git'),
-    /test_files:\n {4}- src\/date.test.ts\n/,
-  );
-
-  work.commit('src/date.ts', 'code\n');
-  appendFileSync(
-    join(work.storage, 'code-ledger.md'),
-    `
-# Pass d4d4d4d4 · 2026-12-12T11:40:00Z · claude-opus-5-5
-
-\`\`\`yaml
-skill: goerwin-code-mutation-test
-head: ${head}
-\`\`\`
-`,
-  );
-  ledger = section(work.facts(), 'code_ledger');
-  has(ledger, 'head_moved: true');
-  has(ledger, 'mutation_pass_since_implement: true');
-  assert.match(ledger, /pending_passes:\n {4}- d4d4d4d4 claude-opus-5-5\n/);
-});
-
-test('counts open PR threads and tells whose PR it is', () => {
-  const thread = (isResolved, ...authors) => ({
-    isResolved,
-    comments: { nodes: authors.map((login) => ({ author: { login } })) },
-  });
-  const work = setup({
-    threads: [
-      thread(false, 'reviewer', 'goerwin'),
-      thread(false, 'goerwin', 'reviewer', 'goerwin'),
-      thread(true, 'reviewer'),
-      thread(false, 'reviewer', 'goerwin', 'reviewer'),
-    ],
-  });
-  const head = work.commit('src/date.ts', 'code\n');
-  work.setPr({
-    url: 'https://github.com/goerwin/app/pull/42',
-    number: 42,
-    state: 'OPEN',
-    isDraft: true,
-    author: { login: 'someone' },
-    headRefName: 'feat/calendar',
-    headRefOid: head,
-    baseRefName: 'main',
-    isCrossRepository: false,
-    headRepositoryOwner: { login: 'goerwin' },
-    body: 'Build the calendar',
-  });
-
-  const output = work.facts('42');
-  const pr = section(output, 'pr');
-  has(pr, 'url: https://github.com/goerwin/app/pull/42');
-  has(pr, 'yours: false');
-  has(pr, 'open_threads: 2');
-  const task = section(output, 'task');
-  has(task, 'source: PR description');
-  has(
-    task,
-    `fingerprint: ${work.hashText('Build the calendar\n').slice(0, 12)}`,
-  );
-  has(section(output, 'code_ledger'), 'pass_at_pr_head: false');
-});
-
-test('prints the storage folder and the task fingerprint', () => {
-  const work = setup();
-  assert.equal(work.succeed('path').trim(), work.storage);
-  assert.equal(work.succeed('fingerprint').trim(), 'null');
-
-  const taskFile = join(work.storage, 'task.md');
-  work.write(taskFile, '# Task: calendar\n');
-  assert.equal(work.succeed('fingerprint').trim(), work.hash(taskFile));
-});
-
-test('appends a pass with its ID and time, starting the ledger', () => {
-  const work = setup();
-  const result = work.append('code', pass(work.head()));
-  assert.match(
-    result.stdout,
-    /^Appended "# Pass [0-9a-f]{8} · \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ · claude-opus-5-5" to ~\/\.goerwin-work\/app\/feat\/calendar\/code-ledger\.md$/m,
-  );
-  const id = appendedPass(result);
-
-  const ledger = readFileSync(join(work.storage, 'code-ledger.md'), 'utf8');
-  assert.match(
-    ledger,
-    /^---\nproject: app\nrepository: goerwin\/app\nbranch: feat\/calendar\nbase: main\npr: null\n---\n/,
-  );
-  assert.match(ledger, /### F1: Off by one/);
-  assert.match(
-    section(work.facts(), 'code_ledger'),
-    new RegExp(`pending_passes:\\n {4}- ${id} claude-opus-5-5\\n`),
-  );
-});
-
-test('refuses a malformed pass and writes nothing', () => {
-  const work = setup();
-  const head = work.head();
-  refused(
-    work.append(
-      'code',
-      pass(head)
-        .replace('rubric: null\n', '')
-        .replace('`src/date.ts:4` · Bugs · high', '`src/date.ts:4` · Bugs')
-        .concat('\n### F2: Unlisted\n\n`src/a.ts:1` · Design · low\n'),
-    ),
-    'add the yaml keys: rubric',
-    'F1 needs the line',
-    'list F2 under its area',
-  );
-  refused(
-    work.append('code', pass(head).replace('task: null', 'task: abc123')),
-    'task must be a full 40-character hash or null',
-  );
-  assert.equal(existsSync(join(work.storage, 'code-ledger.md')), false);
-
-  const timed = work.append(
-    'code',
-    pass(head).replace('# Pass ·', '# Pass 1234abcd · 2026-12-12T10:00:00Z ·'),
-  );
-  assert.equal(timed.status, 1);
-  assert.match(timed.stderr, /Start the entry with/);
-});
-
-test('checks a reconcile against the passes and reconciles before it', () => {
-  const work = setup();
-  const head = work.head();
-  const id = appendedPass(work.append('code', pass(head)));
-
-  refused(
-    work.append('code', reconcile(head, 'deadbeef'), '--after', 'none'),
-    "covers lists deadbeef, which isn't a pass in this ledger",
-  );
-  refused(
-    work.append('code', reconcile(head, id)),
-    'pass --after with the newest # Reconcile heading you read, or none',
-  );
-  const first = work.append('code', reconcile(head, id), '--after', 'none');
-  assert.equal(first.status, 0, first.stderr);
-  const heading = first.stdout.match(/"(# Reconcile [^"]+)"/)[1];
-
-  refused(
-    work.append('code', reconcile(head, id, ['L2']), '--after', 'none'),
-    'another reconcile was added since you read the ledger',
-    'keep L1',
-  );
-  const second = work.append(
-    'code',
-    reconcile(head, id, ['L1', 'L2']),
-    '--after',
-    heading,
-  );
-  assert.equal(second.status, 0, second.stderr);
-
-  refused(
-    work.append(
-      'code',
-      `# Address · claude-opus-5-5
-
-\`\`\`yaml
-head: ${head}
-task: null
-applied:
-  - L9
-threads: []
-pushed: false
-\`\`\`
-`,
-    ),
-    "applied lists L9, which the newest reconcile entry doesn't have",
-  );
-});
-
-test('drafts a reconcile that appends once its placeholders are edited', () => {
-  const work = setup();
-  const taskFile = join(work.storage, 'task.md');
-  work.write(taskFile, '# Task: calendar\n');
-  const head = work.head();
-  const first = appendedPass(work.append('code', pass(head)));
-  const reconciled = work.append(
-    'code',
-    reconcile(head, first, ['L1', 'L2']).concat(
-      '\n```md\n## L9: Not a finding\n```\n',
-    ),
-    '--after',
-    'none',
-  );
-  const heading = reconciled.stdout.match(/"(# Reconcile [^"]+)"/)[1];
-
-  const none = work.work('draft', 'reconcile', 'code');
-  assert.equal(none.status, 1);
-  assert.match(none.stderr, /No pending passes in code-ledger\.md/);
-
-  const second = appendedPass(work.append('code', pass(head)));
-  const result = work.work('draft', 'Reconcile', 'code');
-  assert.equal(result.status, 0, result.stderr);
-  const draft = result.stdout;
-  assert.match(draft, new RegExp(`^covers:\\n  - ${second}\\n`, 'm'));
-  has(draft, `head: ${head}`);
-  has(draft, `task: ${work.hash(taskFile)}`);
-  assert.match(
-    draft,
-    /## L1: Off by one\n\n`src\/date.ts:4` · Bugs · high · accepted/,
-  );
-  assert.match(
-    draft,
-    /## L2: Off by one[\s\S]*```md\n## L9: Not a finding\n```/,
-  );
-  assert.match(
-    result.stderr,
-    new RegExp(`Covers ${second} \\(claude-opus-5-5\\)`),
-  );
-  assert.match(result.stderr, /New findings start at L3/);
-  assert.ok(result.stderr.includes(`--after "${heading}"`), result.stderr);
-
-  refused(
-    work.append('code', draft, '--after', heading),
-    'line 1: # Reconcile · <fill: your exact model ID>',
-    'decided_by: <fill: user or feedback-bar>',
-  );
-  const appended = work.append('code', filled(draft), '--after', heading);
-  assert.equal(appended.status, 0, appended.stderr);
-});
-
-test('drafts a pass from the checkout before the review starts', () => {
+test('records a pass from start to finish with the checkout as it was', () => {
   const work = setup();
   const base = work.head();
   const head = work.commit('src/date.ts', 'code\n');
   work.write(join(work.repo, 'src/new.ts'), 'new\n');
 
-  const result = work.work(
-    'draft',
-    'pass',
-    'code',
-    '--skill',
-    'goerwin-code-review',
-    '--scope',
-    '.',
-  );
-  assert.equal(result.status, 0, result.stderr);
-  const draft = result.stdout;
+  const id = work.startPass('code', '--effort', 'high');
   assert.match(
-    draft,
-    new RegExp(
-      `skill: goerwin-code-review\\nhead: ${head}\\ntask: null\\nmerge_base: ${base}\\nworktree: .*/app\\nuncommitted: true\\nscope: \\.\\nmodel: <fill: your exact model ID>\\n`,
-    ),
+    section(work.status(), 'code_work'),
+    new RegExp(`unfinished_passes:\\n {4}- ${id} claude-opus-5-5\\n`),
   );
-  assert.match(result.stderr, /Draft a pass before reviewing/);
-  const review = pass(head).split('\n```\n')[1].trim();
-  const appended = work.append(
-    'code',
-    filled(draft, { 'a short assessment, then the findings format': review }),
-  );
-  assert.equal(appended.status, 0, appended.stderr);
 
-  const task = work.succeed(
-    'draft',
-    'Pass',
-    'task',
-    '--skill',
-    'goerwin-task-review',
+  const broken = bugReview
+    .replace('## Areas reviewed', '## Areas')
+    .replace(' · Bugs · high', ' · Bugs');
+  failed(
+    work.work('pass', 'finish', id, work.file(broken)),
+    'Not recorded',
+    'add the "## Areas reviewed" list',
+    'F1 needs the line',
   );
-  has(task, 'merge_base: null');
-  has(task, 'uncommitted: false');
-  has(task, 'scope: task.md');
+  assert.equal(
+    work.finishPass(id, bugReview),
+    `Finished pass ${id} with 1 report(s).`,
+  );
+  failed(
+    work.work('pass', 'finish', id, work.file(bugReview)),
+    'is already finished',
+  );
+
+  const { passes, reports } = work.store();
+  assert.equal(passes[0].started.head, head);
+  assert.equal(passes[0].merge_base, base);
+  assert.equal(passes[0].uncommitted, true);
+  assert.equal(passes[0].effort, 'high');
+  assert.match(passes[0].worktree, /\/app$/);
+  assert.deepEqual(
+    {
+      id: reports[0].id,
+      location: reports[0].location,
+      area: reports[0].area,
+      severity: reports[0].severity,
+      body: reports[0].body,
+    },
+    {
+      id: `${id}/1`,
+      location: 'src/date.ts:4',
+      area: 'Bugs',
+      severity: 'high',
+      body: 'The loop skips the last day.',
+    },
+  );
+  assert.match(
+    section(work.status(), 'code_work'),
+    new RegExp(`untriaged:\\n {4}- ${id}/1 high: Off by one\\n`),
+  );
+
+  work.startPass('task');
+  const task = work.store().passes[1];
+  assert.equal(task.scope, 'task.md');
+  assert.equal(task.merge_base, null);
+  assert.equal(task.uncommitted, false);
 });
 
-test('drafts step entries with what the script can fill in', () => {
+test('triages reports into findings, decides, and fixes them', () => {
   const work = setup();
-  const head = work.head();
+  const first = work.reviewed('code', bugReview);
+  const second = work.reviewed('code', bugReview);
 
-  const implement = work.succeed('draft', 'Implement', 'code');
-  assert.match(implement, new RegExp(`^head: ${head}\\ntask: null\\n`, 'm'));
-  refused(
-    work.append('code', implement),
-    'line 1: # Implement · <fill: your exact model ID>',
+  failed(work.work('triage', `${first}/1`), 'either --new or --to');
+  failed(work.work('triage', 'nope/1', '--new'), 'No report nope/1');
+  assert.equal(
+    work.succeed('triage', `${first}/1`, '--new'),
+    `Triaged ${first}/1 to C1.`,
   );
-  assert.equal(work.append('code', filled(implement)).status, 0);
-  const wrongLedger = work.work('draft', 'Implement', 'task');
-  assert.equal(wrongLedger.status, 1);
-  assert.match(wrongLedger.stderr, /belongs in the code ledger/);
+  work.succeed('triage', `${second}/1`, '--to', 'C1');
 
-  const id = appendedPass(work.append('code', pass(head)));
-  const reconciled = work.append(
-    'code',
-    reconcile(head, id),
-    '--after',
-    'none',
+  const taskPass = work.reviewed('task', taskReview);
+  assert.match(work.succeed('triage', `${taskPass}/1`, '--new'), /to T1\.$/);
+  failed(
+    work.work('triage', `${taskPass}/1`, '--to', 'C1'),
+    'C1 is a code finding',
   );
-  assert.equal(reconciled.status, 0, reconciled.stderr);
-  const address = work.work('draft', 'Address', 'code');
-  assert.equal(address.status, 0, address.stderr);
-  has(address.stdout, 'pushed: false');
+
+  failed(work.work('decide', 'C1', 'accepted'), 'decide needs');
+  work.succeed('decide', 'C1', 'accepted', 'breaks', 'the', 'last', 'day');
+  let code = section(work.status(), 'code_work');
+  has(code, 'untriaged: []');
+  assert.match(code, /accepted:\n {4}- C1 high: Off by one\n/);
+  has(code, 'rounds: 1');
+
+  assert.equal(work.succeed('fix', 'C1'), 'C1: fixed');
+  failed(work.work('fix', 'C1'), 'C1 is already fixed');
+  code = section(work.status(), 'code_work');
+  assert.match(code, /fixed_since_newest_pass:\n {4}- C1 high: Off by one\n/);
+
+  const third = work.reviewed('code', bugReview);
+  code = section(work.status(), 'code_work');
+  has(code, 'fixed_since_newest_pass: []');
+  has(code, 'rounds: 2');
   assert.match(
-    address.stderr,
-    /Accepted in the newest reconcile: L1 high: Off by one/,
+    work.succeed('triage', `${third}/1`, '--to', 'C1'),
+    /C1 is fixed: decide whether that still holds\.$/,
   );
-  assert.equal(work.append('code', filled(address.stdout)).status, 0);
 
-  work.setPr({
-    url: 'https://github.com/goerwin/app/pull/42',
-    number: 42,
-    state: 'OPEN',
-    isDraft: true,
-    author: { login: 'goerwin' },
-    headRefName: 'feat/calendar',
-    headRefOid: head,
-    baseRefName: 'main',
-    isCrossRepository: false,
-    headRepositoryOwner: { login: 'goerwin' },
-    body: 'Build the calendar',
+  const shown = work.succeed('show', 'code');
+  assert.match(shown, /^## C1: Off by one$/m);
+  has(shown, '`src/date.ts:4` · Bugs · high · fixed');
+  has(shown, `Reports: ${first}/1, ${second}/1, ${third}/1`);
+  assert.match(shown, /accepted: breaks the last day$/m);
+  assert.match(shown, new RegExp(`fixed in ${work.head().slice(0, 12)}$`, 'm'));
+  assert.doesNotMatch(shown, /T1/);
+});
+
+test('tracks the build, and HEAD and task changes outside the flow', () => {
+  const work = setup();
+  work.write(join(work.storage, 'task.md'), '# Task: calendar\n');
+  work.reviewed('task', cleanReview);
+  work.reviewed('code', cleanReview);
+
+  assert.match(work.succeed('implemented'), /^Recorded the build at/);
+  const output = work.status();
+  has(output, 'head_changed: false');
+  let code = section(output, 'code_work');
+  has(code, 'implemented: true');
+  has(code, 'passes: 0');
+  has(code, 'task_changed_since_implemented: false');
+
+  work.commit('src/date.ts', 'code\n');
+  has(work.status(), 'head_changed: true');
+
+  work.write(join(work.storage, 'task.md'), '# Task: calendar, edited\n');
+  work.reviewed('task', cleanReview);
+  code = section(work.status(), 'code_work');
+  has(code, 'task_changed_since_implemented: true');
+});
+
+test('imports comments on your PR, skips your thread replies, and reopens on new ones', () => {
+  const work = setup();
+  work.github({
+    pr: pr(work.head()),
+    threads: [thread('PRRT_1', 'src/a.ts', 4, [1, 'reviewer'], [2, 'goerwin'])],
+    reviews: [
+      {
+        id: 10,
+        body: 'Overall fine',
+        user: { login: 'bot[bot]' },
+        html_url: `${prUrl}#pullrequestreview-10`,
+        commit_id: work.head(),
+      },
+      { id: 11, body: '', user: { login: 'reviewer' } },
+    ],
+    comments: [
+      {
+        id: 20,
+        user: { login: 'goerwin' },
+        html_url: `${prUrl}#issuecomment-20`,
+      },
+    ],
   });
-  const publish = work.succeed('draft', 'Publish', 'code');
-  has(publish, `task: ${work.hashText('Build the calendar\n')}`);
-  has(publish, 'pr: https://github.com/goerwin/app/pull/42');
-  assert.equal(work.append('code', filled(publish)).status, 0);
+
+  has(section(work.status(), 'pr'), 'unimported_comments: 3');
+  assert.equal(
+    work.succeed('import-github'),
+    'Imported 3 comment(s). New findings: C1, C2, C3.',
+  );
+  assert.equal(work.succeed('import-github'), 'No new PR comments.');
+  const [first] = work.store().findings;
+  assert.equal(first.location, 'src/a.ts:4');
+  assert.equal(first.status, 'open');
+  assert.equal(first.github.key, 'thread:PRRT_1');
+  let output = work.status();
+  has(section(output, 'pr'), 'unimported_comments: 0');
+  assert.match(
+    section(output, 'code_work'),
+    /open:\n {4}- C1 unrated: Comment by @reviewer on src\/a\.ts\n/,
+  );
+
+  work.succeed('decide', 'C1', 'rejected', 'fine as is', '--severity', 'low');
+  work.github({
+    threads: [
+      thread(
+        'PRRT_1',
+        'src/a.ts',
+        4,
+        [1, 'reviewer'],
+        [2, 'goerwin'],
+        [3, 'reviewer'],
+      ),
+    ],
+  });
+  assert.equal(
+    work.succeed('import-github'),
+    'Imported 1 comment(s). New comments on: C1.',
+  );
+  const reopened = work.store().findings[0];
+  assert.equal(reopened.status, 'open');
+  assert.equal(reopened.reason, 'new comment by @reviewer');
+  assert.equal(reopened.severity, 'low');
+
+  assert.equal(
+    work.succeed('reply', 'C1', 'Still', 'fine'),
+    `Replied on C1: ${prUrl}#discussion_r900`,
+  );
+  assert.ok(
+    work
+      .calls()
+      .some(
+        (call) =>
+          call.includes('thread=PRRT_1') && call.includes('body=Still fine'),
+      ),
+  );
+  work.succeed('reply', 'C3', 'Noted');
+  work.github({
+    comments: [
+      {
+        id: 20,
+        user: { login: 'goerwin' },
+        html_url: `${prUrl}#issuecomment-20`,
+      },
+      {
+        id: 800,
+        user: { login: 'goerwin' },
+        html_url: `${prUrl}#issuecomment-800`,
+      },
+    ],
+  });
+  output = work.status();
+  has(section(output, 'pr'), 'unimported_comments: 0');
+});
+
+test("on someone else's PR, keeps their comments as raised and posts only new findings", () => {
+  const work = setup();
+  const head = work.commit('src/date.ts', 'code\n');
+  work.github({
+    pr: pr(head, 'someone'),
+    threads: [thread('PRRT_1', 'src/date.ts', 4, [1, 'someone-else'])],
+    diff: [
+      'diff --git a/src/date.ts b/src/date.ts',
+      '--- a/src/date.ts',
+      '+++ b/src/date.ts',
+      '@@ -1,2 +1,10 @@',
+      '+code',
+    ].join('\n'),
+  });
+  assert.match(work.succeed('import-github'), /New findings: C1\.$/);
+  const imported = work.store().findings[0];
+  assert.equal(imported.status, 'accepted');
+  assert.equal(imported.reason, 'already on GitHub, by @someone-else');
+
+  const id = work.reviewed(
+    'code',
+    `Two bugs.
+
+## Areas reviewed
+
+- Bugs: F1, F2
+
+### F1: Wrong month
+
+\`src/date.ts:2-3\` · Bugs · high
+
+Months start at zero.
+
+### F2: Leaks a timer
+
+\`src/other.ts:9\` · Bugs · medium
+
+The interval is never cleared.
+`,
+  );
+  has(section(work.status(), 'code_work'), 'pass_at_pr_head: true');
+  work.succeed('triage', `${id}/1`, '--new');
+  work.succeed('triage', `${id}/2`, '--new');
+  work.succeed('decide', 'C2', 'C3', 'accepted', 'real bugs');
+
+  failed(
+    work.work('post', work.file('## C1\n\nSame as above\n')),
+    'C1 is already on GitHub',
+  );
+  const posted = work.succeed(
+    'post',
+    work.file(
+      '## C2\n\nMonths start at zero here.\n\n## C3\n\nThis interval never stops.\n',
+    ),
+  );
+  assert.equal(
+    posted,
+    `C2: ${prUrl}#discussion_r500\nC3: ${prUrl}#pullrequestreview-77`,
+  );
+  const review = work.postedReview();
+  assert.equal(review.commit_id, head);
+  assert.deepEqual(review.comments, [
+    {
+      path: 'src/date.ts',
+      line: 3,
+      side: 'RIGHT',
+      start_line: 2,
+      start_side: 'RIGHT',
+      body: 'Months start at zero here.',
+    },
+  ]);
+  assert.equal(review.body, '`src/other.ts:9`: This interval never stops.');
+
+  work.github({
+    threads: [
+      thread('PRRT_1', 'src/date.ts', 4, [1, 'someone-else']),
+      thread('PRRT_2', 'src/date.ts', 3, [500, 'goerwin'], [501, 'someone']),
+    ],
+  });
+  assert.equal(
+    work.succeed('import-github'),
+    'Imported 1 comment(s). New comments on: C2.',
+  );
+  assert.equal(work.store().findings[1].status, 'accepted');
+});
+
+test('archives the work of an earlier PR on the same branch', () => {
+  const work = setup();
+  work.github({
+    pr: { ...pr(work.head()), url: 'https://github.com/goerwin/app/pull/41' },
+  });
+  work.reviewed('code', cleanReview);
+  work.github({ pr: pr(work.head()) });
+  work.reviewed('code', cleanReview);
+
+  assert.ok(existsSync(join(work.storage, '.archive/pr-41/work.json')));
+  const store = work.store();
+  assert.equal(store.pr, prUrl);
+  assert.equal(store.passes.length, 1);
 });
 
 test('stops at a lock held for over 10 minutes', () => {
   const work = setup();
-  const lock = join(work.storage, 'code-ledger.lock');
+  const lock = join(work.storage, 'work.lock');
   mkdirSync(lock, { recursive: true });
   writeFileSync(
     join(lock, 'since'),
     String(Math.floor(Date.now() / 1000) - 700),
   );
 
-  const result = work.append('code', pass(work.head()));
-  assert.equal(result.status, 1);
-  assert.match(result.stderr, /Ask the user; never remove someone else's lock/);
+  failed(
+    work.work('implemented'),
+    "Ask the user; never remove someone else's lock",
+  );
   assert.equal(existsSync(lock), true);
 });

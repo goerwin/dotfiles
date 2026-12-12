@@ -21,7 +21,7 @@ Resolve the branch and the code before anything else:
   ```text
   Target:   PR #42 (feat/calendar @ 3f2a1c9)
   Checkout: ~/Projects/app.feat-calendar
-  Ledger:   ~/.goerwin-work/app/feat/calendar/code-ledger.md
+  Storage:  ~/.goerwin-work/app/feat/calendar/
   ```
 
 Run every later command in that checkout.

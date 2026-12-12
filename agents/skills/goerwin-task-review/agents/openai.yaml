@@ -1,5 +1,5 @@
 interface:
   display_name: "Goerwin Task Review"
-  short_description: "Review a branch's task in one blind pass and add it to the task ledger"
+  short_description: "Review a branch's task in one blind pass"
 policy:
   allow_implicit_invocation: false

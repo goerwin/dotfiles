@@ -1,5 +1,5 @@
 interface:
   display_name: "Goerwin Task Address"
-  short_description: "Apply accepted task review findings to the task"
+  short_description: "Triage task review reports and apply the accepted ones"
 policy:
   allow_implicit_invocation: false

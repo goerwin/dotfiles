@@ -42,8 +42,8 @@ task, start from it.
 
    Acceptance criteria are checks someone can run or observe. The approach is
    how it'll be built: the modules it touches, new pieces, risks, and how each
-   acceptance criterion will be tested. Decisions start empty; reconciling
-   reviews adds the user's review rules there.
+   acceptance criterion will be tested. Decisions start empty; triage adds
+   the user's review rules there.
 3. List every open question that would change what gets built: edge cases,
    scope edges, unknowns, conflicts with existing code, and how "done" is
    judged. Answer what you can from code, docs, and history first. Ask the

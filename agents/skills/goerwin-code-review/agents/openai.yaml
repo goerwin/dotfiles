@@ -1,5 +1,5 @@
 interface:
   display_name: "Goerwin Code Review"
-  short_description: "Review code in one blind pass and add it to the code ledger"
+  short_description: "Review code in one blind pass"
 policy:
   allow_implicit_invocation: false

@@ -1,5 +1,0 @@
-interface:
-  display_name: "Goerwin Task Reconcile"
-  short_description: "Decide a branch's task review passes with the user"
-policy:
-  allow_implicit_invocation: false

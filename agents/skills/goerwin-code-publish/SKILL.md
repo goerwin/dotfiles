@@ -24,8 +24,7 @@ your own branch; never push to someone else's PR.
    - **A PR:** push, and update the description if the change made it wrong.
      Leave its draft or ready state as it is.
 
-After pushing, append a `# Publish` entry to `code-ledger.md` as in
-[Step entries](#step-entries). End with the PR link and anything left.
+End with the PR link and anything left.
 
 [Include: github.md](../shared/github.md)
 
@@ -36,5 +35,3 @@ After pushing, append a `# Publish` entry to `code-ledger.md` as in
 [Include: task.md#task-on-a-pr](../shared/task.md#task-on-a-pr)
 
 [Include: storage.md#storage](../shared/storage.md#storage)
-
-[Include: storage.md#ledger](../shared/storage.md#ledger)

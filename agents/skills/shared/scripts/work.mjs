@@ -1,59 +1,49 @@
-// Shared by the goerwin skills. Run it in any checkout of the repository:
-//
-//   node work.mjs path [branch | PR]         the branch's storage folder
-//   node work.mjs fingerprint [branch | PR]  the task's fingerprint, or null
-//   node work.mjs draft TYPE task|code [--skill NAME] [--scope PATHS] [branch | PR]
-//                                            an entry to fill in, then append
-//   node work.mjs append task|code FILE [--after HEADING | none] [branch | PR]
-//   node work.mjs facts [branch | PR]        what goerwin-work's states check
+// Shared by the goerwin skills. Keeps a branch's passes, reports, and findings
+// in work.json; nothing else writes that file. Run it in the branch's checkout,
+// or add --branch NAME|PR from any checkout of the repository.
 
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import {
-  appendFileSync,
   existsSync,
   mkdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 
-const types = ['Pass', 'Reconcile', 'Implement', 'Address', 'Publish'];
-const entryHeading = new RegExp(`^# (${types.join('|')})\\b`);
+const usage = `Usage: node work.mjs COMMAND [--branch NAME|PR]
+  path                   the branch's folder
+  status                 what goerwin-work's states check
+  show [task|code]       findings, untriaged reports, and passes
+  pass start task|code --skill NAME --model ID [--scope PATHS] [--effort LEVEL] [--rubric NAME]
+  pass finish PASS FILE  turns a written review into reports
+  triage REPORT... --new | --to FINDING
+  decide FINDING... open|accepted|rejected REASON [--severity high|medium|low]
+  fix FINDING... [--commit SHA] [--reason TEXT]
+  implemented            the build is done and its checks pass
+  import-github          new PR comments as reports, one finding per thread
+  reply FINDING TEXT     answers a GitHub finding on its thread
+  post FILE              accepted findings as one PR review`;
+
+const kinds = new Set(['task', 'code']);
 const severities = new Set(['high', 'medium', 'low']);
-const statuses = new Set([
-  'open',
-  'accepted',
-  'rejected',
-  'waiting',
-  'fixed',
-  'obsolete',
+const decisions = new Set(['open', 'accepted', 'rejected']);
+const valueFlags = new Set([
+  '--branch',
+  '--model',
+  '--skill',
+  '--scope',
+  '--effort',
+  '--rubric',
+  '--to',
+  '--commit',
+  '--reason',
+  '--severity',
 ]);
-const unsettled = new Set(['open', 'accepted', 'waiting']);
-const sha = /^[0-9a-f]{40}$/;
-const keys = {
-  Pass: [
-    'skill',
-    'head',
-    'task',
-    'merge_base',
-    'worktree',
-    'uncommitted',
-    'scope',
-    'model',
-    'effort',
-    'rubric',
-  ],
-  Reconcile: ['covers', 'head', 'task', 'decided_by', 'discarded'],
-  Implement: ['head', 'task'],
-  Publish: ['head', 'task', 'pr'],
-  'code Address': ['head', 'task', 'applied', 'threads', 'pushed'],
-  'task Address': ['task', 'applied'],
-};
-const optionalKeys = new Set(['discarded']);
-const codeOnly = new Set(['Implement', 'Publish']);
 const lockWait = 30_000;
 const staleLock = 600;
 const testFile =
@@ -62,8 +52,12 @@ const prFields =
   'url,number,state,isDraft,author,headRefName,headRefOid,baseRefName,isCrossRepository,headRepositoryOwner,body';
 const threadsQuery = `query($owner: String!, $repo: String!, $number: Int!) {
   repository(owner: $owner, name: $repo) { pullRequest(number: $number) {
-    reviewThreads(first: 100) { nodes { isResolved
-      comments(first: 50) { nodes { author { login } } } } } } } }`;
+    reviewThreads(first: 100) { nodes { id path line originalLine
+      comments(first: 100) { nodes { databaseId url author { login }
+        originalCommit { oid } } } } } } } }`;
+const replyMutation = `mutation($thread: ID!, $body: String!) {
+  addPullRequestReviewThreadReply(input: {pullRequestReviewThreadId: $thread, body: $body}) {
+    comment { databaseId url } } }`;
 
 function run(command, args, { cwd, input, optional = false } = {}) {
   try {
@@ -92,13 +86,12 @@ function sameSha(a, b) {
   return Boolean(a && b) && (a.startsWith(b) || b.startsWith(a));
 }
 
-function ids(list) {
-  const items = Array.isArray(list) ? list : list ? [list] : [];
-  return items.map((item) => String(item).split(':')[0].trim());
-}
-
 function sleep(ms) {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}
+
+function tilde(path) {
+  return path.replace(homedir(), '~');
 }
 
 // Returns the fence that's open after `line`, given the one open before it.
@@ -111,141 +104,6 @@ function nextFence(line, fence) {
     marker[1].length >= fence.length &&
     !marker[2].trim();
   return closes ? null : fence;
-}
-
-function parseValue(value) {
-  if (value === 'null' || value === '~') return null;
-  if (value === 'true' || value === 'false') return value === 'true';
-  if (value.startsWith('[') && value.endsWith(']')) {
-    return value.slice(1, -1).split(',').map(parseValue).filter(Boolean);
-  }
-  return value.replace(/^["']|["']$/g, '');
-}
-
-function parseYaml(yamlLines) {
-  const data = {};
-  let list = null;
-  for (const line of yamlLines) {
-    const item = line.match(/^\s+- (.*)$/);
-    if (item && list) {
-      list.push(item[1].trim());
-      continue;
-    }
-    const pair = line.match(/^(\w+):\s*(.*)$/);
-    if (!pair) continue;
-    const [, key, value] = pair;
-    list = value.trim() ? null : [];
-    data[key] = list ?? parseValue(value.trim());
-  }
-  return data;
-}
-
-// Reads a finding's line under its heading: `where` · Area · severity, plus
-// the status in reconcile entries.
-function parseMeta(finding, line) {
-  const parts = line.split(' · ').map((part) => part.trim());
-  const status = statuses.has(parts.at(-1)) ? parts.at(-1) : null;
-  const rest = status ? parts.slice(0, -1) : parts;
-  finding.meta = line;
-  finding.located = /^`[^`]+`$/.test(parts[0]);
-  finding.severity = severities.has(rest.at(-1)) ? rest.at(-1) : null;
-  finding.area = rest.length > 2 ? rest.slice(1, -1).join(' · ') : null;
-  finding.status = status;
-}
-
-function parseEntry({ heading, type, body }) {
-  const [title, time = null, model = null] = heading.split(' · ');
-  const entry = {
-    heading,
-    type,
-    id: title.split(' ')[1] ?? null,
-    time,
-    model,
-    hasYaml: false,
-    data: {},
-    findings: [],
-    sections: [],
-    areas: [],
-    text: body.join('\n'),
-  };
-  let fence = null;
-  let yaml = null;
-  let finding = null;
-  let inAreas = false;
-  for (const line of body) {
-    const inside = fence !== null;
-    fence = nextFence(line, fence);
-    if (inside) {
-      if (fence === null && yaml) {
-        entry.data = parseYaml(yaml);
-        yaml = null;
-      } else if (yaml) {
-        yaml.push(line);
-      }
-      continue;
-    }
-    if (fence !== null) {
-      if (!entry.hasYaml && /^\s*`{3,}yaml\s*$/.test(line)) {
-        entry.hasYaml = true;
-        yaml = [];
-      }
-      continue;
-    }
-    const section = line.match(/^(#{2,3}) (.*)$/);
-    if (section) {
-      entry.sections.push(section[2].trim());
-      inAreas = section[2].trim() === 'Areas reviewed';
-      const found = section[2].match(/^([FL]\d+):\s*(.*)$/);
-      finding = found && {
-        level: section[1].length,
-        id: found[1],
-        title: found[2],
-        meta: null,
-        severity: null,
-        status: null,
-        area: null,
-      };
-      if (finding) entry.findings.push(finding);
-      continue;
-    }
-    if (inAreas) {
-      const area = line.match(/^- ([^:]+):\s*(.*)$/);
-      if (area) {
-        const listed =
-          area[2].trim() === 'clean' ? [] : ids(area[2].split(','));
-        entry.areas.push({ name: area[1].trim(), ids: listed });
-      }
-    }
-    if (finding && line.trim()) {
-      parseMeta(finding, line);
-      finding = null;
-    }
-  }
-  return entry;
-}
-
-function parseLedger(text) {
-  const entries = [];
-  let fence = null;
-  for (const line of text.split('\n')) {
-    const inside = fence !== null;
-    fence = nextFence(line, fence);
-    const heading = !inside && line.match(entryHeading);
-    if (heading) {
-      entries.push({
-        heading: line.slice(2).trim(),
-        type: heading[1],
-        body: [],
-      });
-    } else {
-      entries.at(-1)?.body.push(line);
-    }
-  }
-  return entries.map(parseEntry);
-}
-
-function readLedger(file) {
-  return existsSync(file) ? parseLedger(readFileSync(file, 'utf8')) : [];
 }
 
 function resolveTarget(input) {
@@ -265,7 +123,7 @@ function resolveTarget(input) {
   let pr = isPr ? viewPr(input) : null;
   const branch =
     pr?.headRefName ?? input ?? run('git', ['branch', '--show-current']);
-  if (!branch) throw new Error('No branch: pass a branch name or PR URL');
+  if (!branch) throw new Error('No branch: pass --branch NAME or a PR URL');
   if (!isPr && repo) pr = viewPr(branch, true);
   if (pr && !pr.url.startsWith(`https://github.com/${repo?.nameWithOwner}/`)) {
     throw new Error(`${pr.url} isn't a PR of this checkout's repository`);
@@ -297,6 +155,7 @@ function resolveTarget(input) {
   };
 }
 
+// The task's hash: the PR description once there's a PR, else task.md.
 function fingerprint(target) {
   const taskFile = join(target.storage, 'task.md');
   if (target.openPr) {
@@ -307,141 +166,16 @@ function fingerprint(target) {
   return existsSync(taskFile) ? run('git', ['hash-object', taskFile]) : null;
 }
 
-function tilde(path) {
-  return path.replace(homedir(), '~');
-}
-
-// Checks an entry against the ledger it joins; returns what to fix.
-function problems(kind, entry, ledger, after) {
-  const found = [];
-  const add = (problem) => found.push(problem);
-  if (codeOnly.has(entry.type) && kind !== 'code') {
-    add(`a ${entry.type} entry belongs in the code ledger`);
-  }
-  const expected = keys[entry.type] ?? keys[`${kind} ${entry.type}`];
-  if (!entry.hasYaml) add('add the ```yaml block right after the heading');
-  const actual = Object.keys(entry.data);
-  const missing = expected.filter(
-    (key) => !actual.includes(key) && !optionalKeys.has(key),
+function findCheckout(branch) {
+  const worktrees = run('git', ['worktree', 'list', '--porcelain']).split(
+    '\n\n',
   );
-  const unknown = actual.filter((key) => !expected.includes(key));
-  if (missing.length) add(`add the yaml keys: ${missing.join(', ')}`);
-  if (unknown.length)
-    add(`remove the unknown yaml keys: ${unknown.join(', ')}`);
-  if (
-    entry.type === 'Pass' &&
-    !missing.length &&
-    !unknown.length &&
-    actual.join() !== expected.join()
-  ) {
-    add(`order the yaml keys as: ${expected.join(', ')}`);
-  }
-  for (const key of ['head', 'task', 'merge_base']) {
-    const value = entry.data[key];
-    if (value !== undefined && value !== null && !sha.test(value)) {
-      add(`${key} must be a full 40-character hash or null, not "${value}"`);
+  for (const block of worktrees) {
+    if (block.match(/^branch refs\/heads\/(.*)$/m)?.[1] === branch) {
+      return block.match(/^worktree (.*)$/m)[1];
     }
   }
-
-  const reconciles = ledger.filter((item) => item.type === 'Reconcile');
-  const newest = reconciles.at(-1);
-  if (entry.type === 'Pass') passProblems(entry, add);
-  if (entry.type === 'Reconcile') {
-    const passIds = new Set(
-      ledger.filter((item) => item.type === 'Pass').map((item) => item.id),
-    );
-    const covers = ids(entry.data.covers);
-    if (!covers.length) add('covers must list the passes this entry decides');
-    for (const id of covers.filter((id) => !passIds.has(id))) {
-      add(`covers lists ${id}, which isn't a pass in this ledger`);
-    }
-    if (!['user', 'feedback-bar'].includes(entry.data.decided_by)) {
-      add('decided_by must be user or feedback-bar');
-    }
-    findingProblems(entry, 'L', 2, add);
-    for (const finding of entry.findings) {
-      if (!finding.status) {
-        add(`${finding.id} needs a status (${[...statuses].join(', ')})`);
-      }
-    }
-    const kept = new Set(entry.findings.map((finding) => finding.id));
-    for (const finding of newest?.findings ?? []) {
-      if (!kept.has(finding.id)) {
-        add(`keep ${finding.id}: a reconcile entry lists every finding so far`);
-      }
-    }
-    const read = newest?.heading ?? 'none';
-    if (after === undefined) {
-      add('pass --after with the newest # Reconcile heading you read, or none');
-    } else if (after.replace(/^# /, '') !== read) {
-      add(
-        `another reconcile was added since you read the ledger (${read}): read it and redo the merge`,
-      );
-    }
-  }
-  if (entry.type === 'Address') {
-    const known = new Set(newest?.findings.map((finding) => finding.id));
-    for (const id of ids(entry.data.applied).filter((id) => !known.has(id))) {
-      add(`applied lists ${id}, which the newest reconcile entry doesn't have`);
-    }
-  }
-  return found;
-}
-
-function passProblems(entry, add) {
-  if (entry.data.model && entry.data.model !== entry.model) {
-    add('the heading model and the yaml model must match');
-  }
-  if (!entry.sections.includes('Areas reviewed')) {
-    add('add the "## Areas reviewed" list');
-  }
-  findingProblems(entry, 'F', 3, add);
-  const listed = new Map(
-    entry.areas.flatMap((area) => area.ids.map((id) => [id, area.name])),
-  );
-  for (const finding of entry.findings) {
-    if (!listed.has(finding.id)) {
-      add(`list ${finding.id} under its area in "## Areas reviewed"`);
-    } else if (finding.area && listed.get(finding.id) !== finding.area) {
-      add(
-        `${finding.id} is a ${finding.area} finding but listed under ${listed.get(finding.id)}`,
-      );
-    }
-  }
-  const findingIds = new Set(entry.findings.map((finding) => finding.id));
-  for (const id of listed.keys()) {
-    if (!findingIds.has(id))
-      add(`"## Areas reviewed" lists ${id}, which has no section`);
-  }
-  if (
-    !entry.findings.length &&
-    !entry.text.includes('No actionable findings.')
-  ) {
-    add('with no findings, write "No actionable findings."');
-  }
-  if (entry.data.skill === 'goerwin-code-mutation-test') {
-    for (const table of ['Mutants', 'Tests']) {
-      if (!entry.sections.includes(table)) add(`add the "## ${table}" table`);
-    }
-  }
-}
-
-function findingProblems(entry, prefix, level, add) {
-  const seen = new Set();
-  const heading = `${'#'.repeat(level)} ${prefix}1: Short title`;
-  for (const finding of entry.findings) {
-    if (finding.id[0] !== prefix || finding.level !== level) {
-      add(`${finding.id}: findings here use "${heading}" headings`);
-      continue;
-    }
-    if (seen.has(finding.id)) add(`${finding.id} is used twice`);
-    seen.add(finding.id);
-    if (!finding.located || !finding.severity || !finding.area) {
-      add(
-        `${finding.id} needs the line "\`where\` · Area · severity" under its heading`,
-      );
-    }
-  }
+  return null;
 }
 
 function withLock(dir, name, action) {
@@ -479,314 +213,738 @@ function withLock(dir, name, action) {
   }
 }
 
-function append(kind, file, after, target) {
-  if (kind !== 'task' && kind !== 'code') {
-    throw new Error('append needs task or code, then the entry file');
-  }
-  const text = readFileSync(file, 'utf8').trim().split('\n');
-  const unfilled = text
-    .map((line, index) => `- line ${index + 1}: ${line.trim()}`)
-    .filter((_, index) => text[index].includes('<fill:'));
-  if (unfilled.length) {
-    throw new Error(
-      `Not appended. Replace every <fill: ...> placeholder:\n${unfilled.join('\n')}`,
-    );
-  }
-  const [first = '', ...body] = text;
-  const heading = first.match(
-    new RegExp(`^# (${types.join('|')}) · ([^\\s·]+)$`),
-  );
-  if (!heading) {
-    throw new Error(
-      `Not appended. Start the entry with "# <${types.join(' | ')}> · <your exact model ID>"; the script adds the ID and time.`,
-    );
-  }
-  const [, type, model] = heading;
-  const time = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
-  const id = type === 'Pass' ? ` ${randomBytes(4).toString('hex')}` : '';
-  const final = `${type}${id} · ${time} · ${model}`;
-  const entry = parseEntry({ heading: final, type, body });
-  const name = `${kind}-ledger`;
-  const ledgerFile = join(target.storage, `${name}.md`);
-  return withLock(target.storage, name, () => {
-    const found = problems(kind, entry, readLedger(ledgerFile), after);
-    if (found.length) {
-      throw new Error(
-        `Not appended. Fix the entry and run again:\n${found.map((problem) => `- ${problem}`).join('\n')}`,
-      );
+function storeFile(target) {
+  return join(target.storage, 'work.json');
+}
+
+function newStore(target) {
+  return {
+    project: target.project,
+    repository: target.repository,
+    branch: target.branch,
+    base: target.base,
+    pr: target.openPr?.url ?? null,
+    passes: [],
+    reports: [],
+    findings: [],
+    implemented: [],
+  };
+}
+
+function readStore(target) {
+  const file = storeFile(target);
+  return existsSync(file)
+    ? JSON.parse(readFileSync(file, 'utf8'))
+    : newStore(target);
+}
+
+// What every recorded event keeps: when, the branch's HEAD, and the task.
+function stamp(target) {
+  const checkout = findCheckout(target.branch);
+  return {
+    time: new Date().toISOString(),
+    head: checkout && run('git', ['-C', checkout, 'rev-parse', 'HEAD']),
+    task: fingerprint(target),
+  };
+}
+
+// Applies `change` to the branch's store under its lock, then saves it. A
+// store left by an earlier PR on the same branch moves to .archive/ first.
+function update(target, change) {
+  const event = stamp(target);
+  return withLock(target.storage, 'work', () => {
+    const file = storeFile(target);
+    let store = readStore(target);
+    const pr = target.openPr?.url;
+    if (pr && store.pr && store.pr !== pr) {
+      const number = store.pr.split('/').at(-1);
+      const archive = join(target.storage, '.archive', `pr-${number}`);
+      mkdirSync(archive, { recursive: true });
+      renameSync(file, join(archive, 'work.json'));
+      store = newStore(target);
     }
-    if (!existsSync(ledgerFile)) {
-      const frontmatter = {
-        project: target.project,
-        repository: target.repository,
-        branch: target.branch,
-        base: target.base,
-        pr: target.openPr?.url ?? null,
-      };
-      writeFileSync(ledgerFile, `---\n${toYaml(frontmatter)}\n---\n`);
-    }
-    appendFileSync(ledgerFile, `\n# ${final}\n${body.join('\n')}\n`);
-    return `Appended "# ${final}" to ${tilde(ledgerFile)}`;
+    if (pr) store.pr = pr;
+    const result = change(store, event);
+    writeFileSync(`${file}.tmp`, `${JSON.stringify(store, null, 2)}\n`);
+    renameSync(`${file}.tmp`, file);
+    return result;
   });
 }
 
+function getFinding(store, id) {
+  const finding = store.findings.find((item) => item.id === id);
+  if (!finding) throw new Error(`No finding ${id}`);
+  return finding;
+}
+
+function getReport(store, id) {
+  const report = store.reports.find((item) => item.id === id);
+  if (!report) throw new Error(`No report ${id}`);
+  return report;
+}
+
+function reportKind(store, report) {
+  return store.passes.find((pass) => pass.id === report.pass).kind;
+}
+
+function newPassId(store) {
+  for (;;) {
+    const id = randomBytes(4).toString('hex');
+    if (!store.passes.some((pass) => pass.id === id)) return id;
+  }
+}
+
+function record(finding, event, details) {
+  finding.history.push({ ...event, ...details });
+}
+
+function link(report, finding, event, action, details = {}) {
+  report.finding = finding.id;
+  record(finding, event, { action, report: report.id, ...details });
+}
+
+function createFinding(store, kind, report, event, { status, reason, action }) {
+  const prefix = kind === 'task' ? 'T' : 'C';
+  const numbers = store.findings
+    .filter((finding) => finding.kind === kind)
+    .map((finding) => Number(finding.id.slice(1)));
+  const finding = {
+    id: `${prefix}${Math.max(0, ...numbers) + 1}`,
+    kind,
+    title: report.title,
+    location: report.location,
+    area: report.area,
+    severity: report.severity,
+    status,
+    reason,
+    fixed_in: null,
+    github: null,
+    history: [],
+  };
+  store.findings.push(finding);
+  link(report, finding, event, action, { status, reason });
+  return finding;
+}
+
 function describe(finding) {
-  return finding ? `${finding.id} ${finding.severity ?? 'unknown'}` : null;
+  return `${finding.id} ${finding.severity ?? 'unrated'}: ${finding.title}`;
 }
 
-function pendingPasses(entries) {
-  const covered = new Set(
-    entries
-      .filter((entry) => entry.type === 'Reconcile')
-      .flatMap((entry) => ids(entry.data.covers)),
-  );
-  return entries.filter(
-    (entry) => entry.type === 'Pass' && !covered.has(entry.id),
-  );
-}
-
-// Returns each `## L1: Title` section of an entry, as written.
-function findingSections(text) {
+// Reads a review in the findings format; returns its reports and what to fix.
+function parseReview(text, skill) {
+  const problems = [];
+  const add = (problem) => problems.push(problem);
   const sections = [];
+  const areas = new Map();
+  const reports = [];
   let fence = null;
-  let current = null;
+  let report = null;
+  let inAreas = false;
   for (const line of text.split('\n')) {
     const inside = fence !== null;
     fence = nextFence(line, fence);
-    if (!inside && /^#{1,2} /.test(line)) {
-      current = /^## L\d+:/.test(line) ? [] : null;
-      if (current) sections.push(current);
+    const heading = !inside && line.match(/^(#{1,6}) (.*)$/);
+    if (heading) {
+      const level = heading[1].length;
+      const title = heading[2].trim();
+      sections.push(title);
+      inAreas = title === 'Areas reviewed';
+      if (level <= 3) report = null;
+      const found = title.match(/^F(\d+):\s*(.+)$/);
+      if (found && level === 3) {
+        report = { n: Number(found[1]), title: found[2], meta: null, body: [] };
+        reports.push(report);
+        continue;
+      }
+      if (found) add(`${title}: findings use "### F1: Short title" headings`);
+    } else if (inAreas && !inside) {
+      const area = line.match(/^- ([^:]+):\s*(.*)$/);
+      if (area) {
+        const listed = area[2].trim() === 'clean' ? [] : area[2].split(',');
+        for (const id of listed) areas.set(id.trim(), area[1].trim());
+      }
     }
-    current?.push(line);
+    if (!report) continue;
+    if (!report.meta && line.trim() && !heading) report.meta = line.trim();
+    else report.body.push(line);
   }
-  return sections.map((section) => section.join('\n').trim());
+
+  if (!sections.includes('Areas reviewed')) {
+    add('add the "## Areas reviewed" list');
+  }
+  if (!reports.length && !text.includes('No actionable findings.')) {
+    add('with no findings, write "No actionable findings."');
+  }
+  if (skill === 'goerwin-code-mutation-test') {
+    for (const table of ['Mutants', 'Tests']) {
+      if (!sections.includes(table)) add(`add the "## ${table}" table`);
+    }
+  }
+  const seen = new Set();
+  const parsed = reports.map((item) => {
+    const id = `F${item.n}`;
+    if (seen.has(id)) add(`${id} is used twice`);
+    seen.add(id);
+    const parts = (item.meta ?? '').split(' · ').map((part) => part.trim());
+    const located = /^`[^`]+`$/.test(parts[0]);
+    const severity = severities.has(parts.at(-1)) ? parts.at(-1) : null;
+    const area = parts.length > 2 ? parts.slice(1, -1).join(' · ') : null;
+    if (!located || !severity || !area) {
+      add(
+        `${id} needs the line "\`where\` · Area · severity" under its heading`,
+      );
+    }
+    if (!areas.has(id)) add(`list ${id} under its area in "## Areas reviewed"`);
+    else if (area && areas.get(id) !== area) {
+      add(`${id} is a ${area} finding but listed under ${areas.get(id)}`);
+    }
+    return {
+      n: item.n,
+      title: item.title,
+      location: located ? parts[0].slice(1, -1) : null,
+      area,
+      severity,
+      body: item.body.join('\n').trim(),
+    };
+  });
+  for (const id of areas.keys()) {
+    if (!seen.has(id))
+      add(`"## Areas reviewed" lists ${id}, which has no section`);
+  }
+  return { problems, reports: parsed };
 }
 
-function fill(what) {
-  return `<fill: ${what}>`;
-}
-
-// Prints an entry with every key the script can work out filled in, and on
-// stderr what's left. `append` refuses it while a placeholder is left.
-function draft(input, kind, target, { skill, scope }) {
-  const type = types.find(
-    (name) => name.toLowerCase() === input?.toLowerCase(),
-  );
-  if (!type || (kind !== 'task' && kind !== 'code')) {
-    throw new Error(`draft needs ${types.join('|')}, then task or code`);
-  }
-  if (codeOnly.has(type) && kind !== 'code') {
-    throw new Error(`a ${type} entry belongs in the code ledger`);
-  }
+function passStart(target, kind, flags) {
+  if (!kinds.has(kind)) throw new Error('pass start needs task or code');
+  if (!flags.skill)
+    throw new Error("pass start needs --skill with this skill's name");
+  if (!flags.model)
+    throw new Error('pass start needs --model with your exact model ID');
   const checkout = findCheckout(target.branch);
   if (!checkout && kind === 'code') {
     throw new Error(`No checkout of ${target.branch}: work in one first`);
   }
   const git = (...args) =>
     checkout && run('git', ['-C', checkout, ...args], { optional: true });
-  const entries = readLedger(join(target.storage, `${kind}-ledger.md`));
-  const newest = entries.findLast((entry) => entry.type === 'Reconcile');
-  const known = {
-    head: checkout && git('rev-parse', 'HEAD'),
-    task: fingerprint(target),
-  };
-  const notes = [];
-  let body = [fill('one or two lines on what the step did')];
-  let after = '';
-
-  if (type === 'Pass') {
-    if (kind === 'code' && target.base) {
-      git('fetch', '--quiet', 'origin', target.base);
-    }
-    Object.assign(known, {
-      skill,
-      scope: scope ?? (kind === 'task' ? 'task.md' : undefined),
-      merge_base:
-        kind === 'code' && target.base
-          ? git('merge-base', `origin/${target.base}`, 'HEAD')
-          : null,
+  let mergeBase = null;
+  if (kind === 'code' && target.base) {
+    git('fetch', '--quiet', 'origin', target.base);
+    mergeBase = git('merge-base', `origin/${target.base}`, 'HEAD');
+  }
+  const uncommitted = kind === 'code' && Boolean(git('status', '--porcelain'));
+  return update(target, (store, event) => {
+    const pass = {
+      id: newPassId(store),
+      kind,
+      skill: flags.skill,
+      model: flags.model,
+      effort: flags.effort ?? 'default',
+      scope: flags.scope ?? (kind === 'task' ? 'task.md' : '.'),
+      rubric: flags.rubric ?? null,
+      started: event,
+      merge_base: mergeBase,
       worktree: checkout,
-      uncommitted: kind === 'code' && Boolean(git('status', '--porcelain')),
-    });
-    body = [fill('a short assessment, then the findings format')];
-    notes.push(
-      'Draft a pass before reviewing, so head and task are what you review.',
-    );
-  }
-  if (type === 'Reconcile') {
-    const pending = pendingPasses(entries);
-    if (!pending.length)
-      throw new Error(`No pending passes in ${kind}-ledger.md`);
-    known.covers = pending.map((entry) => entry.id);
-    const numbers = entries
-      .filter((entry) => entry.type === 'Reconcile')
-      .flatMap((entry) =>
-        entry.findings.map((finding) => Number(finding.id.slice(1))),
+      uncommitted,
+      finished: null,
+      text: null,
+    };
+    store.passes.push(pass);
+    return `Started pass ${pass.id}. Write the review to a file, then run: node scripts/work.mjs pass finish ${pass.id} FILE`;
+  });
+}
+
+function passFinish(target, id, file) {
+  if (!id || !file)
+    throw new Error('pass finish needs the pass ID and the review file');
+  const text = readFileSync(file, 'utf8').trim();
+  return update(target, (store, event) => {
+    const pass = store.passes.find((item) => item.id === id);
+    if (!pass) throw new Error(`No pass ${id}`);
+    if (pass.finished) throw new Error(`Pass ${id} is already finished`);
+    const { problems, reports } = parseReview(text, pass.skill);
+    if (problems.length) {
+      throw new Error(
+        `Not recorded. Fix the review and run again:\n${problems.map((problem) => `- ${problem}`).join('\n')}`,
       );
-    body = newest ? findingSections(newest.text) : [];
-    after = ` --after ${newest ? `"# ${newest.heading}"` : 'none'}`;
-    notes.push(
-      `Covers ${pending.map((entry) => `${entry.id} (${entry.model})`).join(', ')}.`,
-      body.length
-        ? `Carries every finding of "# ${newest.heading}" as it was: update each one's status, Decision, and GitHub lines.`
-        : 'No earlier reconcile entry, so no findings were carried.',
-      `New findings start at L${Math.max(0, ...numbers) + 1}; add discarded when a pass is.`,
-    );
-  }
-  if (type === 'Address') {
-    const accepted = (newest?.findings ?? []).filter(
-      (finding) => finding.status === 'accepted',
-    );
-    notes.push(
-      accepted.length
-        ? `Accepted in the newest reconcile: ${accepted.map((finding) => `${describe(finding)}: ${finding.title}`).join('; ')}.`
-        : 'The newest reconcile has no accepted findings.',
-    );
-    if (kind === 'code') {
-      known.pushed = git('rev-list', '--count', '@{u}..HEAD') === '0';
     }
-  }
-  if (type === 'Publish') known.pr = target.openPr?.url;
+    pass.finished = event.time;
+    pass.text = text;
+    for (const { n, ...report } of reports) {
+      store.reports.push({
+        id: `${id}/${n}`,
+        pass: id,
+        ...report,
+        github: null,
+        finding: null,
+      });
+    }
+    return `Finished pass ${id} with ${reports.length} report(s).`;
+  });
+}
 
-  const hints = {
-    skill: "this skill's name",
-    scope: 'the reviewed paths relative to worktree, or . for all',
-    model: 'your exact model ID',
-    effort: 'your reasoning effort, or default',
-    rubric: 'the rubric used, or null',
-    decided_by: 'user or feedback-bar',
-    applied: 'the IDs of the findings you applied, as a list',
-    threads: 'the URLs of the replies you posted, as a list',
-    pr: 'the PR URL',
-  };
-  const expected = keys[type] ?? keys[`${kind} ${type}`];
-  const data = Object.fromEntries(
-    expected
-      .filter((key) => !optionalKeys.has(key))
-      .map((key) => [
-        key,
-        known[key] === undefined ? fill(hints[key]) : known[key],
+function triage(target, ids, flags) {
+  if (!ids.length || Boolean(flags.new) === Boolean(flags.to)) {
+    throw new Error('triage needs report IDs and either --new or --to FINDING');
+  }
+  return update(target, (store, event) => {
+    const reports = ids.map((id) => getReport(store, id));
+    const kind = reportKind(store, reports[0]);
+    if (reports.some((report) => reportKind(store, report) !== kind)) {
+      throw new Error('triage reports of one kind at a time');
+    }
+    let finding;
+    let rest = reports;
+    if (flags.new) {
+      finding = createFinding(store, kind, reports[0], event, {
+        status: 'open',
+        reason: null,
+        action: 'triaged',
+      });
+      rest = reports.slice(1);
+    } else {
+      finding = getFinding(store, flags.to);
+      if (finding.kind !== kind) {
+        throw new Error(`${finding.id} is a ${finding.kind} finding`);
+      }
+    }
+    for (const report of rest) link(report, finding, event, 'triaged');
+    const settled = ['fixed', 'rejected'].includes(finding.status);
+    return `Triaged ${ids.join(', ')} to ${finding.id}.${settled ? ` ${finding.id} is ${finding.status}: decide whether that still holds.` : ''}`;
+  });
+}
+
+function decide(target, args, flags) {
+  const at = args.findIndex((arg) => decisions.has(arg));
+  const reason = args
+    .slice(at + 1)
+    .join(' ')
+    .trim();
+  if (at < 1 || !reason) {
+    throw new Error(
+      'decide needs finding IDs, open|accepted|rejected, and the reason',
+    );
+  }
+  if (flags.severity && !severities.has(flags.severity)) {
+    throw new Error('--severity is high, medium, or low');
+  }
+  const ids = args.slice(0, at);
+  const status = args[at];
+  return update(target, (store, event) => {
+    for (const id of ids) {
+      const finding = getFinding(store, id);
+      finding.status = status;
+      finding.reason = reason;
+      if (flags.severity) finding.severity = flags.severity;
+      record(finding, event, {
+        action: 'decided',
+        status,
+        reason,
+        ...(flags.severity && { severity: flags.severity }),
+      });
+    }
+    return `${ids.join(', ')}: ${status}`;
+  });
+}
+
+function fix(target, ids, flags) {
+  if (!ids.length) throw new Error('fix needs finding IDs');
+  const checkout = findCheckout(target.branch);
+  const commit =
+    flags.commit &&
+    run('git', [
+      '-C',
+      checkout ?? '.',
+      'rev-parse',
+      '--verify',
+      `${flags.commit}^{commit}`,
+    ]);
+  return update(target, (store, event) => {
+    for (const id of ids) {
+      const finding = getFinding(store, id);
+      if (finding.status === 'fixed') throw new Error(`${id} is already fixed`);
+      const fixedIn = commit ?? (finding.kind === 'code' ? event.head : null);
+      finding.status = 'fixed';
+      finding.fixed_in = fixedIn;
+      if (flags.reason) finding.reason = flags.reason;
+      record(finding, event, {
+        action: 'fixed',
+        status: 'fixed',
+        commit: fixedIn,
+        reason: flags.reason ?? null,
+      });
+    }
+    return `${ids.join(', ')}: fixed`;
+  });
+}
+
+function implemented(target) {
+  if (!findCheckout(target.branch)) {
+    throw new Error(`No checkout of ${target.branch}: work in one first`);
+  }
+  return update(target, (store, event) => {
+    store.implemented.push(event);
+    return `Recorded the build at ${short(event.head)}.`;
+  });
+}
+
+// Every PR comment that counts as feedback, in thread order. Your replies
+// inside a thread are answers, so they're left out.
+function githubComments(target) {
+  const { openPr: pr, repository } = target;
+  const me = run('gh', ['api', 'user', '--jq', '.login']);
+  const [owner, name] = repository.split('/');
+  const api = (path) => JSON.parse(run('gh', ['api', `${path}?per_page=100`]));
+  const threads = JSON.parse(
+    run('gh', [
+      'api',
+      'graphql',
+      '-f',
+      `owner=${owner}`,
+      '-f',
+      `repo=${name}`,
+      '-F',
+      `number=${pr.number}`,
+      '-f',
+      `query=${threadsQuery}`,
+    ]),
+  ).data.repository.pullRequest.reviewThreads.nodes;
+  const items = [];
+  for (const thread of threads) {
+    const comments = thread.comments.nodes;
+    const root = `thread-comment:${comments[0]?.databaseId}`;
+    comments.forEach((comment, index) => {
+      const author = comment.author?.login ?? 'ghost';
+      if (index > 0 && author === me) return;
+      items.push({
+        key: `thread:${thread.id}`,
+        root,
+        comment: `thread-comment:${comment.databaseId}`,
+        url: comment.url,
+        author,
+        commit: comment.originalCommit?.oid ?? null,
+        path: thread.path,
+        line: thread.originalLine ?? thread.line ?? null,
+      });
+    });
+  }
+  const reviews = api(`repos/${repository}/pulls/${pr.number}/reviews`);
+  for (const review of reviews.filter((item) => item.body?.trim())) {
+    const key = `review:${review.id}`;
+    items.push({
+      key,
+      root: key,
+      comment: key,
+      url: review.html_url,
+      author: review.user?.login ?? 'ghost',
+      commit: review.commit_id ?? null,
+      path: null,
+      line: null,
+    });
+  }
+  for (const comment of api(
+    `repos/${repository}/issues/${pr.number}/comments`,
+  )) {
+    const key = `comment:${comment.id}`;
+    items.push({
+      key,
+      root: key,
+      comment: key,
+      url: comment.html_url,
+      author: comment.user?.login ?? 'ghost',
+      commit: null,
+      path: null,
+      line: null,
+    });
+  }
+  return { me, items };
+}
+
+function importedComments(store) {
+  return new Set([
+    ...store.reports.flatMap((report) => report.github?.comment ?? []),
+    ...store.findings.flatMap((finding) =>
+      finding.github ? [finding.github.root, ...finding.github.replies] : [],
+    ),
+  ]);
+}
+
+function importGithub(target) {
+  if (!target.openPr) throw new Error('No open PR to import comments from');
+  const { me, items } = githubComments(target);
+  const yours = target.openPr.author.login === me;
+  return update(target, (store, event) => {
+    const imported = importedComments(store);
+    const fresh = items.filter((item) => !imported.has(item.comment));
+    if (!fresh.length) return 'No new PR comments.';
+    const pass = {
+      id: newPassId(store),
+      kind: 'code',
+      skill: 'github',
+      model: null,
+      effort: null,
+      scope: '.',
+      rubric: null,
+      started: event,
+      merge_base: null,
+      worktree: null,
+      uncommitted: false,
+      finished: event.time,
+      text: null,
+    };
+    store.passes.push(pass);
+    const created = [];
+    const updated = new Set();
+    fresh.forEach((item, index) => {
+      const report = {
+        id: `${pass.id}/${index + 1}`,
+        pass: pass.id,
+        title: `Comment by @${item.author}${item.path ? ` on ${item.path}` : ''}`,
+        location: item.path
+          ? `${item.path}${item.line ? `:${item.line}` : ''}`
+          : 'general',
+        area: null,
+        severity: null,
+        body: null,
+        github: {
+          comment: item.comment,
+          url: item.url,
+          author: item.author,
+          commit: item.commit,
+        },
+        finding: null,
+      };
+      store.reports.push(report);
+      const known = store.findings.find(
+        (finding) =>
+          finding.github &&
+          (finding.github.key === item.key ||
+            finding.github.root === item.root),
+      );
+      if (known) {
+        known.github.key = item.key;
+        const reason = `new comment by @${item.author}`;
+        const reopen = yours && known.status !== 'open';
+        link(
+          report,
+          known,
+          event,
+          'imported',
+          reopen ? { status: 'open', reason } : {},
+        );
+        if (reopen) Object.assign(known, { status: 'open', reason });
+        updated.add(known.id);
+        return;
+      }
+      const finding = createFinding(store, 'code', report, event, {
+        status: yours ? 'open' : 'accepted',
+        reason: yours ? null : `already on GitHub, by @${item.author}`,
+        action: 'imported',
+      });
+      finding.github = {
+        key: item.key,
+        root: item.root,
+        url: item.url,
+        author: item.author,
+        commit: item.commit,
+        path: item.path,
+        line: item.line,
+        replies: [],
+      };
+      created.push(finding.id);
+    });
+    return [
+      `Imported ${fresh.length} comment(s).`,
+      created.length && `New findings: ${created.join(', ')}.`,
+      updated.size && `New comments on: ${[...updated].join(', ')}.`,
+    ]
+      .filter(Boolean)
+      .join(' ');
+  });
+}
+
+function reply(target, id, text) {
+  if (!id || !text) throw new Error('reply needs a finding ID and the text');
+  const { openPr: pr, repository } = target;
+  if (!pr) throw new Error('No open PR to reply on');
+  const finding = getFinding(readStore(target), id);
+  if (!finding.github) throw new Error(`${id} isn't on GitHub`);
+  let key;
+  let url;
+  if (finding.github.key?.startsWith('thread:')) {
+    const response = JSON.parse(
+      run('gh', [
+        'api',
+        'graphql',
+        '-f',
+        `thread=${finding.github.key.slice('thread:'.length)}`,
+        '-f',
+        `body=${text}`,
+        '-f',
+        `query=${replyMutation}`,
       ]),
-  );
-  notes.push(
-    `Replace every <fill: ...>, then append it with: node scripts/work.mjs append ${kind} "$entry"${after}`,
-  );
-  console.error(notes.join('\n'));
-  return [
-    `# ${type} · ${fill(hints.model)}`,
-    '',
-    '```yaml',
-    toYaml(data),
-    '```',
-    ...body.flatMap((section) => ['', section]),
-  ].join('\n');
-}
-
-function ledgerFacts(entries) {
-  const reconciles = entries.filter((entry) => entry.type === 'Reconcile');
-  const reconcileAt = entries.findLastIndex(
-    (entry) => entry.type === 'Reconcile',
-  );
-  const addressedAfter = entries
-    .slice(reconcileAt + 1)
-    .some((entry) => entry.type === 'Address');
-  const last = entries.at(-1);
-  const facts = {
-    entries: entries.length,
-    last: last?.heading ?? null,
-    pending_passes: pendingPasses(entries).map(
-      (entry) => `${entry.id} ${entry.model}`,
-    ),
-    reconciles: reconciles.length,
-    accepted_unaddressed:
-      reconcileAt === -1 || addressedAfter
-        ? []
-        : entries[reconcileAt].findings
-            .filter((finding) => finding.status === 'accepted')
-            .map(describe),
-  };
-  if (last?.type === 'Address') {
-    const before =
-      entries[
-        entries
-          .slice(0, -1)
-          .findLastIndex((entry) => entry.type === 'Reconcile')
-      ];
-    facts.last_address_applied = ids(last.data.applied).map(
-      (id) =>
-        describe(before?.findings.find((finding) => finding.id === id)) ??
-        `${id} unknown`,
     );
+    const comment = response.data.addPullRequestReviewThreadReply.comment;
+    key = `thread-comment:${comment.databaseId}`;
+    url = comment.url;
+  } else {
+    const comment = JSON.parse(
+      run('gh', [
+        'api',
+        '--method',
+        'POST',
+        `repos/${repository}/issues/${pr.number}/comments`,
+        '-f',
+        `body=${text}`,
+      ]),
+    );
+    key = `comment:${comment.id}`;
+    url = comment.html_url;
   }
-  return facts;
+  return update(target, (store, event) => {
+    const current = getFinding(store, id);
+    current.github.replies.push(key);
+    record(current, event, { action: 'replied', url });
+    return `Replied on ${id}: ${url}`;
+  });
 }
 
-function codeFacts(entries, { head, prHead, taskEntryTask }) {
-  const implementAt = entries.findLastIndex(
-    (entry) => entry.type === 'Implement',
-  );
-  const implement = entries[implementAt];
-  const since = entries.slice(implementAt + 1);
-  const lastHead = entries.findLast((entry) => entry.data.head)?.data.head;
-  return {
-    ...ledgerFacts(entries),
-    implemented: Boolean(implement),
-    head_moved: head && lastHead ? !sameSha(head, lastHead) : null,
-    task_changed_since_implement: Boolean(
-      implement && taskEntryTask && taskEntryTask !== implement.data.task,
-    ),
-    reconciles_since_implement: since.filter(
-      (entry) => entry.type === 'Reconcile',
-    ).length,
-    mutation_pass_since_implement: since.some(
-      (entry) =>
-        entry.type === 'Pass' &&
-        entry.data.skill === 'goerwin-code-mutation-test',
-    ),
-    pass_at_pr_head: prHead
-      ? entries.some(
-          (entry) => entry.type === 'Pass' && sameSha(entry.data.head, prHead),
-        )
-      : null,
-  };
-}
-
-function unsettledFindings(entries) {
-  const reconcile = entries.findLast((entry) => entry.type === 'Reconcile');
-  return (reconcile?.findings ?? [])
-    .filter((finding) => unsettled.has(finding.status))
-    .map(
-      (finding) => `${describe(finding)} ${finding.status}: ${finding.title}`,
-    );
-}
-
-// A thread stays open unless the signed-in account replied after someone
-// else's last comment; threads it started stay open.
-function countOpenThreads(threads, me) {
-  return threads.filter((thread) => {
-    if (thread.isResolved) return false;
-    const authors = thread.comments.nodes.map(
-      (comment) => comment.author?.login,
-    );
-    if (authors[0] === me) return true;
-    const lastOther = authors.findLastIndex((author) => author !== me);
-    return !authors.slice(lastOther + 1).includes(me);
-  }).length;
-}
-
-function findCheckout(branch) {
-  const worktrees = run('git', ['worktree', 'list', '--porcelain']).split(
-    '\n\n',
-  );
-  for (const block of worktrees) {
-    if (block.match(/^branch refs\/heads\/(.*)$/m)?.[1] === branch) {
-      return block.match(/^worktree (.*)$/m)[1];
+// The right-side line ranges each file's hunks cover in a unified diff.
+function diffRanges(diff) {
+  const ranges = new Map();
+  let path = null;
+  for (const line of diff.split('\n')) {
+    if (line.startsWith('+++ ')) {
+      path =
+        line === '+++ /dev/null' ? null : line.slice(4).replace(/^b\//, '');
+      continue;
+    }
+    const hunk = line.match(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/);
+    if (hunk && path) {
+      const start = Number(hunk[1]);
+      const count = hunk[2] === undefined ? 1 : Number(hunk[2]);
+      ranges.set(path, [
+        ...(ranges.get(path) ?? []),
+        [start, start + count - 1],
+      ]);
     }
   }
-  return null;
+  return ranges;
 }
 
-function gitFacts(checkout, base) {
+function post(target, file) {
+  const { openPr: pr, repository } = target;
+  if (!pr) throw new Error('No open PR to post on');
+  const sections = [];
+  for (const line of file ? readFileSync(file, 'utf8').split('\n') : []) {
+    const heading = line.match(/^## ([TC]\d+)\s*$/);
+    if (heading) sections.push({ id: heading[1], lines: [] });
+    else sections.at(-1)?.lines.push(line);
+  }
+  if (!sections.length) {
+    throw new Error('post needs a file with a "## C1" section per finding');
+  }
+  const store = readStore(target);
+  const ranges = diffRanges(run('gh', ['pr', 'diff', pr.url]));
+  const inline = [];
+  const general = [];
+  for (const { id, lines: text } of sections) {
+    const finding = getFinding(store, id);
+    const body = text.join('\n').trim();
+    if (!body) throw new Error(`${id} needs the comment text`);
+    if (finding.kind !== 'code' || finding.status !== 'accepted') {
+      throw new Error(`${id} isn't an accepted code finding`);
+    }
+    if (finding.github) throw new Error(`${id} is already on GitHub`);
+    const at = finding.location?.match(/^(.+?):(\d+)(?:-(\d+))?$/);
+    const [path, start, end] = at
+      ? [at[1], Number(at[2]), Number(at[3] ?? at[2])]
+      : [];
+    const inDiff = (ranges.get(path) ?? []).some(
+      ([first, last]) => first <= start && end <= last,
+    );
+    if (inDiff) {
+      inline.push({
+        id,
+        comment: {
+          path,
+          line: end,
+          side: 'RIGHT',
+          ...(start < end && { start_line: start, start_side: 'RIGHT' }),
+          body,
+        },
+      });
+    } else {
+      general.push({ id, text: `\`${finding.location}\`: ${body}` });
+    }
+  }
+  const review = JSON.parse(
+    run(
+      'gh',
+      [
+        'api',
+        '--method',
+        'POST',
+        `repos/${repository}/pulls/${pr.number}/reviews`,
+        '--input',
+        '-',
+      ],
+      {
+        input: JSON.stringify({
+          commit_id: pr.headRefOid,
+          event: 'COMMENT',
+          body: general.map((item) => item.text).join('\n\n'),
+          comments: inline.map((item) => item.comment),
+        }),
+      },
+    ),
+  );
+  const posted = inline.length
+    ? JSON.parse(
+        run('gh', [
+          'api',
+          `repos/${repository}/pulls/${pr.number}/reviews/${review.id}/comments?per_page=100`,
+        ]),
+      )
+    : [];
+  return update(target, (store, event) => {
+    const results = [];
+    const save = (id, github) => {
+      const finding = getFinding(store, id);
+      finding.github = {
+        author: null,
+        commit: pr.headRefOid,
+        path: null,
+        line: null,
+        replies: [],
+        ...github,
+      };
+      record(finding, event, { action: 'posted', url: github.url });
+      results.push(`${id}: ${github.url}`);
+    };
+    for (const { id, comment } of inline) {
+      const match = posted.find(
+        (item) => item.path === comment.path && item.body === comment.body,
+      );
+      save(id, {
+        key: null,
+        root: match ? `thread-comment:${match.id}` : `review:${review.id}`,
+        url: match?.html_url ?? review.html_url,
+        path: comment.path,
+        line: comment.line,
+      });
+    }
+    for (const { id } of general) {
+      save(id, {
+        key: `review:${review.id}`,
+        root: `review:${review.id}`,
+        url: review.html_url,
+      });
+    }
+    return results.join('\n');
+  });
+}
+
+function gitStatus(checkout, base) {
   const git = (args, optional) =>
     run('git', ['-C', checkout, ...args], { optional });
   if (base) git(['fetch', '--quiet', 'origin', base], true);
@@ -808,44 +966,89 @@ function gitFacts(checkout, base) {
   };
 }
 
-function prFacts(pr, repository) {
-  const me = run('gh', ['api', 'user', '--jq', '.login']);
-  const [owner, name] = repository.split('/');
-  const response = run('gh', [
-    'api',
-    'graphql',
-    '-f',
-    `owner=${owner}`,
-    '-f',
-    `repo=${name}`,
-    '-F',
-    `number=${pr.number}`,
-    '-f',
-    `query=${threadsQuery}`,
-  ]);
-  const threads =
-    JSON.parse(response).data.repository.pullRequest.reviewThreads.nodes;
+// A new round starts with the first pass started after a triage.
+function countRounds(passes, findings) {
+  const triaged = findings
+    .flatMap((finding) => finding.history)
+    .filter((event) => event.action === 'triaged')
+    .map((event) => event.time);
+  let rounds = 0;
+  let previous = null;
+  for (const pass of passes) {
+    const start = pass.started.time;
+    const after = (time) => time > previous && time <= start;
+    if (previous === null || triaged.some(after)) rounds += 1;
+    previous = start;
+  }
+  return rounds;
+}
+
+function workStatus(store, kind, passes) {
+  const finished = passes.filter((pass) => pass.finished);
+  const newest = finished.at(-1);
+  const findings = store.findings.filter((finding) => finding.kind === kind);
+  const withStatus = (status) =>
+    findings.filter((finding) => finding.status === status).map(describe);
+  const fixedSince = (finding) =>
+    finding.status === 'fixed' &&
+    ['high', 'medium'].includes(finding.severity) &&
+    finding.history.some(
+      (event) => event.action === 'fixed' && event.time > newest.started.time,
+    );
   return {
-    url: pr.url,
-    yours: pr.author.login === me,
-    draft: pr.isDraft,
-    head: short(pr.headRefOid),
-    open_threads: countOpenThreads(threads, me),
+    passes: finished.length,
+    unfinished_passes: passes
+      .filter((pass) => !pass.finished)
+      .map((pass) => `${pass.id} ${pass.model}`),
+    rounds: countRounds(passes, findings),
+    untriaged: store.reports
+      .filter((report) => !report.finding && reportKind(store, report) === kind)
+      .map((report) => `${report.id} ${report.severity}: ${report.title}`),
+    accepted: withStatus('accepted'),
+    open: withStatus('open'),
+    fixed_since_newest_pass: newest
+      ? findings.filter(fixedSince).map(describe)
+      : [],
   };
 }
 
-function facts(target) {
+function status(target) {
   const { pr, openPr, storage } = target;
+  const store = readStore(target);
   const task = fingerprint(target);
-  const taskEntries = readLedger(join(storage, 'task-ledger.md'));
-  const codeEntries = readLedger(join(storage, 'code-ledger.md'));
-  const recorded = [...taskEntries, ...codeEntries]
-    .filter((entry) => entry.data.task && entry.time)
-    .sort((a, b) => a.time.localeCompare(b.time))
-    .at(-1)?.data.task;
   const checkout = findCheckout(target.branch);
-  const git = checkout ? gitFacts(checkout, target.base) : null;
-
+  const git = checkout ? gitStatus(checkout, target.base) : null;
+  const events = (kind) =>
+    [
+      ...store.passes
+        .filter((pass) => !kind || pass.kind === kind)
+        .map((pass) => pass.started),
+      ...store.findings
+        .filter((finding) => !kind || finding.kind === kind)
+        .flatMap((finding) => finding.history),
+      ...(kind ? [] : store.implemented),
+    ].sort((a, b) => a.time.localeCompare(b.time));
+  const lastHead = events().findLast((event) => event.head)?.head;
+  const lastTask = events('task').findLast((event) => event.task)?.task;
+  const implementedAt = store.implemented.at(-1);
+  const reviews = store.passes.filter((pass) => pass.skill !== 'github');
+  const codeReviews = reviews.filter((pass) => pass.kind === 'code');
+  const sinceImplemented = codeReviews.filter(
+    (pass) => !implementedAt || pass.started.time >= implementedAt.time,
+  );
+  let prStatus = pr && `null, ${pr.state.toLowerCase()}: ${pr.url}`;
+  if (openPr) {
+    const { me, items } = githubComments(target);
+    const imported = importedComments(store);
+    prStatus = {
+      url: openPr.url,
+      yours: openPr.author.login === me,
+      draft: openPr.isDraft,
+      head: short(openPr.headRefOid),
+      unimported_comments: items.filter((item) => !imported.has(item.comment))
+        .length,
+    };
+  }
   return {
     target: target.branch,
     checkout,
@@ -853,24 +1056,110 @@ function facts(target) {
     task: task && {
       source: openPr ? 'PR description' : 'task.md',
       fingerprint: short(task),
-      changed_since_recorded: recorded ? recorded !== task : null,
     },
-    pr: openPr
-      ? prFacts(openPr, target.repository)
-      : pr && `null, ${pr.state.toLowerCase()}: ${pr.url}`,
-    git: git && { ...git, head: short(git.head) },
-    task_ledger: ledgerFacts(taskEntries),
-    code_ledger: codeFacts(codeEntries, {
-      head: git?.head,
-      prHead: openPr?.headRefOid,
-      taskEntryTask: taskEntries.findLast((entry) => entry.data.task)?.data
-        .task,
-    }),
-    unsettled_findings: {
-      task: unsettledFindings(taskEntries),
-      code: unsettledFindings(codeEntries),
+    pr: prStatus,
+    git: git && {
+      ...git,
+      head: short(git.head),
+      head_changed: lastHead ? !sameSha(git.head, lastHead) : null,
+    },
+    task_work: workStatus(
+      store,
+      'task',
+      reviews.filter((pass) => pass.kind === 'task'),
+    ),
+    code_work: {
+      implemented: Boolean(implementedAt),
+      task_changed_since_implemented: Boolean(
+        implementedAt && lastTask && lastTask !== implementedAt.task,
+      ),
+      ...workStatus(store, 'code', sinceImplemented),
+      mutation_pass_since_implemented: sinceImplemented.some(
+        (pass) => pass.finished && pass.skill === 'goerwin-code-mutation-test',
+      ),
+      pass_at_pr_head: openPr
+        ? codeReviews.some(
+            (pass) =>
+              pass.finished && sameSha(pass.started.head, openPr.headRefOid),
+          )
+        : null,
     },
   };
+}
+
+function describeEvent(event) {
+  if (event.action === 'triaged' || event.action === 'imported') {
+    const decision = event.status
+      ? ` (${event.status}${event.reason ? `: ${event.reason}` : ''})`
+      : '';
+    return `${event.action} ${event.report}${decision}`;
+  }
+  if (event.action === 'decided') return `${event.status}: ${event.reason}`;
+  if (event.action === 'fixed') {
+    return `fixed${event.commit ? ` in ${short(event.commit)}` : ''}${event.reason ? `: ${event.reason}` : ''}`;
+  }
+  return `${event.action} ${event.url}`;
+}
+
+function show(target, kind) {
+  if (kind && !kinds.has(kind)) {
+    throw new Error('show takes task, code, or nothing');
+  }
+  const store = readStore(target);
+  const wanted = (item) => !kind || item === kind;
+  const meta = (item, extra = []) =>
+    [`\`${item.location}\``, item.area, item.severity, ...extra]
+      .filter(Boolean)
+      .join(' · ');
+  const out = ['# Findings', ''];
+  const findings = store.findings.filter((finding) => wanted(finding.kind));
+  if (!findings.length) out.push('None.', '');
+  for (const finding of findings) {
+    const reports = store.reports
+      .filter((report) => report.finding === finding.id)
+      .map((report) => report.id);
+    out.push(
+      `## ${finding.id}: ${finding.title}`,
+      '',
+      meta(finding, [finding.status]),
+      '',
+      ...(finding.reason ? [`Reason: ${finding.reason}`] : []),
+      ...(finding.fixed_in ? [`Fixed in: ${short(finding.fixed_in)}`] : []),
+      `Reports: ${reports.join(', ')}`,
+      ...(finding.github?.url ? [`GitHub: ${finding.github.url}`] : []),
+      '',
+      ...finding.history.map(
+        (event) => `- ${event.time} ${describeEvent(event)}`,
+      ),
+      '',
+    );
+  }
+  out.push('# Untriaged reports', '');
+  const untriaged = store.reports.filter(
+    (report) => !report.finding && wanted(reportKind(store, report)),
+  );
+  if (!untriaged.length) out.push('None.', '');
+  for (const report of untriaged) {
+    out.push(`## ${report.id}: ${report.title}`, '', meta(report), '');
+    if (report.body) out.push(report.body, '');
+  }
+  out.push('# Passes', '');
+  const passes = store.passes.filter((pass) => wanted(pass.kind));
+  if (!passes.length) out.push('None.');
+  for (const pass of passes) {
+    const count = store.reports.filter(
+      (report) => report.pass === pass.id,
+    ).length;
+    const who = [pass.skill, pass.model, pass.effort, pass.rubric]
+      .filter(Boolean)
+      .join(' · ');
+    const at = short(pass.started.head) ?? 'no checkout';
+    const result = pass.finished ? `${count} report(s)` : 'unfinished';
+    out.push(
+      `- ${pass.id} · ${who} · scope ${pass.scope} · started ${pass.started.time} at ${at} · ${result}`,
+    );
+  }
+  return out.join('\n').trim();
 }
 
 function toYaml(value, indent = '') {
@@ -891,31 +1180,51 @@ function toYaml(value, indent = '') {
     .join('\n');
 }
 
-// Removes `name VALUE` from args and returns VALUE.
-function takeFlag(args, name) {
-  const at = args.indexOf(name);
-  return at === -1 ? undefined : args.splice(at, 2)[1];
+function parseArgs(argv) {
+  const positional = [];
+  const flags = {};
+  for (let index = 0; index < argv.length; index += 1) {
+    const arg = argv[index];
+    if (arg === '--new') {
+      flags.new = true;
+    } else if (valueFlags.has(arg)) {
+      if (index + 1 >= argv.length) throw new Error(`${arg} needs a value`);
+      index += 1;
+      flags[arg.slice(2)] = argv[index];
+    } else if (arg.startsWith('--')) {
+      throw new Error(`Unknown option ${arg}\n${usage}`);
+    } else {
+      positional.push(arg);
+    }
+  }
+  return { positional, flags };
 }
 
-function main([command, ...args]) {
-  const after = takeFlag(args, '--after');
-  const skill = takeFlag(args, '--skill');
-  const scope = takeFlag(args, '--scope');
-  if (command === 'append') {
-    const [kind, file, input] = args;
-    return append(kind, file, after, resolveTarget(input));
-  }
-  if (command === 'draft') {
-    const [type, kind, input] = args;
-    return draft(type, kind, resolveTarget(input), { skill, scope });
-  }
-  const target = () => resolveTarget(args[0]);
+function main(argv) {
+  const {
+    positional: [command, ...args],
+    flags,
+  } = parseArgs(argv);
+  const target = () => resolveTarget(flags.branch);
   if (command === 'path') return target().storage;
-  if (command === 'fingerprint') return fingerprint(target()) ?? 'null';
-  if (command === 'facts') return toYaml(facts(target()));
-  throw new Error(
-    'Usage: work.mjs path|fingerprint|facts [branch | PR], draft TYPE task|code [--skill NAME] [--scope PATHS] [branch | PR], or append task|code FILE [--after HEADING | none] [branch | PR]',
-  );
+  if (command === 'status') return toYaml(status(target()));
+  if (command === 'show') return show(target(), args[0]);
+  if (command === 'pass' && args[0] === 'start') {
+    return passStart(target(), args[1], flags);
+  }
+  if (command === 'pass' && args[0] === 'finish') {
+    return passFinish(target(), args[1], args[2]);
+  }
+  if (command === 'triage') return triage(target(), args, flags);
+  if (command === 'decide') return decide(target(), args, flags);
+  if (command === 'fix') return fix(target(), args, flags);
+  if (command === 'implemented') return implemented(target());
+  if (command === 'import-github') return importGithub(target());
+  if (command === 'reply') {
+    return reply(target(), args[0], args.slice(1).join(' '));
+  }
+  if (command === 'post') return post(target(), args[0]);
+  throw new Error(usage);
 }
 
 try {

@@ -1,16 +1,15 @@
 ---
 name: goerwin-code-mutation-test
-description: Mutation-test the tests of a change, a set of folders or files, or the whole repo, adding a pass to the branch's code ledger with behavior no test protects and tests that are noise. Reports only. Use only when explicitly invoked.
+description: Mutation-test the tests of a change, a set of folders or files, or the whole repo, recording a pass with behavior no test protects and tests that are noise. Reports only. Use only when explicitly invoked.
 argument-hint: "[change | paths | repo]"
 disable-model-invocation: true
 ---
 
 # Goerwin Code Mutation Test
 
-Check whether the tests protect the code's behavior. Only report, as a pass in
-the current branch's `code-ledger.md`; restore every mutated file and never
-keep changes. `goerwin-code-reconcile` decides the findings and
-`goerwin-code-address` applies the accepted ones.
+Check whether the tests protect the code's behavior. Only report, as a pass on
+the current branch; restore every mutated file and never keep changes.
+`goerwin-code-address` triages the findings and applies the accepted ones.
 
 ## Choose the scope first
 
@@ -22,13 +21,12 @@ Read the scope from the user's request before anything else:
 - **Repo** ("whole repo", "the project", "everything"): all non-test source
   code, skipping generated, vendored, and config files.
 
-If the request is unclear, ask. Once it's chosen, draft your pass as in
-[Pass entries](#pass-entries) with
-`--skill goerwin-code-mutation-test --scope PATHS` (`.` for a change or the
-repo). Findings use the Tests area: a survivor that needs an assertion, or a
-test that's bloat. When done, append your pass with its [tables](#tables) to
-`code-ledger.md` as in [Writing](#writing), and end with the next step:
-`goerwin-code-reconcile`.
+If the request is unclear, ask. Once it's chosen, start your pass as in
+[Passes](#passes) with
+`pass start code --skill goerwin-code-mutation-test --scope PATHS` (`.` for
+a change or the repo). Findings use the Tests area: a survivor that needs an assertion, or a
+test that's bloat. When done, finish your pass with its [tables](#tables), and end with the
+next step: `goerwin-code-address`.
 
 [Include: base.md](../shared/base.md)
 

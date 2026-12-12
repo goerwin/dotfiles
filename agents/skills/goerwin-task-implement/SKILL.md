@@ -34,9 +34,8 @@ but never push, open a PR, or post to GitHub; `goerwin-code-publish` does that.
 - Run the project's type checks, linters, and tests, and commit in small
   steps.
 
-When every acceptance criterion is built and the checks pass, append an
-`# Implement` entry to `code-ledger.md` as in [Step entries](#step-entries).
-Otherwise write no entry.
+When every acceptance criterion is built and the checks pass, run
+`node scripts/work.mjs implemented`. Otherwise don't.
 
 End with each acceptance criterion and the test or check that covers it, the
 checks you ran, and anything left. When the work is done, the next step is
@@ -57,5 +56,3 @@ checks you ran, and anything left. When the work is done, the next step is
 [Include: probes.md](../shared/probes.md)
 
 [Include: storage.md#storage](../shared/storage.md#storage)
-
-[Include: storage.md#ledger](../shared/storage.md#ledger)
