@@ -25,7 +25,7 @@ replacing it with a different style.
 
 ## What to look for
 
-Everything under [What to report](#what-to-report), applied to existing code
+Everything under [Issues](#issues), applied to existing code
 (pre-existing issues are in scope here), plus these areas:
 
 - **Iteration drift (top priority):** additive patching piled up over many small requests, often by AI. Each step looks fine; together they create debt no single step fixes. Look for near-duplicate helpers or components, parallel ways of doing the same thing, growing special cases and flags, and abstractions that no longer fit their callers. Propose the consolidation or restructure that leaves the codebase as clean as if it had been designed with today's requirements.
