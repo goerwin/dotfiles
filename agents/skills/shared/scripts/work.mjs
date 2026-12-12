@@ -2,6 +2,8 @@
 //
 //   node work.mjs path [branch | PR]         the branch's storage folder
 //   node work.mjs fingerprint [branch | PR]  the task's fingerprint, or null
+//   node work.mjs draft TYPE task|code [--skill NAME] [--scope PATHS] [branch | PR]
+//                                            an entry to fill in, then append
 //   node work.mjs append task|code FILE [--after HEADING | none] [branch | PR]
 //   node work.mjs facts [branch | PR]        what goerwin-work's states check
 
@@ -481,7 +483,16 @@ function append(kind, file, after, target) {
   if (kind !== 'task' && kind !== 'code') {
     throw new Error('append needs task or code, then the entry file');
   }
-  const [first = '', ...body] = readFileSync(file, 'utf8').trim().split('\n');
+  const text = readFileSync(file, 'utf8').trim().split('\n');
+  const unfilled = text
+    .map((line, index) => `- line ${index + 1}: ${line.trim()}`)
+    .filter((_, index) => text[index].includes('<fill:'));
+  if (unfilled.length) {
+    throw new Error(
+      `Not appended. Replace every <fill: ...> placeholder:\n${unfilled.join('\n')}`,
+    );
+  }
+  const [first = '', ...body] = text;
   const heading = first.match(
     new RegExp(`^# (${types.join('|')}) · ([^\\s·]+)$`),
   );
@@ -523,11 +534,156 @@ function describe(finding) {
   return finding ? `${finding.id} ${finding.severity ?? 'unknown'}` : null;
 }
 
+function pendingPasses(entries) {
+  const covered = new Set(
+    entries
+      .filter((entry) => entry.type === 'Reconcile')
+      .flatMap((entry) => ids(entry.data.covers)),
+  );
+  return entries.filter(
+    (entry) => entry.type === 'Pass' && !covered.has(entry.id),
+  );
+}
+
+// Returns each `## L1: Title` section of an entry, as written.
+function findingSections(text) {
+  const sections = [];
+  let fence = null;
+  let current = null;
+  for (const line of text.split('\n')) {
+    const inside = fence !== null;
+    fence = nextFence(line, fence);
+    if (!inside && /^#{1,2} /.test(line)) {
+      current = /^## L\d+:/.test(line) ? [] : null;
+      if (current) sections.push(current);
+    }
+    current?.push(line);
+  }
+  return sections.map((section) => section.join('\n').trim());
+}
+
+function fill(what) {
+  return `<fill: ${what}>`;
+}
+
+// Prints an entry with every key the script can work out filled in, and on
+// stderr what's left. `append` refuses it while a placeholder is left.
+function draft(input, kind, target, { skill, scope }) {
+  const type = types.find(
+    (name) => name.toLowerCase() === input?.toLowerCase(),
+  );
+  if (!type || (kind !== 'task' && kind !== 'code')) {
+    throw new Error(`draft needs ${types.join('|')}, then task or code`);
+  }
+  if (codeOnly.has(type) && kind !== 'code') {
+    throw new Error(`a ${type} entry belongs in the code ledger`);
+  }
+  const checkout = findCheckout(target.branch);
+  if (!checkout && kind === 'code') {
+    throw new Error(`No checkout of ${target.branch}: work in one first`);
+  }
+  const git = (...args) =>
+    checkout && run('git', ['-C', checkout, ...args], { optional: true });
+  const entries = readLedger(join(target.storage, `${kind}-ledger.md`));
+  const newest = entries.findLast((entry) => entry.type === 'Reconcile');
+  const known = {
+    head: checkout && git('rev-parse', 'HEAD'),
+    task: fingerprint(target),
+  };
+  const notes = [];
+  let body = [fill('one or two lines on what the step did')];
+  let after = '';
+
+  if (type === 'Pass') {
+    if (kind === 'code' && target.base) {
+      git('fetch', '--quiet', 'origin', target.base);
+    }
+    Object.assign(known, {
+      skill,
+      scope: scope ?? (kind === 'task' ? 'task.md' : undefined),
+      merge_base:
+        kind === 'code' && target.base
+          ? git('merge-base', `origin/${target.base}`, 'HEAD')
+          : null,
+      worktree: checkout,
+      uncommitted: kind === 'code' && Boolean(git('status', '--porcelain')),
+    });
+    body = [fill('a short assessment, then the findings format')];
+    notes.push(
+      'Draft a pass before reviewing, so head and task are what you review.',
+    );
+  }
+  if (type === 'Reconcile') {
+    const pending = pendingPasses(entries);
+    if (!pending.length)
+      throw new Error(`No pending passes in ${kind}-ledger.md`);
+    known.covers = pending.map((entry) => entry.id);
+    const numbers = entries
+      .filter((entry) => entry.type === 'Reconcile')
+      .flatMap((entry) =>
+        entry.findings.map((finding) => Number(finding.id.slice(1))),
+      );
+    body = newest ? findingSections(newest.text) : [];
+    after = ` --after ${newest ? `"# ${newest.heading}"` : 'none'}`;
+    notes.push(
+      `Covers ${pending.map((entry) => `${entry.id} (${entry.model})`).join(', ')}.`,
+      body.length
+        ? `Carries every finding of "# ${newest.heading}" as it was: update each one's status, Decision, and GitHub lines.`
+        : 'No earlier reconcile entry, so no findings were carried.',
+      `New findings start at L${Math.max(0, ...numbers) + 1}; add discarded when a pass is.`,
+    );
+  }
+  if (type === 'Address') {
+    const accepted = (newest?.findings ?? []).filter(
+      (finding) => finding.status === 'accepted',
+    );
+    notes.push(
+      accepted.length
+        ? `Accepted in the newest reconcile: ${accepted.map((finding) => `${describe(finding)}: ${finding.title}`).join('; ')}.`
+        : 'The newest reconcile has no accepted findings.',
+    );
+    if (kind === 'code') {
+      known.pushed = git('rev-list', '--count', '@{u}..HEAD') === '0';
+    }
+  }
+  if (type === 'Publish') known.pr = target.openPr?.url;
+
+  const hints = {
+    skill: "this skill's name",
+    scope: 'the reviewed paths relative to worktree, or . for all',
+    model: 'your exact model ID',
+    effort: 'your reasoning effort, or default',
+    rubric: 'the rubric used, or null',
+    decided_by: 'user or feedback-bar',
+    applied: 'the IDs of the findings you applied, as a list',
+    threads: 'the URLs of the replies you posted, as a list',
+    pr: 'the PR URL',
+  };
+  const expected = keys[type] ?? keys[`${kind} ${type}`];
+  const data = Object.fromEntries(
+    expected
+      .filter((key) => !optionalKeys.has(key))
+      .map((key) => [
+        key,
+        known[key] === undefined ? fill(hints[key]) : known[key],
+      ]),
+  );
+  notes.push(
+    `Replace every <fill: ...>, then append it with: node scripts/work.mjs append ${kind} "$entry"${after}`,
+  );
+  console.error(notes.join('\n'));
+  return [
+    `# ${type} · ${fill(hints.model)}`,
+    '',
+    '```yaml',
+    toYaml(data),
+    '```',
+    ...body.flatMap((section) => ['', section]),
+  ].join('\n');
+}
+
 function ledgerFacts(entries) {
   const reconciles = entries.filter((entry) => entry.type === 'Reconcile');
-  const covered = new Set(
-    reconciles.flatMap((entry) => ids(entry.data.covers)),
-  );
   const reconcileAt = entries.findLastIndex(
     (entry) => entry.type === 'Reconcile',
   );
@@ -538,9 +694,9 @@ function ledgerFacts(entries) {
   const facts = {
     entries: entries.length,
     last: last?.heading ?? null,
-    pending_passes: entries
-      .filter((entry) => entry.type === 'Pass' && !covered.has(entry.id))
-      .map((entry) => `${entry.id} ${entry.model}`),
+    pending_passes: pendingPasses(entries).map(
+      (entry) => `${entry.id} ${entry.model}`,
+    ),
     reconciles: reconciles.length,
     accepted_unaddressed:
       reconcileAt === -1 || addressedAfter
@@ -735,20 +891,30 @@ function toYaml(value, indent = '') {
     .join('\n');
 }
 
+// Removes `name VALUE` from args and returns VALUE.
+function takeFlag(args, name) {
+  const at = args.indexOf(name);
+  return at === -1 ? undefined : args.splice(at, 2)[1];
+}
+
 function main([command, ...args]) {
-  const afterAt = args.indexOf('--after');
-  const after = afterAt === -1 ? undefined : args[afterAt + 1];
-  if (afterAt !== -1) args.splice(afterAt, 2);
+  const after = takeFlag(args, '--after');
+  const skill = takeFlag(args, '--skill');
+  const scope = takeFlag(args, '--scope');
   if (command === 'append') {
     const [kind, file, input] = args;
     return append(kind, file, after, resolveTarget(input));
+  }
+  if (command === 'draft') {
+    const [type, kind, input] = args;
+    return draft(type, kind, resolveTarget(input), { skill, scope });
   }
   const target = () => resolveTarget(args[0]);
   if (command === 'path') return target().storage;
   if (command === 'fingerprint') return fingerprint(target()) ?? 'null';
   if (command === 'facts') return toYaml(facts(target()));
   throw new Error(
-    'Usage: work.mjs path|fingerprint|facts [branch | PR], or append task|code FILE [--after HEADING | none] [branch | PR]',
+    'Usage: work.mjs path|fingerprint|facts [branch | PR], draft TYPE task|code [--skill NAME] [--scope PATHS] [branch | PR], or append task|code FILE [--after HEADING | none] [branch | PR]',
   );
 }
 

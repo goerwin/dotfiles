@@ -54,11 +54,12 @@ reported.
 
 ### Record
 
-When this skill posts findings, post them first so the entry records the
-comment URLs. Append one entry as in [Writing](#writing), adding
-`--after "<the newest # Reconcile heading you read>"`, or `--after none`.
-When another reconcile entry was added since, the script refuses: read it
-and redo the merge with it.
+Draft the entry as in [Writing](#writing) with `draft Reconcile`. The draft
+lists the pending passes under `covers`, carries every finding of the newest
+reconcile entry as it was, and prints the next free ID and the `--after` to
+append with. When this skill posts findings, post them first so the entry
+records the comment URLs. When another reconcile entry was added since, the
+script refuses: read it and redo the merge with it.
 
 ~~~md
 # Reconcile · claude-opus-5-5

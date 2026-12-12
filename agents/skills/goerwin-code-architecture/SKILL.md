@@ -14,7 +14,9 @@ branch's `code-ledger.md`; never change code. `goerwin-code-reconcile` decides
 them and `goerwin-code-address` applies the accepted ones.
 
 For large codebases, ask for a scope (a folder, feature, or layer) or start
-with the highest-impact areas.
+with the highest-impact areas. Then draft your pass as in
+[Pass entries](#pass-entries) with
+`--skill goerwin-code-architecture --scope FOLDER` (`.` for all).
 
 ## Understand the codebase first
 
@@ -32,8 +34,7 @@ Everything under [Issues](#issues), applied to existing code
 - **Unused code:** check indirect usages first (dynamic imports, config files, routes, public exports, scripts, tests).
 
 List every affected path. Then append your pass to `code-ledger.md` as in
-[Writing](#writing), with the reviewed folder as `scope` and
-`merge_base: null`. End with the next step: `goerwin-code-reconcile`.
+[Writing](#writing). End with the next step: `goerwin-code-reconcile`.
 
 [Include: code.md](../shared/code.md)
 

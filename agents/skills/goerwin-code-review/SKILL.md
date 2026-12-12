@@ -22,7 +22,9 @@ Review blind: don't read the ledgers, PR comments, or other reviewers' output.
 
 ## Review
 
-Read the repository's `AGENTS.md`, `.github/copilot-instructions.md`,
+Draft your pass as in [Pass entries](#pass-entries) with
+`--skill goerwin-code-review --scope .`, or the paths you were asked to
+review. Read the repository's `AGENTS.md`, `.github/copilot-instructions.md`,
 `.github/instructions/*`, and any docs or skills they reference. When that
 guidance contradicts the code's established patterns, follow the code and
 note the conflict. Read callers and surrounding code to establish behavior,

@@ -22,10 +22,13 @@ Read the scope from the user's request before anything else:
 - **Repo** ("whole repo", "the project", "everything"): all non-test source
   code, skipping generated, vendored, and config files.
 
-If the request is unclear, ask. Findings use the Tests area: a survivor that
-needs an assertion, or a test that's bloat. When done, append your pass with its
-[tables](#tables) to `code-ledger.md` as in [Writing](#writing), with the
-chosen scope as `scope`, and end with the next step: `goerwin-code-reconcile`.
+If the request is unclear, ask. Once it's chosen, draft your pass as in
+[Pass entries](#pass-entries) with
+`--skill goerwin-code-mutation-test --scope PATHS` (`.` for a change or the
+repo). Findings use the Tests area: a survivor that needs an assertion, or a
+test that's bloat. When done, append your pass with its [tables](#tables) to
+`code-ledger.md` as in [Writing](#writing), and end with the next step:
+`goerwin-code-reconcile`.
 
 [Include: base.md](../shared/base.md)
 

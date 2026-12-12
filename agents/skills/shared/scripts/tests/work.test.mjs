@@ -94,6 +94,7 @@ function setup({ threads = [] } = {}) {
   };
   let entries = 0;
   return {
+    repo,
     storage: join(home, '.goerwin-work/app/feat/calendar'),
     head: () => git(repo, 'rev-parse', 'HEAD'),
     commit,
@@ -168,6 +169,25 @@ decided_by: feedback-bar
 \`\`\`
 
 ${sections.join('\n')}`;
+}
+
+const answers = {
+  'your exact model ID': 'claude-opus-5-5',
+  'your reasoning effort, or default': 'high',
+  'the rubric used, or null': 'null',
+  'user or feedback-bar': 'user',
+  'the IDs of the findings you applied, as a list': '[L1]',
+  'the URLs of the replies you posted, as a list': '[]',
+  'one or two lines on what the step did': 'Did the step.',
+};
+
+// Fills a draft's placeholders the way an agent would.
+function filled(draft, extra = {}) {
+  const values = { ...answers, ...extra };
+  return draft.replace(/<fill: ([^>]*)>/g, (match, what) => {
+    assert.ok(what in values, `no answer for ${match}`);
+    return values[what];
+  });
 }
 
 function appendedPass(result) {
@@ -496,6 +516,151 @@ pushed: false
     ),
     "applied lists L9, which the newest reconcile entry doesn't have",
   );
+});
+
+test('drafts a reconcile that appends once its placeholders are edited', () => {
+  const work = setup();
+  const taskFile = join(work.storage, 'task.md');
+  work.write(taskFile, '# Task: calendar\n');
+  const head = work.head();
+  const first = appendedPass(work.append('code', pass(head)));
+  const reconciled = work.append(
+    'code',
+    reconcile(head, first, ['L1', 'L2']).concat(
+      '\n```md\n## L9: Not a finding\n```\n',
+    ),
+    '--after',
+    'none',
+  );
+  const heading = reconciled.stdout.match(/"(# Reconcile [^"]+)"/)[1];
+
+  const none = work.work('draft', 'reconcile', 'code');
+  assert.equal(none.status, 1);
+  assert.match(none.stderr, /No pending passes in code-ledger\.md/);
+
+  const second = appendedPass(work.append('code', pass(head)));
+  const result = work.work('draft', 'Reconcile', 'code');
+  assert.equal(result.status, 0, result.stderr);
+  const draft = result.stdout;
+  assert.match(draft, new RegExp(`^covers:\\n  - ${second}\\n`, 'm'));
+  has(draft, `head: ${head}`);
+  has(draft, `task: ${work.hash(taskFile)}`);
+  assert.match(
+    draft,
+    /## L1: Off by one\n\n`src\/date.ts:4` · Bugs · high · accepted/,
+  );
+  assert.match(
+    draft,
+    /## L2: Off by one[\s\S]*```md\n## L9: Not a finding\n```/,
+  );
+  assert.match(
+    result.stderr,
+    new RegExp(`Covers ${second} \\(claude-opus-5-5\\)`),
+  );
+  assert.match(result.stderr, /New findings start at L3/);
+  assert.ok(result.stderr.includes(`--after "${heading}"`), result.stderr);
+
+  refused(
+    work.append('code', draft, '--after', heading),
+    'line 1: # Reconcile · <fill: your exact model ID>',
+    'decided_by: <fill: user or feedback-bar>',
+  );
+  const appended = work.append('code', filled(draft), '--after', heading);
+  assert.equal(appended.status, 0, appended.stderr);
+});
+
+test('drafts a pass from the checkout before the review starts', () => {
+  const work = setup();
+  const base = work.head();
+  const head = work.commit('src/date.ts', 'code\n');
+  work.write(join(work.repo, 'src/new.ts'), 'new\n');
+
+  const result = work.work(
+    'draft',
+    'pass',
+    'code',
+    '--skill',
+    'goerwin-code-review',
+    '--scope',
+    '.',
+  );
+  assert.equal(result.status, 0, result.stderr);
+  const draft = result.stdout;
+  assert.match(
+    draft,
+    new RegExp(
+      `skill: goerwin-code-review\\nhead: ${head}\\ntask: null\\nmerge_base: ${base}\\nworktree: .*/app\\nuncommitted: true\\nscope: \\.\\nmodel: <fill: your exact model ID>\\n`,
+    ),
+  );
+  assert.match(result.stderr, /Draft a pass before reviewing/);
+  const review = pass(head).split('\n```\n')[1].trim();
+  const appended = work.append(
+    'code',
+    filled(draft, { 'a short assessment, then the findings format': review }),
+  );
+  assert.equal(appended.status, 0, appended.stderr);
+
+  const task = work.succeed(
+    'draft',
+    'Pass',
+    'task',
+    '--skill',
+    'goerwin-task-review',
+  );
+  has(task, 'merge_base: null');
+  has(task, 'uncommitted: false');
+  has(task, 'scope: task.md');
+});
+
+test('drafts step entries with what the script can fill in', () => {
+  const work = setup();
+  const head = work.head();
+
+  const implement = work.succeed('draft', 'Implement', 'code');
+  assert.match(implement, new RegExp(`^head: ${head}\\ntask: null\\n`, 'm'));
+  refused(
+    work.append('code', implement),
+    'line 1: # Implement · <fill: your exact model ID>',
+  );
+  assert.equal(work.append('code', filled(implement)).status, 0);
+  const wrongLedger = work.work('draft', 'Implement', 'task');
+  assert.equal(wrongLedger.status, 1);
+  assert.match(wrongLedger.stderr, /belongs in the code ledger/);
+
+  const id = appendedPass(work.append('code', pass(head)));
+  const reconciled = work.append(
+    'code',
+    reconcile(head, id),
+    '--after',
+    'none',
+  );
+  assert.equal(reconciled.status, 0, reconciled.stderr);
+  const address = work.work('draft', 'Address', 'code');
+  assert.equal(address.status, 0, address.stderr);
+  has(address.stdout, 'pushed: false');
+  assert.match(
+    address.stderr,
+    /Accepted in the newest reconcile: L1 high: Off by one/,
+  );
+  assert.equal(work.append('code', filled(address.stdout)).status, 0);
+
+  work.setPr({
+    url: 'https://github.com/goerwin/app/pull/42',
+    number: 42,
+    state: 'OPEN',
+    isDraft: true,
+    author: { login: 'goerwin' },
+    headRefName: 'feat/calendar',
+    headRefOid: head,
+    baseRefName: 'main',
+    isCrossRepository: false,
+    headRepositoryOwner: { login: 'goerwin' },
+    body: 'Build the calendar',
+  });
+  const publish = work.succeed('draft', 'Publish', 'code');
+  has(publish, `task: ${work.hashText('Build the calendar\n')}`);
+  has(publish, 'pr: https://github.com/goerwin/app/pull/42');
+  assert.equal(work.append('code', filled(publish)).status, 0);
 });
 
 test('stops at a lock held for over 10 minutes', () => {

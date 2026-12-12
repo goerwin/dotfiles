@@ -17,7 +17,8 @@ Review blind: don't read the ledgers or other reviewers' output.
 Resolve the branch as in [Target](#target). A task can exist before its git
 branch does; then read the code from the default branch. A thin or
 incomplete task is what you report, not a reason to stop; stop only when
-there's no task at all.
+there's no task at all. Then draft your pass as in
+[Pass entries](#pass-entries) with `--skill goerwin-task-review`.
 
 [Include: target.md](../shared/target.md)
 
@@ -44,8 +45,8 @@ wander, or be built twice, by area:
 Skip wording and style. Severity: high (the work would fail or be redone),
 medium (it would wander or need a later fix), or low. Findings cite the
 task's sections (`task.md#Requirements`) instead of file paths. Then append
-your pass to `task-ledger.md` as in [Writing](#writing), with
-`scope: task.md` and `merge_base: null`. End with the next step:
+your pass to `task-ledger.md` as in [Writing](#writing). End with the next
+step:
 `goerwin-task-reconcile`.
 
 [Include: code.md](../shared/code.md)
