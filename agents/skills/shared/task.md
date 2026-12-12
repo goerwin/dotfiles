@@ -4,9 +4,11 @@ Every branch has a confirmed task before any work on it. Read it first:
 
 - **With a PR:** the PR description, plus the branch's `task.md` (see
   [Storage](#storage)), which then holds only the PR link, clarifications the
-  description lacks, and assets.
+  description lacks, decisions, and assets.
 - **Without a PR:** the branch's `task.md`.
 - Read every asset `task.md` links from `.assets/`; ignore unlinked files.
+- Follow its Decisions: the user's rules for this branch. Don't report what
+  a decision allows, unless it breaks behavior.
 
 When there's no task, or it's too thin to judge the work against: if the
 prompt says you're unattended, stop and report that instead of guessing.
@@ -33,12 +35,15 @@ reconcile entry.
    ## Out of scope
    ## Acceptance criteria
    ## Approach
+   ## Decisions
+   - Fixed widths are fine in `emails/`: clients ignore max-width.
    ## Assets
    - [login error](.assets/error-log.txt): the crash to fix
    ```
 
    Acceptance criteria are checks someone can run or observe. The approach is
    how it'll be built: the modules it touches, new pieces, and risks.
+   Decisions start empty; reconcile adds the user's review rules there.
 3. List every open question that would change what gets built: edge cases,
    scope edges, unknowns, conflicts with existing code, and how "done" is
    judged. Answer what you can from code, docs, and history first. Ask the
@@ -51,4 +56,4 @@ customer data, and prefer PNG or text.
 
 When a PR is opened, its description is generated from `task.md`. Then
 `task.md` is cut down to the PR link, any clarifications the description
-lacks, and the Assets section.
+lacks, and the Decisions and Assets sections.

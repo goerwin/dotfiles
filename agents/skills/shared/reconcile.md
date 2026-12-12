@@ -37,9 +37,22 @@ Agreement is information, never a vote. Who decides depends on the skill:
 the user, or this session by the feedback bar. Task findings are always the
 user's call. Ask in one batch; findings without an answer stay open.
 
-When an answer states a rule rather than judging one finding ("don't flag
-fixed widths in email templates"), offer to add it to the repository's
-`AGENTS.md`, and write it only if the user agrees.
+### Rules
+
+A decision that states a rule rather than judging one finding ("fixed widths
+are fine in email templates") belongs where blind reviewers read it, so later
+passes stop raising it:
+
+- **This branch:** a line in `task.md`'s `## Decisions` section with the rule,
+  its scope (files, module, or kind of issue), and the reason.
+- **The whole project:** the repository's `AGENTS.md`.
+
+Suggest a rule when the user's answer states one, when a rejected finding
+comes back in 2 or more passes, or when the user rejects several findings of
+the same kind. Show the exact wording and write it only after the user agrees;
+never turn a feedback-bar decision into a rule. A rule narrows what counts as
+a design or style issue, never a bug: a finding that breaks behavior is still
+reported.
 
 ### Record
 

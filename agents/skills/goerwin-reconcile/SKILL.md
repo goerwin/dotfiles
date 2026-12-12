@@ -8,7 +8,8 @@ disable-model-invocation: true
 # Goerwin Reconcile
 
 [Reconcile](#reconcile) the branch's ledger with the user deciding every
-finding. Don't change the repository or `task.md`. Start with the
+finding. Don't change the repository; in `task.md`, change only the
+Decisions section, as in [Rules](#rules). Start with the
 [target](#target), so findings are verified against the code that was
 reviewed.
 
