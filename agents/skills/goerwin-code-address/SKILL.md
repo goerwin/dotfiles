@@ -70,8 +70,6 @@ Once your fixes are committed (and pushed, when you replied), append an
 End with what was applied, pushed back, and left waiting, and the checks you
 ran. `goerwin-work status` shows the next step.
 
-[Include: lead.md](../shared/lead.md)
-
 [Include: github.md](../shared/github.md)
 
 [Include: target.md](../shared/target.md)

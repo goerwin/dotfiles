@@ -19,8 +19,6 @@ branch does; then read the code from the default branch. A thin or
 incomplete task is what you report, not a reason to stop; stop only when
 there's no task at all.
 
-[Include: lead.md](../shared/lead.md)
-
 [Include: target.md](../shared/target.md)
 
 [Include: task.md#task](../shared/task.md#task)

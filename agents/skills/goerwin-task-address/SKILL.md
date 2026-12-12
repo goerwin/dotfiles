@@ -25,8 +25,6 @@ current [task](#task). Don't change the repository or start agents.
 
 End with what was applied. `goerwin-work status` shows the next step.
 
-[Include: lead.md](../shared/lead.md)
-
 [Include: github.md](../shared/github.md)
 
 [Include: target.md](../shared/target.md)

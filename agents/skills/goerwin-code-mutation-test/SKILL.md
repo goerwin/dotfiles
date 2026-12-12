@@ -12,8 +12,6 @@ the current branch's `code-ledger.md`; restore every mutated file and never
 keep changes. `goerwin-code-reconcile` decides the findings and
 `goerwin-code-address` applies the accepted ones.
 
-[Include: lead.md](../shared/lead.md)
-
 ## Choose the scope first
 
 Read the scope from the user's request before anything else:

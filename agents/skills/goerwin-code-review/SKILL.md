@@ -14,8 +14,6 @@ only reviewer; never start other agents.
 Review blind: don't read the ledgers, PR comments, or other reviewers' output.
 `goerwin-code-reconcile` merges passes and drops repeats later.
 
-[Include: lead.md](../shared/lead.md)
-
 [Include: target.md](../shared/target.md)
 
 [Include: task.md#task](../shared/task.md#task)

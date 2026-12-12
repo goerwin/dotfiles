@@ -20,8 +20,6 @@ the task when the user asks.
 End with the reconcile entry. When findings were accepted, the next step is
 `goerwin-task-address`; otherwise `goerwin-work status` shows it.
 
-[Include: lead.md](../shared/lead.md)
-
 [Include: target.md](../shared/target.md)
 
 [Include: task.md#task](../shared/task.md#task)

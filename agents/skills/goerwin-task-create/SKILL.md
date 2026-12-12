@@ -22,8 +22,6 @@ instead.
 
 End with the path to `task.md`. `goerwin-work status` shows the next step.
 
-[Include: lead.md](../shared/lead.md)
-
 [Include: github.md](../shared/github.md)
 
 [Include: target.md](../shared/target.md)

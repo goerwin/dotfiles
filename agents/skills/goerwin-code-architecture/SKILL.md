@@ -16,8 +16,6 @@ them and `goerwin-code-address` applies the accepted ones.
 For large codebases, ask for a scope (a folder, feature, or layer) or start
 with the highest-impact areas.
 
-[Include: lead.md](../shared/lead.md)
-
 ## Understand the codebase first
 
 Map the folder structure, entry points, and existing conventions before judging

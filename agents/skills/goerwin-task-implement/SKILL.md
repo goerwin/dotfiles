@@ -42,8 +42,6 @@ End with each acceptance criterion and the test or check that covers it, the
 checks you ran, and anything left. When the work is done, the next step is
 `goerwin-code-review`.
 
-[Include: lead.md](../shared/lead.md)
-
 [Include: github.md](../shared/github.md)
 
 [Include: target.md](../shared/target.md)

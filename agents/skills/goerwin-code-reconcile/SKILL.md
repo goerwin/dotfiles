@@ -22,8 +22,6 @@ End with the reconcile entry and what was posted. When findings were
 accepted on your own branch, the next step is `goerwin-code-address`;
 otherwise `goerwin-work status` shows it.
 
-[Include: lead.md](../shared/lead.md)
-
 [Include: github.md](../shared/github.md)
 
 [Include: target.md](../shared/target.md)

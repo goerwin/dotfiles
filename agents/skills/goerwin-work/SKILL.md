@@ -153,12 +153,12 @@ For every step:
   branch's checkout. Its prompt invokes the step's skill the way that agent
   does (`/goerwin-code-review` in Claude Code, `$goerwin-code-review` in
   Codex) on the branch name, with any options (a rubric, "decide by the
-  feedback bar"), and says: "A lead started you. Reach it with
-  `hc send $HC_TERMINAL_ID "<message>"`: send questions there and wait for
-  the reply, and report there when done or stuck."
-- Without `$HC_TERMINAL_ID`, agents can't reach you: tell them to ask in their
-  own terminal and wait. When `hc wait` returns, read the agent's screen
-  (`hc read`) and answer with `hc send <agent>`.
+  feedback bar"), and says: "Send each question and your final report with
+  `hc send $HC_TERMINAL_ID "<message>"`, then wait for the reply. Don't
+  start other agents."
+- Without `$HC_TERMINAL_ID`, leave out the `hc send` part: agents ask in
+  their own terminal and wait. When `hc wait` returns, read the agent's
+  screen (`hc read`) and answer with `hc send <agent>`.
 - Confirm it's running the right program in the right folder and received its
   prompt. If it shows a trust or approval prompt, leave it for the user and
   say so. A timeout doesn't prove failure: check whether it started before

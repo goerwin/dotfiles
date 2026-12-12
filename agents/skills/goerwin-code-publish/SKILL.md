@@ -27,8 +27,6 @@ your own branch; never push to someone else's PR.
 After pushing, append a `# Publish` entry to `code-ledger.md` as in
 [Step entries](#step-entries). End with the PR link and anything left.
 
-[Include: lead.md](../shared/lead.md)
-
 [Include: github.md](../shared/github.md)
 
 [Include: target.md](../shared/target.md)
