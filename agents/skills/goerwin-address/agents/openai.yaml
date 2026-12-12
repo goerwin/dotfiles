@@ -1,0 +1,5 @@
+interface:
+  display_name: "Goerwin Address"
+  short_description: "Apply accepted review findings and PR threads"
+policy:
+  allow_implicit_invocation: false

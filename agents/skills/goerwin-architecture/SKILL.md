@@ -1,6 +1,6 @@
 ---
 name: goerwin-architecture
-description: Review a codebase or folder for structure, dependency direction, duplication, hacky or unused code, and other design risks, with a saved findings report. Use only when explicitly invoked.
+description: Review a codebase or folder for structure, dependency direction, duplication, hacky or unused code, and other design risks, added as a pass to the branch's ledger. Use only when explicitly invoked.
 argument-hint: "[folder]"
 disable-model-invocation: true
 ---
@@ -43,5 +43,7 @@ documentation-only changes unless the docs are covered by configured checks.
 <!-- include: ../../AGENTS.md#Code -->
 
 <!-- include: criteria.md -->
+
+<!-- include: findings.md -->
 
 <!-- include: reports.md -->

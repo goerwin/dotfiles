@@ -64,4 +64,4 @@ for installed in "$skillsInstallHome"/.agents/skills/goerwin-*(/N); do
   rm -rf "$installed"
   print -r -- "Removed $skill"
 done
-mkdir -p "$skillsInstallHome/goerwin-reviews"
+mkdir -p "$skillsInstallHome/.goerwin-work"

@@ -1,0 +1,5 @@
+interface:
+  display_name: "Goerwin Task"
+  short_description: "Define or refine a branch's task with the user"
+policy:
+  allow_implicit_invocation: false

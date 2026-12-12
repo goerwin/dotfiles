@@ -1,0 +1,5 @@
+interface:
+  display_name: "Goerwin Code Review Multiple"
+  short_description: "Start parallel code reviewers on different models and wait"
+policy:
+  allow_implicit_invocation: false

@@ -1,0 +1,5 @@
+interface:
+  display_name: "Goerwin Reconcile"
+  short_description: "Merge a branch's review passes into decisions and post them"
+policy:
+  allow_implicit_invocation: false

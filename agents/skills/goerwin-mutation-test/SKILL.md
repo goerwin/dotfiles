@@ -20,8 +20,8 @@ Read the scope from the user's request before anything else:
 - **Repo** ("whole repo", "the project", "everything"): all non-test source
   code, skipping generated, vendored, and config files.
 
-If the request is unclear, ask. State the chosen scope at the start of the
-report.
+If the request is unclear, ask. Record the chosen scope as the pass's
+`scope`.
 
 ## Wider scopes
 
@@ -47,5 +47,7 @@ count in [Mutants](#mutants):
 <!-- include: ../../AGENTS.md#Code -->
 
 <!-- include: criteria.md -->
+
+<!-- include: findings.md -->
 
 <!-- include: reports.md -->

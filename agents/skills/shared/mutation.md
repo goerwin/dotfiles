@@ -58,7 +58,7 @@ saved output exactly.
 
 ### Tables
 
-After the findings, the report adds:
+After the findings, the pass adds:
 
 ~~~md
 ## Mutants

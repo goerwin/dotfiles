@@ -90,10 +90,15 @@ make build-skills # Preview built skills in build/skills
 Skills live in `agents/skills/`. A `<!-- include: name.md -->` line pulls in
 `agents/skills/shared/name.md`, and `name.md#Heading` pulls in only that
 section (skills use `../../AGENTS.md#Code` to share the code rules). All skills are explicit-only and ask before
-pushing or posting to GitHub. Reports go to `~/goerwin-reviews/`.
+pushing or posting to GitHub. Each branch's task, assets, and review ledger
+live in `~/.goerwin-work/<project>/<branch>/`.
 
-- `$goerwin-babysit`: take work to a draft PR (implement, review rounds, CI)
-- `$goerwin-review`: review work by this session or several models
+- `$goerwin-task`: define or refine a branch's task with you
+- `$goerwin-task-review`: review a task in one blind pass
+- `$goerwin-code-review`: review code in one blind pass
+- `$goerwin-code-review-multiple`: run code reviews on several models in parallel
+- `$goerwin-reconcile`: decide on review passes with you and post them to the PR
+- `$goerwin-address`: apply accepted findings and PR threads
+- `$goerwin-babysit`: take your own work from a task to a draft PR
 - `$goerwin-architecture`: review a codebase or folder for design risks
 - `$goerwin-mutation-test`: mutation-test a change, folder, or the whole repo
-- `$goerwin-handoff`: hand off to a fresh, visible agent
