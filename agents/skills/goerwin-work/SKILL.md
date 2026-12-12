@@ -1,14 +1,14 @@
 ---
 name: goerwin-work
-description: Lead a branch's work from any point; work out the current step, hand each step to a separate agent running its goerwin skill, run reviews in parallel, and talk to the user until there's a ready draft PR. Never edits code itself. Use only when explicitly invoked.
-argument-hint: "[request | branch | PR URL] [with model:effort, …] [no task review]"
+description: Lead a branch's work from any point as a state machine; work out the current state from the task, ledgers, git, and PR, hand each step to a separate agent running its goerwin skill, and talk to the user until there's a ready draft PR. "status" only shows the state. Never edits code itself. Use only when explicitly invoked.
+argument-hint: "[status] [request | branch | PR URL] [with model:effort, …] [no task review]"
 disable-model-invocation: true
 ---
 
 # Goerwin Work
 
-You're the lead. Work out where the work stands, then move it forward one
-step at a time. Each step is a goerwin skill, installed at
+You're the lead. Work out the [state](#state) of the work, then move it
+forward one step at a time. Each step is a goerwin skill, installed at
 `~/.agents/skills/<name>/SKILL.md`; the skill defines the step, so don't redo
 its work.
 
@@ -21,63 +21,84 @@ its work.
   that would change it, facts you can't find, and anything that leaves the
   machine.
 
-## Where things stand
+## State
 
-Resolve the [target](#target) and read the [task](#task), both ledgers (see
-[Storage](#storage)), and the PR (`gh pr view --json author,isDraft,state`
-against `gh api user --jq .login`). Say what you found, then start at the
-first step that applies.
+Work out the state only from facts, never from memory, guesses, or reading
+code. Gather them before every step:
+
+- **Task:** whether there is one (see [Task](#task)), and its fingerprint:
+  `git hash-object task.md`, or once the branch has a PR,
+  `gh pr view --json body --jq .body | git hash-object --stdin`.
+- **Ledgers:** each ledger's entries in order (see [Ledger](#ledger)): the
+  last one, pending passes (`# Pass` entries that no `# Reconcile` entry
+  lists under `covers`), and the newest `# Reconcile` entry's accepted
+  findings.
+- **Git:** `git rev-parse HEAD`, `git status --porcelain`, unpushed commits
+  (`git rev-list --count @{u}..HEAD`, or no upstream), and whether the diff
+  from the [base](#base) touches test files (`git diff --name-only`).
+- **PR:** whether there is one, whether you opened it
+  (`gh pr view --json author` against `gh api user --jq .login`), and its
+  [open threads](#open-threads).
+
+The first row that matches is the state, and its step is the only next one.
+Run steps marked "you" yourself; hand every other step to an agent.
 
 **Your own work** (a new request, or a branch or PR you can push to):
 
-| # | When | Step |
+| # | State | Next step |
 | --- | --- | --- |
-| 1 | There's no task | `goerwin-task-create` (you) |
-| 2 | The task changed since the newest task reconcile entry, unless the user said "no task review" | [Task round](#task-round) |
-| 3 | `task-ledger.md` has pending passes | `goerwin-task-reconcile` |
-| 4 | Accepted task findings are newer than the task's last change | `goerwin-task-address` (you) |
-| 5 | The branch has no checkout | Create it as in [Agents](#agents) |
-| 6 | The task isn't fully built (on a fresh start with commits, let the agent check) | `goerwin-task-implement` |
-| 7 | No code pass covers the current HEAD | [Code round](#code-round) |
-| 8 | `code-ledger.md` has pending passes | `goerwin-code-reconcile`, deciding by the feedback bar |
-| 9 | Accepted code findings and HEAD is still the newest reconcile entry's `head` | `goerwin-code-address` |
-| 10 | The branch adds or edits tests and no mutation pass covers HEAD | `goerwin-code-mutation-test`, then steps 8 and 9 |
-| 11 | No PR, unpushed commits, or failing CI | `goerwin-pr` |
-| 12 | The PR has open review threads | `goerwin-code-address`, then step 11 |
+| T1 | No task | `goerwin-task-create` (you) |
+| T2 | The task ledger is empty, or the task's fingerprint differs from the newest `task` in either ledger | Task review round |
+| T3 | The task ledger has pending passes | `goerwin-task-reconcile` |
+| T4 | The newest task `# Reconcile` has accepted findings with no task `# Address` after it | `goerwin-task-address` (you) |
+| T5 | The last task entry is an `# Address` that applied a high or medium finding | Task review round |
+| C0 | The branch has no checkout | Create it as in [Agents](#agents) |
+| C1 | No `# Implement` entry; uncommitted changes; HEAD differs from the last code entry's `head`; or the newest task entry's `task` differs from the last `# Implement`'s | `goerwin-task-implement` |
+| C2 | The code ledger has pending passes | `goerwin-code-reconcile`, deciding by the feedback bar |
+| C3 | The newest code `# Reconcile` has accepted findings with no code `# Address` after it | `goerwin-code-address` |
+| C4 | The last code entry is an `# Implement` | Code review round |
+| C5 | The last code entry is an `# Address` that applied a high or medium finding | Code review round |
+| C6 | The diff touches tests and no mutation pass came after the last `# Implement` | `goerwin-code-mutation-test` |
+| C7 | No PR, or unpushed commits | `goerwin-publish` |
+| C8 | The PR has open threads | `goerwin-code-address` |
+| - | None of the above | Done: the work is pushed to a draft PR with no open threads |
 
-Pending passes are `# Pass` entries that no `# Reconcile` entry lists under
-`covers`. After each step, check again from the top. Stop when nothing
-applies: the PR is a draft with passing CI and no open threads.
+When the user said "no task review", skip T2 to T5.
 
-**Someone else's PR:** run a [code round](#code-round), then
-`goerwin-code-reconcile` with the user deciding (it posts the accepted
-findings). Never implement, address, or push.
+**Someone else's PR:**
 
-## Task round
+| # | State | Next step |
+| --- | --- | --- |
+| O1 | No code pass at the PR's head | Code review round |
+| O2 | The code ledger has pending passes | `goerwin-code-reconcile`, with the user deciding (it posts the accepted findings) |
+| - | None of the above | Done |
 
-1. Run `goerwin-task-review` with the [reviewers](#reviewers) in parallel.
-2. Run `goerwin-task-reconcile`. Task findings are the user's call: pass its
-   recommendations to the user in one batch and send back the answers.
-3. Run `goerwin-task-address` yourself for the accepted ones.
+Never implement, address, or publish on someone else's PR.
 
-Repeat until no high or medium task finding is open and the user confirmed
-the task; at most 3 rounds.
+Say the facts and the state, then run its step. After each step, gather the
+facts again. If the same step ends twice in a row without writing its entry,
+or the facts fit no row, stop and ask the user.
 
-## Code round
+**Status:** with `status` in the request, show the facts, the state, and the
+next step, then stop without running anything.
 
-1. Run `goerwin-code-review` with the [reviewers](#reviewers) in parallel. In
-   round 1 with two or more reviewers, give one the design rubric and one the
-   adversarial rubric, and alternate the rest; with one reviewer, use design.
-   Later rounds use the adversarial rubric.
-2. Run `goerwin-code-reconcile`, telling it to decide by the feedback bar. Pass
-   findings that would change the task to the user in one batch per round,
-   and keep the rest moving while you wait.
-3. Run `goerwin-code-address` for the accepted findings.
+## Rounds
 
-Round 2 onward confirms fixes. Only high or medium findings justify another
-round; low ones are fixed in step 3 or listed as follow-ups. Stop when no
-round is needed, or after 5 rounds unless the user sets another limit, and
-list the findings left open. Don't let repeated reviews cause scope creep.
+- **Task review round:** run `goerwin-task-review` with the
+  [reviewers](#reviewers) in parallel. Task findings are always the user's
+  call: when `goerwin-task-reconcile` asks for decisions, pass its
+  recommendations to the user in one batch and send back the answers.
+- **Code review round:** run `goerwin-code-review` with the reviewers in
+  parallel. The round number is 1 plus the code `# Reconcile` entries since
+  the last `# Implement`. In round 1 with two or more reviewers, give one the
+  design rubric and one the adversarial rubric, and alternate the rest; with
+  one reviewer, use design. Later rounds use the adversarial rubric. Pass
+  findings that would change the task to the user in one batch per round.
+- **Limits:** before a task round when the task ledger already has 3
+  `# Reconcile` entries, or a code round after 5 since the last
+  `# Implement`, ask the user whether to go on. If not, list the findings left
+  open and treat that row as not matching. Don't let repeated reviews cause
+  scope creep.
 
 ## Reviewers
 
@@ -112,8 +133,8 @@ For every step:
   say so. A timeout doesn't prove failure: check whether it started before
   doing anything else, and never launch a duplicate.
 - Only one agent changes the checkout at a time: `goerwin-task-implement`,
-  `goerwin-code-address`, `goerwin-pr`, and `goerwin-code-mutation-test` (it
-  mutates files). Reviewers and reconcilers only read; run them together, but
+  `goerwin-code-address`, `goerwin-publish`, and `goerwin-code-mutation-test`
+  (it mutates files). Reviewers and reconcilers only read; run them together, but
   never while an editing agent runs.
 - Answer an agent's question yourself when the task, ledgers, or earlier
   answers settle it. Otherwise ask the user and send back the answer. Never
@@ -132,6 +153,10 @@ follow-ups.
 [Include: target.md](../shared/target.md)
 
 [Include: task.md#task](../shared/task.md#task)
+
+[Include: base.md](../shared/base.md)
+
+[Include: threads.md](../shared/threads.md)
 
 [Include: findings.md](../shared/findings.md)
 

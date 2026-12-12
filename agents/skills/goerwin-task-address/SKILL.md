@@ -20,9 +20,10 @@ current [task](#task). Don't change the repository or start agents.
    finding can raise new questions, so ask them before writing.
 4. Show what changed and save it once the user confirms. On a PR, follow
    [Task on a PR](#task-on-a-pr).
+5. Append an `# Address` entry to `task-ledger.md` as in
+   [Step entries](#step-entries).
 
-End with what was applied and the next step: `goerwin-task-review` for another
-round, or `goerwin-task-implement` to build it.
+End with what was applied. `goerwin-work status` shows the next step.
 
 [Include: lead.md](../shared/lead.md)
 
@@ -35,3 +36,5 @@ round, or `goerwin-task-implement` to build it.
 [Include: AGENTS.md#code](../../AGENTS.md#code)
 
 [Include: storage.md#storage](../shared/storage.md#storage)
+
+[Include: storage.md#ledger](../shared/storage.md#ledger)

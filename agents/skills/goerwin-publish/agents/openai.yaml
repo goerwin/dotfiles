@@ -1,0 +1,5 @@
+interface:
+  display_name: "Goerwin Publish"
+  short_description: "Push unpushed work and open or update the draft PR"
+policy:
+  allow_implicit_invocation: false

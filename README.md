@@ -107,7 +107,9 @@ Each skill is one step and works on its own, from any point:
 - `$goerwin-code-mutation-test`: mutation-test a change, folder, or the whole repo
 - `$goerwin-code-reconcile`: decide on code review passes and post them to the PR
 - `$goerwin-code-address`: apply accepted code findings and PR threads
-- `$goerwin-pr`: push, open or update the draft PR, and watch CI
+- `$goerwin-publish`: push unpushed work, and open or update the draft PR
 
-`$goerwin-work` leads the whole flow: it works out the current step and hands
-each one to an agent in Herdr. It's the only skill that starts agents.
+Every step logs an entry in its ledger. `$goerwin-work` reads those entries,
+git, and the PR to work out the current state, then hands each step to an
+agent in Herdr; it's the only skill that starts agents. `$goerwin-work status`
+only shows the state and the next step.

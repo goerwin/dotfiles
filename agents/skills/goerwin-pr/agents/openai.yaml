@@ -1,5 +1,0 @@
-interface:
-  display_name: "Goerwin PR"
-  short_description: "Push, open or update the draft PR, and watch CI"
-policy:
-  allow_implicit_invocation: false

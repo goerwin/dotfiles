@@ -17,8 +17,8 @@ the current [task](#task).
 If there are no pending passes, say so; still check the current state against
 the task when the user asks.
 
-End with the reconcile entry and the next step: `goerwin-task-address` when
-findings were accepted, or `goerwin-task-implement` when the task is ready.
+End with the reconcile entry. When findings were accepted, the next step is
+`goerwin-task-address`; otherwise `goerwin-work status` shows it.
 
 [Include: lead.md](../shared/lead.md)
 

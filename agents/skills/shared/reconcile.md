@@ -61,13 +61,14 @@ read the ledger; if one was, release the lock, read it, and redo the merge
 with it.
 
 ~~~md
-# Reconcile 2026-12-12T15:02:11Z · claude-opus-5-5
+# Reconcile · 2026-12-12T15:02:11Z · claude-opus-5-5
 
 ```yaml
 covers:
   - a3f9c2e1
   - 7b04d9fe
 head: 3f2a1c9e0b4d6f8a1c3e5b7d9f0a2c4e6b8d1f3a
+task: 8c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d
 decided_by: user
 discarded:
   - 7b04d9fe: reviewed main, not the PR

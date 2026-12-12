@@ -20,8 +20,7 @@ the branch.
 To apply accepted findings from task reviews, use `goerwin-task-address`
 instead.
 
-End with the path to `task.md` and the next step: `goerwin-task-review` to
-review it, or `goerwin-task-implement` to build it.
+End with the path to `task.md`. `goerwin-work status` shows the next step.
 
 [Include: lead.md](../shared/lead.md)
 

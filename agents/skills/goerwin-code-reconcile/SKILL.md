@@ -18,8 +18,9 @@ so findings are verified in the branch the passes reviewed.
 If there are no pending passes, say so; still check the current state
 against the code and GitHub threads when the user asks.
 
-End with the reconcile entry, what was posted, and the next step:
-`goerwin-code-address` when findings were accepted on your own branch.
+End with the reconcile entry and what was posted. When findings were
+accepted on your own branch, the next step is `goerwin-code-address`;
+otherwise `goerwin-work status` shows it.
 
 [Include: lead.md](../shared/lead.md)
 
