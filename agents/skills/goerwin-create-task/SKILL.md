@@ -1,6 +1,6 @@
 ---
 name: goerwin-create-task
-description: Define a task with the user until it's clear enough to build, then create its branch and worktree with worktrunk and save the task in .task/. Given a PR URL, set up a worktree to review that PR instead. Never writes code. Use only when explicitly invoked.
+description: Define a task with the user until it's clear enough to build, then save it in .task/, on a new branch and worktree made with worktrunk or on the current branch when it already has work. Given a PR URL, set up a worktree to review that PR instead. Never writes code. Use only when explicitly invoked.
 argument-hint: "[what to do | PR URL]"
 disable-model-invocation: true
 ---
@@ -12,12 +12,20 @@ the user gives: a description, pasted notes, a ticket, files. With a PR URL,
 follow [PR](#pr) instead. Never write code. Creating worktrees requires
 worktrunk (`wt`); stop when it's missing.
 
-When the current worktree already has `.task/task.md`, refine that task in
-place and skip creating a branch.
+Where the task goes depends on the current worktree:
+
+- It has `.task/task.md`: refine that task in place.
+- It's on a branch other than the default one, with commits since the
+  [base](#base) or uncommitted changes outside `.task/`: define the task for
+  this branch and save it here.
+- Otherwise: save it on a new branch and worktree.
 
 ## Define
 
-1. Gather the request, the docs it links, and the code it touches.
+1. Gather the request, the docs it links, and the code it touches. On a
+   branch with work, also read its commits and changes since the base; with
+   no request, that work is the request. Ask about work that doesn't fit the
+   request instead of folding it into the task.
 2. Draft the task:
 
    ~~~md
@@ -50,8 +58,8 @@ place and skip creating a branch.
      to test each one.
    - The approach reuses what the codebase, platform, or a library already
      has, and names its risks.
-5. Show the final task and a conventional branch name (`feat/calendar`,
-   `fix/button`). Wait until the user confirms both.
+5. Show the final task and, for a new branch, a conventional branch name
+   (`feat/calendar`, `fix/button`). Wait until the user confirms.
 
 ### Interview
 
@@ -69,8 +77,9 @@ round. Stop when nothing blocking is left.
 
 ## Save
 
-1. Create the branch and its worktree: `wt switch --create BRANCH --no-cd`.
-   Find its path with `git worktree list`.
+1. For a new branch, create it and its worktree:
+   `wt switch --create BRANCH --no-cd`, and find its path with
+   `wt list --minimal`. Otherwise use the current worktree.
 2. Write `.task/task.md` there, and create `.task/reviews/`.
 3. Copy every local file the user referenced (screenshots, logs, by path or
    as attachments) into `.task/assets/`, and link the copies from Assets with
@@ -84,10 +93,12 @@ Set up a worktree to review someone else's PR:
    repository (`gh repo view`).
 2. Stop and flag it when the description doesn't say what the PR does and
    why.
-3. `wt switch pr:NUMBER --no-cd`, then find its path with `git worktree list`.
+3. `wt switch pr:NUMBER --no-cd`, then find its path with `wt list --minimal`.
 4. Write `.task/task.md` with only the PR link, and create `.task/reviews/`.
    The description stays the task; never copy it.
 
 End with the worktree path, and tell the user to start a new agent session
 there for the next steps. Suggest the next step as an action: implement the
 task, or review the PR.
+
+[Include: base.md](../shared/base.md)
