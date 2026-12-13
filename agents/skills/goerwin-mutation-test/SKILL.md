@@ -36,6 +36,9 @@ without asking.
 
 ## Setup
 
+- Read the [task](#task), and stop when there's none. For paths and repo
+  scopes, run this on a branch made for that cleanup, so fixes don't land in
+  unrelated work.
 - Stop when there are uncommitted changes outside `.task/`
   (`git status --porcelain -- . ':(exclude).task'`), so every mutated file can
   be restored from git and the review matches a commit.
@@ -107,6 +110,8 @@ Score: 9/11 killed (2 equivalent skipped)
 
 End with the review file's path, the score, and the findings counted by
 severity. Suggest the next step: address the findings.
+
+[Include: read-task.md](../shared/read-task.md)
 
 [Include: base.md](../shared/base.md)
 

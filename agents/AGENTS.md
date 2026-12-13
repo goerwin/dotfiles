@@ -41,5 +41,3 @@ Start separate agents in Herdr so they're visible and the user can attach to the
 - Close a finished agent with `hc kill <agent>`, then `hc rm <agent>`.
 
 [Include: code.md](skills/shared/code.md)
-
-[Include: structure.md](skills/shared/structure.md)

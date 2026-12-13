@@ -11,18 +11,23 @@ Review existing code for refactoring opportunities, duplication, hacky
 implementations, unused code, poor design decisions, and other risks that make
 it unstable or fragile. Only report; never change code.
 
-1. Pick the scope: the folder the user named, or the whole repository. For a
-   large codebase, ask for a folder, feature, or layer, or start with the
-   highest-impact areas.
-2. Stop when there are uncommitted changes outside `.task/`
+Run it on a branch made for the cleanup, so fixes don't land in unrelated
+work.
+
+1. Read the [task](#task). Stop when there's none, and suggest defining a
+   cleanup task for the area first.
+2. Pick the scope: the folder the user named, or else the area the task
+   describes. When that's still too large, ask for a folder, feature, or
+   layer, or start with the highest-impact areas.
+3. Stop when there are uncommitted changes outside `.task/`
    (`git status --porcelain -- . ':(exclude).task'`): a review must match a
    commit.
-3. Map the folder structure, entry points, and existing conventions before
+4. Map the folder structure, entry points, and existing conventions before
    judging anything. Read the repository's `AGENTS.md`,
    `.github/copilot-instructions.md`, and `.github/instructions/*`. Respect
    the architecture the project already uses instead of replacing it with a
    different style.
-4. Look for the [issues](#issues), with pre-existing code in scope, plus:
+5. Look for the [issues](#issues), with pre-existing code in scope, plus:
    - **Iteration drift (top priority):** additive patching piled up over many
      small requests, often by AI. Each step looks fine; together they create
      debt no single step fixes. Look for near-duplicate helpers or
@@ -37,17 +42,66 @@ it unstable or fragile. Only report; never change code.
      isolation with fakes only at its edges.
    - **Unused code:** check indirect usages first (dynamic imports, config
      files, routes, public exports, scripts, tests).
-5. Write the pass to a [review file](#review-files), with `scope` set to the
+6. Write the pass to a [review file](#review-files), with `scope` set to the
    reviewed paths and every finding with `status: open`. List every affected
    path.
 
 End with the review file's path, a one-line assessment, and the findings
 counted by severity. Suggest the next step: address the findings.
 
+## Structure
+
+The project's existing structure wins. These rules are the default for new
+projects or areas without a clear convention.
+
+- Organize code by feature, not by file type. A feature folder holds
+  everything it needs: UI, state, logic, data access, types, and tests.
+- Code used by only one feature stays inside that feature. Code shared by
+  several features can live at the root (e.g. `ui/`, `utils/`) or in a common
+  parent folder.
+- Dependencies point one way: `app` -> `features` -> shared (`ui`, `lib`,
+  `utils`). Shared code never depends on features.
+- Features don't use another feature's internals. Use only what the feature
+  exposes as its public API, or move the shared part out.
+- `ui/` holds presentational, stateless components: inputs in, events out. No
+  data fetching, business logic, or app state.
+- `utils/` holds small, pure, generic functions with no domain knowledge.
+  Feature-specific helpers stay inside their feature.
+- Keep tests next to the code they test when the platform allows it.
+  Otherwise, mirror the source structure in the test folder.
+- Match the project's naming style for folders and files (e.g. `PascalCase`
+  in Swift, `kebab-case` in many web projects). For new projects, use the
+  platform's most common convention.
+
+Example (names and casing are only a guide):
+
+```
+app/          # entry point, navigation, dependency wiring
+features/
+  calendar/   # UI, state, logic, and tests for the calendar
+  settings/
+ui/           # shared presentational components (Button, Card...)
+lib/          # adapters for external services (api, storage, auth)
+utils/        # small generic helpers (date, format...)
+```
+
+## Dependencies and testability
+
+- Keep business logic in plain functions or classes that don't depend on the
+  UI framework or I/O.
+- Use ports and adapters at I/O boundaries: network, storage, auth, time,
+  randomness, platform APIs. Define an interface for what the feature needs,
+  implement it in an adapter, and inject it (constructor, function params,
+  props, or environment).
+- In tests, swap adapters for simple in-memory fakes instead of mocking
+  modules or internals.
+- Don't add interfaces around pure logic or internal code. Abstractions should
+  enable testing or swapping, not add ceremony.
+
+[Include: read-task.md](../shared/read-task.md)
+
 [Include: review.md#issues](../shared/review.md#issues)
 
 [Include: finding.md](../shared/finding.md)
 
 [Include: code.md](../shared/code.md)
-
-[Include: structure.md](../shared/structure.md)
