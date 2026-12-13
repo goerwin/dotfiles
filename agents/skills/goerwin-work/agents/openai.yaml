@@ -1,5 +1,0 @@
-interface:
-  display_name: "Goerwin Work"
-  short_description: "Lead a branch's work from any point as a state machine of agent steps"
-policy:
-  allow_implicit_invocation: false

@@ -1,0 +1,5 @@
+interface:
+  display_name: "Goerwin Work Status"
+  short_description: "Show where the work stands and what's next"
+policy:
+  allow_implicit_invocation: false

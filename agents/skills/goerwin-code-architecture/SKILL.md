@@ -1,45 +1,53 @@
 ---
 name: goerwin-code-architecture
-description: Review a codebase or folder for structure, dependency direction, duplication, hacky or unused code, and other design risks, recorded as a pass with the branch's work. Reviews only; never fixes. Use only when explicitly invoked.
+description: Review a codebase or folder for structure, dependency direction, duplication, hacky or unused code, and other design risks, and save the findings in .task/reviews/. Never fixes. Use only when explicitly invoked.
 argument-hint: "[folder]"
 disable-model-invocation: true
 ---
 
 # Goerwin Code Architecture
 
-Review the codebase for refactoring opportunities, duplication, hacky
+Review existing code for refactoring opportunities, duplication, hacky
 implementations, unused code, poor design decisions, and other risks that make
-it unstable or fragile. Only report findings, as a pass on the current
-branch; never change code. `goerwin-code-address` triages them and applies
-the accepted ones.
+it unstable or fragile. Only report; never change code.
 
-For large codebases, ask for a scope (a folder, feature, or layer) or start
-with the highest-impact areas. Then start your pass as in [Passes](#passes)
-with `pass start code --skill goerwin-code-architecture --scope FOLDER`
-(`.` for all).
+1. Pick the scope: the folder the user named, or the whole repository. For a
+   large codebase, ask for a folder, feature, or layer, or start with the
+   highest-impact areas.
+2. Stop when there are uncommitted changes outside `.task/`
+   (`git status --porcelain -- . ':(exclude).task'`): a review must match a
+   commit.
+3. Map the folder structure, entry points, and existing conventions before
+   judging anything. Read the repository's `AGENTS.md`,
+   `.github/copilot-instructions.md`, and `.github/instructions/*`. Respect
+   the architecture the project already uses instead of replacing it with a
+   different style.
+4. Look for the [issues](#issues), with pre-existing code in scope, plus:
+   - **Iteration drift (top priority):** additive patching piled up over many
+     small requests, often by AI. Each step looks fine; together they create
+     debt no single step fixes. Look for near-duplicate helpers or
+     components, parallel ways of doing the same thing, growing special cases
+     and flags, and abstractions that no longer fit their callers. Propose the
+     consolidation that leaves the code as clean as if it had been designed
+     for today's requirements.
+   - **Structure:** code that breaks the [structure](#structure) or
+     [testability](#dependencies-and-testability) rules. A folder holds code
+     outside its scope, shared code imports from features, features use each
+     other's internals, imports are circular, or a module can't be tested in
+     isolation with fakes only at its edges.
+   - **Unused code:** check indirect usages first (dynamic imports, config
+     files, routes, public exports, scripts, tests).
+5. Write the pass to a [review file](#review-files), with `scope` set to the
+   reviewed paths and every finding with `status: open`. List every affected
+   path.
 
-## Understand the codebase first
+End with the review file's path, a one-line assessment, and the findings
+counted by severity. Suggest the next step: address the findings.
 
-Map the folder structure, entry points, and existing conventions before judging
-anything. Respect the architecture the project already uses instead of
-replacing it with a different style.
+[Include: review.md#issues](../shared/review.md#issues)
 
-## What to look for
-
-Everything under [Issues](#issues), applied to existing code
-(pre-existing issues are in scope here), plus these areas:
-
-- **Iteration drift (top priority):** additive patching piled up over many small requests, often by AI. Each step looks fine; together they create debt no single step fixes. Look for near-duplicate helpers or components, parallel ways of doing the same thing, growing special cases and flags, and abstractions that no longer fit their callers. Propose the consolidation or restructure that leaves the codebase as clean as if it had been designed with today's requirements.
-- **Structure:** code that breaks the [structure](#structure) or [testability](#dependencies-and-testability) rules. A folder holds code outside its scope (a `Signin` folder with unrelated code, a `Database` folder with business logic), shared code imports from features, features use each other's internals, imports are circular, or a module can't be tested in isolation with fakes only at its edges, which means its boundary is in the wrong place.
-- **Unused code:** check indirect usages first (dynamic imports, config files, routes, public exports, scripts, tests).
-
-List every affected path. Then finish your pass. End with the next step:
-`goerwin-code-address`.
+[Include: finding.md](../shared/finding.md)
 
 [Include: code.md](../shared/code.md)
 
-[Include: standards.md](../shared/standards.md)
-
-[Include: findings.md](../shared/findings.md)
-
-[Include: storage.md](../shared/storage.md)
+[Include: structure.md](../shared/structure.md)

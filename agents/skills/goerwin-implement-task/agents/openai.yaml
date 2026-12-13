@@ -1,0 +1,5 @@
+interface:
+  display_name: "Goerwin Implement Task"
+  short_description: "Build the task with tests and commit"
+policy:
+  allow_implicit_invocation: false

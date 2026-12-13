@@ -7,7 +7,7 @@ lint:
 	$(BIOME) check .
 
 test:
-	node --experimental-vm-modules --no-warnings=ExperimentalWarning --test 'agents/**/tests/*.test.mjs' 'generators/**/tests/*.test.mjs'
+	node --experimental-vm-modules --no-warnings=ExperimentalWarning --test 'generators/**/tests/*.test.mjs'
 
 build-skills:
 	node lib/build-skills.mjs

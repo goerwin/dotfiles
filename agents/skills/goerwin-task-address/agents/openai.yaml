@@ -1,5 +1,0 @@
-interface:
-  display_name: "Goerwin Task Address"
-  short_description: "Triage task review reports and apply the accepted ones"
-policy:
-  allow_implicit_invocation: false

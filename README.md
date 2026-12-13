@@ -82,17 +82,19 @@ anywhere. `save-brew` drops custom comments and ordering.
 
 ```sh
 make lint         # make fix to apply fixes
-make test         # Script tests in agents/ and generators/
+make test         # Script tests in generators/
 make build-skills # Preview built skills and AGENTS.md in build/
 ```
 
 ## Skills
 
-Skills live in `agents/skills/`. A `[Include: name.md](../shared/name.md)`
-line pulls in `agents/skills/shared/name.md`, and `name.md#heading` pulls in
-only that section. The lines stay clickable links on GitHub. `AGENTS.md`
-includes shared files the same way, so after editing it or a shared file, run
-`make install-skills`. Only files used by two or more skills or `AGENTS.md` go in
-`shared/`. A skill that mentions `scripts/name` gets a copy of
-`agents/skills/shared/scripts/name`. All skills are explicit-only; start with
-`$goerwin-work`, which leads the other steps.
+[`agents/skills/`](agents/skills) holds explicit-only skills for day-to-day
+work: defining tasks, building them, reviewing code and PRs, addressing
+feedback, and opening PRs.
+
+A `[Include: name.md](../shared/name.md)` line pulls in
+`agents/skills/shared/name.md`, and `name.md#heading` pulls in only that
+section. The lines stay clickable links on GitHub. `AGENTS.md` includes shared
+files the same way, so after editing it or a shared file, run
+`make install-skills`. Only files used by two or more skills, or by a skill
+and `AGENTS.md`, go in `shared/`.

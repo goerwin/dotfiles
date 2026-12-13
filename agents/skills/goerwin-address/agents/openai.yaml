@@ -1,0 +1,5 @@
+interface:
+  display_name: "Goerwin Address"
+  short_description: "Triage and fix review findings and PR threads"
+policy:
+  allow_implicit_invocation: false

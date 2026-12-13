@@ -64,7 +64,6 @@ for installed in "$skillsInstallHome"/.agents/skills/goerwin-*(/N); do
   rm -rf "$installed"
   print -r -- "Removed $skill"
 done
-mkdir -p "$skillsInstallHome/.goerwin-work"
 
 # Agents have no shared global location, so each gets a copy of AGENTS.md.
 for agentInstructions in .claude/CLAUDE.md .codex/AGENTS.md; do

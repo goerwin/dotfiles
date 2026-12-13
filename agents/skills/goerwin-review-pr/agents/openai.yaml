@@ -1,0 +1,5 @@
+interface:
+  display_name: "Goerwin Review PR"
+  short_description: "Review someone else's PR and post a pending review"
+policy:
+  allow_implicit_invocation: false
