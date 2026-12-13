@@ -57,7 +57,7 @@ Every finding has a `status` line, plus a `note` line when it needs one:
 | Status | Meaning | Note |
 | --- | --- | --- |
 | `open` | Not triaged yet. Every new finding starts here. | Optional |
-| `accepted` | Worth acting on, not done yet. | Optional: the user's rewording or instructions, or why it's deferred |
+| `accepted` | Worth acting on, not done yet. | Optional: the user's rewording, or why it's deferred |
 | `rejected` | Not worth acting on. | Required: why |
 | `duplicate` | Same issue as another finding or a comment already on the PR. | Required: `review-03#F2` or the comment's URL |
 | `fixed` | Fixed on this branch. | Required: the commit SHA |
@@ -67,4 +67,14 @@ Every finding has a `status` line, plus a `note` line when it needs one:
 `src/menu.tsx:42-48` · Bugs · high
 status: rejected
 note: The menu never renders without items; the route guards it.
+~~~
+
+An `accepted` finding gets a `fix` line, after `status` and `note`, when the
+user picks a different fix than the one in the body. The `fix` line replaces
+the body's fix; the body stays as written, as the original evidence.
+
+~~~md
+`src/menu.tsx:42-48` · Bugs · high
+status: accepted
+fix: Guard in the route instead of the menu, and add a route test.
 ~~~

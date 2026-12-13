@@ -24,8 +24,9 @@ notice something no pass raised, say so and suggest another review.
 5. Ask in one batch: number each finding and give your recommendation, so
    "yes" accepts it. The user decides, and can also reword a finding or add
    instructions.
-6. Write each decision into the finding's `status` and `note`. Findings
-   without an answer stay `open`.
+6. Write each decision into the finding's `status` and `note`. When the
+   user picks a different fix than the finding's, write it as a `fix` line,
+   never in the `note`. Findings without an answer stay `open`.
 
 ### Feedback bar
 

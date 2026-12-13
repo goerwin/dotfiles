@@ -58,7 +58,7 @@ it only after the user agrees, and never turn a feedback-bar call into a rule.
 
 1. Fix each `accepted` finding, including ones left from earlier runs, and
    each applied piece of feedback at its root cause, following the
-   [code rules](#code).
+   [code rules](#code). A finding's `fix` line replaces the fix in its body.
    Keep unrelated edits intact.
 2. When one can't be done, or needs a bigger change or a change of the task,
    ask the user right away: reject it with a reason, change the task, or keep
