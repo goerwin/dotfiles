@@ -29,6 +29,7 @@ Shortcuts (always respond using a Writing Block with `variant="standard"`):
 - The user may be on another device (phone, another computer). To show them something visual from this machine (image, video, HTML page, local web app), use `tailnet-share` (see `tailnet-share --help`). Plain web URLs can be shared directly.
 - Write commit messages using Conventional Commits (e.g. `feat: ...`). Keep them to 1 or 2 short lines. Avoid additional descriptions unless strictly necessary, and never add anyone as a co-author.
 - When creating new branches, use conventional branch names (e.g. `feat/calendar`, `fix/button`, `chore/tooling...`).
+
 ### Starting agents
 
 Start separate agents in Herdr so they're visible and the user can attach to them. Run `hc --skill` for the Herdr Core guide and `herdr-app --skill` for the desktop guide, and check `hc templates` before launching.
@@ -39,5 +40,3 @@ Start separate agents in Herdr so they're visible and the user can attach to the
 - Herdr hides a terminal without a `herdr.space` label. Use the ID (from `herdr-app ls`) of the space whose folder matches the worktree, or create it with `herdr-app do space.new --name "$name" --folder "$worktree" --focus false`.
 - When `$HC_TERMINAL_ID` is set, you're in a Herdr terminal: tell the agent to report with `hc send $HC_TERMINAL_ID` when done or stuck, and its report arrives as your next input. Otherwise, watch it from a background shell that repeats `hc wait <agent>` until the reason isn't `timeout`. Detect Herdr only by `$HC_TERMINAL_ID`; a Herdr terminal can inherit `CURSOR_*` variables and report another `TERM_PROGRAM`.
 - Close a finished agent with `hc kill <agent>`, then `hc rm <agent>`.
-
-[Include: code.md](skills/shared/code.md)
