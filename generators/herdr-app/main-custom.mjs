@@ -27,10 +27,12 @@ const guardedMods = [
 ];
 const herdrImport = /(from\s*)(["'])herdr\2/g;
 const otherHerdrImport = /(from|import)\s*\(?\s*(["'])herdr\2/;
+// Takes the place of the work column's bottom margin, as tall as the sidebar
+// footer so the two line up.
 const budgetBlock = {
   id: 'ai-budget',
   type: 'block',
-  size: { px: 28 },
+  size: { px: 32 },
   content: { mod: 'ai-budget' },
 };
 
@@ -104,7 +106,7 @@ function guardLayout(herdrHome, outputDir) {
   const bottom = work?.children?.findIndex((node) => node.id === 'work-bottom');
   if (bottom === undefined || bottom === -1)
     throw changed('main layout (no work-bottom)');
-  work.children.splice(bottom, 0, budgetBlock);
+  work.children.splice(bottom, 1, budgetBlock);
 
   layout.title = 'Herdr custom';
   layout.cloned_from = { name: 'main', version: herdrVersion() };

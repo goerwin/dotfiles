@@ -7,9 +7,12 @@ const refreshInterval = 60_000;
 // and checked again less often.
 const notSetUp = 78;
 const notSetUpRefreshInterval = 30 * 60_000;
-// This mod's block in the generated main-custom layout, and its height there.
+// This mod's block in the generated main-custom layout. It replaces the work
+// column's bottom margin, so it's as tall as the sidebar footer when shown and
+// as tall as that margin when hidden.
 const block = 'ai-budget';
-const height = 28;
+const height = 32;
+const hiddenHeight = 8;
 const providers = [
   { id: 'gocode', name: 'GoCode', shellOptions: ['-f'], timeout: 20_000 },
   { id: 'cursor', name: 'Cursor', shellOptions: [], timeout: 12_000 },
@@ -94,12 +97,12 @@ export default class AIBudget extends View {
             cx.notify();
           }),
         );
-        // Collapse the block when every provider is hidden. Resizing to 0 keeps
-        // this mod running (a hidden block's mod doesn't start on launch), and
-        // Herdr remembers the size across restarts.
+        // Shrink the block back to a margin when every provider is hidden.
+        // Resizing keeps this mod running (a hidden block's mod doesn't start
+        // on launch), and Herdr remembers the size across restarts.
         const px = this.budgets.some((budget) => budget.status !== 'hidden')
           ? height
-          : 0;
+          : hiddenHeight;
         if (px !== this.px) {
           this.px = px;
           run('layout.resize', { id: block, px });
@@ -149,9 +152,9 @@ export default class AIBudget extends View {
       .justify_end()
       .items_center()
       .px(14)
+      // Matches the sidebar footer's top hairline, so both rows center alike.
+      .pt(1)
       .bg(colors.chrome)
-      .border_t(1)
-      .border_color(colors.border)
       .child(
         h_flex()
           .id('budget')
