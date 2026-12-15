@@ -1,7 +1,7 @@
 /**
  *  Generates Herdr App's main-custom layout from the installed Herdr's `main`
  *  layout: its tab and pane close buttons ask before closing running work, and
- *  it shows the AI budget bar. `make install` writes it to build/home.
+ *  it shows AI budget use in the sidebar. `make install` writes it to build/home.
  *
  *  Usage: node generators/herdr-app/main-custom.mjs <herdr home> <output dir>
  */
@@ -27,12 +27,11 @@ const guardedMods = [
 ];
 const herdrImport = /(from\s*)(["'])herdr\2/g;
 const otherHerdrImport = /(from|import)\s*\(?\s*(["'])herdr\2/;
-// Takes the place of the work column's bottom margin, as tall as the sidebar
-// footer so the two line up.
+// Sits in the sidebar, above its footer. The mod sizes it to its rows.
 const budgetBlock = {
   id: 'ai-budget',
   type: 'block',
-  size: { px: 32 },
+  size: { px: 52 },
   content: { mod: 'ai-budget' },
 };
 
@@ -102,11 +101,13 @@ function guardLayout(herdrHome, outputDir) {
   for (const { name } of guardedMods)
     if (!replaced.has(name)) throw changed(`main layout (no ${name})`);
 
-  const work = findNode(layout, 'work');
-  const bottom = work?.children?.findIndex((node) => node.id === 'work-bottom');
-  if (bottom === undefined || bottom === -1)
-    throw changed('main layout (no work-bottom)');
-  work.children.splice(bottom, 1, budgetBlock);
+  const sidebar = findNode(layout, 'sidebar');
+  const footer = sidebar?.children?.findIndex(
+    (node) => node.id === 'sidebar-footer',
+  );
+  if (footer === undefined || footer === -1)
+    throw changed('main layout (no sidebar-footer)');
+  sidebar.children.splice(footer, 0, budgetBlock);
 
   layout.title = 'Herdr custom';
   layout.cloned_from = { name: 'main', version: herdrVersion() };

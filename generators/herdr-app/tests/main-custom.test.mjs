@@ -20,6 +20,14 @@ function herdrHome({
       type: 'row',
       children: [
         {
+          id: 'sidebar',
+          type: 'column',
+          children: [
+            { id: 'sidebar-lists', type: 'column', children: [] },
+            { id: 'sidebar-footer', type: 'block', content: {} },
+          ],
+        },
+        {
           id: 'work',
           type: 'column',
           children: [
@@ -99,14 +107,17 @@ test('tab and pane close buttons open confirm-close; other commands still run', 
   assert.deepEqual(pane.calls.run, [['pane.split', { pane: 'p1' }]]);
 });
 
-test('the layout uses the guarded mods and puts the budget bar in place of the bottom margin', () => {
+test('the layout uses the guarded mods and puts the budget above the sidebar footer', () => {
   const { output } = generate(herdrHome());
   const layout = readFileSync(join(output, 'layouts/main-custom.json'), 'utf8');
   assert.match(layout, /"mod": "sheet-tabs-guarded"/);
   assert.match(layout, /"mod": "sheet-pane-guarded"/);
   assert.doesNotMatch(layout, /"mod": "sheet-(tabs|pane)"/);
-  const work = JSON.parse(layout).children[0].children.map((node) => node.id);
-  assert.deepEqual(work, ['tabs', 'main', 'ai-budget']);
+  const [sidebar, work] = JSON.parse(layout).children.map((node) =>
+    node.children.map((child) => child.id),
+  );
+  assert.deepEqual(sidebar, ['sidebar-lists', 'ai-budget', 'sidebar-footer']);
+  assert.deepEqual(work, ['tabs', 'main', 'work-bottom']);
 });
 
 test('fails instead of building an unguarded copy when Herdr changes', () => {
