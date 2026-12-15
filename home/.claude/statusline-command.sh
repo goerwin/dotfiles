@@ -7,6 +7,12 @@ cwd=$(echo "$input" | jq -r '.workspace.current_dir // .cwd // ""')
 model=$(echo "$input" | jq -r '.model.display_name // ""')
 used_pct=$(echo "$input" | jq -r '.context_window.used_percentage // empty')
 ctx_size=$(echo "$input" | jq -r '.context_window.context_window_size // empty')
+# used_percentage counts against the auto-compact window when it's smaller than
+# the model's, so show that window as the size.
+compact_window=${CLAUDE_CODE_AUTO_COMPACT_WINDOW:-}
+if [[ "$compact_window" =~ ^[0-9]+$ ]] && { [ -z "$ctx_size" ] || [ "$compact_window" -lt "$ctx_size" ]; }; then
+  ctx_size=$compact_window
+fi
 # Live session effort first; fall back to the saved default
 effort=$(echo "$input" | jq -r '.effort.level // empty')
 if [ -z "$effort" ]; then
