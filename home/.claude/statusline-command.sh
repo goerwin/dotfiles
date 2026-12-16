@@ -106,10 +106,40 @@ limit_part() {
   printf '%s%s%s%s\033[0m' "$white" "$label" "$color" "$text"
 }
 
-five_pct=$(echo "$input" | jq -r '.rate_limits.five_hour.used_percentage // empty')
-five_reset=$(echo "$input" | jq -r '.rate_limits.five_hour.resets_at // empty')
-week_pct=$(echo "$input" | jq -r '.rate_limits.seven_day.used_percentage // empty')
-week_reset=$(echo "$input" | jq -r '.rate_limits.seven_day.resets_at // empty')
+cache_dir="${XDG_CACHE_HOME:-$HOME/.cache}/claude-statusline"
+
+# Claude Code only sends rate_limits after the session's first API response, so
+# the last known limits are cached and shared by all sessions. Per window, the
+# newest data wins: a later reset time, or the higher % within the same window
+# (usage only grows until it resets). This keeps an idle session's old numbers
+# from overwriting a busier session's. Time left is always computed from now.
+limits_cache="$cache_dir/rate-limits.json"
+live_limits=$(echo "$input" | jq -c '.rate_limits // {}' 2>/dev/null)
+[ -n "$live_limits" ] || live_limits='{}'
+cached_limits=$(jq -c . "$limits_cache" 2>/dev/null)
+[ -n "$cached_limits" ] || cached_limits='{}'
+limits=$(jq -nc --argjson a "$cached_limits" --argjson b "$live_limits" '
+  def newest(x; y):
+    if x == null then y elif y == null then x
+    elif (y.resets_at // 0) != (x.resets_at // 0) then
+      (if (y.resets_at // 0) > (x.resets_at // 0) then y else x end)
+    elif (y.used_percentage // 0) >= (x.used_percentage // 0) then y else x end;
+  {five_hour: newest($a.five_hour; $b.five_hour), seven_day: newest($a.seven_day; $b.seven_day)}
+  | with_entries(select(.value != null))' 2>/dev/null)
+[ -n "$limits" ] || limits=$cached_limits
+if [ "$limits" != "$cached_limits" ] && mkdir -p "$cache_dir"; then
+  echo "$limits" >"$limits_cache.$$" && mv "$limits_cache.$$" "$limits_cache"
+fi
+
+# Prints "<pct> <resets_at>" for a window; a window whose reset has passed is 0%.
+read_limit() {
+  echo "$limits" | jq -r --arg w "$1" --argjson now "$(date +%s)" '
+    .[$w] // empty
+    | if .resets_at != null and .resets_at <= $now then "0 "
+      else "\(.used_percentage // "") \(.resets_at // "")" end'
+}
+read -r five_pct five_reset < <(read_limit five_hour)
+read -r week_pct week_reset < <(read_limit seven_day)
 
 five_str=$(limit_part 5h "$five_pct" "$five_reset" left)
 week_str=$(limit_part wk "$week_pct" "$week_reset" left)
@@ -117,13 +147,16 @@ week_str=$(limit_part wk "$week_pct" "$week_reset" left)
 usage_parts=()
 [ -n "$five_str" ] && usage_parts+=("$five_str")
 [ -n "$week_str" ] && usage_parts+=("$week_str")
+# Flag numbers this session hasn't confirmed yet (before its first response)
+cached_tag=""
+[ "$live_limits" = '{}' ] && cached_tag=$(printf ' %s(cached)\033[0m' "$dim")
 
 # GoCode and Cursor budgets, e.g. "GoCode $366.49:46% • Cursor $201:40%".
 # The query can take seconds, so it runs in the background at most once a minute
 # and the status line shows the last cached result. A provider without
 # credentials (exit 78) is hidden and checked again only every 30 minutes.
 budget_query="$HOME/.local/bin/ai-budget"
-budget_cache="${XDG_CACHE_HOME:-$HOME/.cache}/claude-statusline"
+budget_cache=$cache_dir
 
 refresh_budget() {
   local provider=$1 timeout=$2 shell_option=$3 file="$budget_cache/$1" minutes=1
@@ -169,7 +202,7 @@ fi
 printf '%s' "${parts[*]}"
 if [ ${#usage_parts[@]} -gt 0 ]; then
   usage_line=$(printf '%s · ' "${usage_parts[@]}")
-  printf '\n%s' "${usage_line% · }"
+  printf '\n%s%s' "${usage_line% · }" "$cached_tag"
 fi
 [ -n "$budget_line" ] && printf '\n%b' "$budget_line"
 exit 0
