@@ -164,8 +164,7 @@ export function resizeFrame(
 
 /**
  * Spans to try when an app keeps a window bigger than asked: first push the
- * end edge out a cell at a time, then pull the start edge back. Same order as
- * the old Phoenix config.
+ * end edge out a cell at a time, then pull the start edge back.
  */
 export function fallbackSpans(span: Span, cellCount: number): Span[] {
   const spans: Span[] = [];
