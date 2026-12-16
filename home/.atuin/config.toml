@@ -1,0 +1,28 @@
+# Atuin reads ~/.atuin/config.toml when it exists, not ~/.config/atuin.
+# Every option with its default: `atuin default-config`.
+# Docs: https://docs.atuin.sh/latest/configuration/
+
+enter_accept = true
+
+## Show search inline below the prompt instead of full screen.
+style = "compact"
+inline_height = 15
+inline_height_shell_up_key_binding = 12
+show_tabs = false
+
+## Custom keys for interactive search. Defining [keymap] makes atuin ignore [keys].
+[keymap.emacs]
+## Left at the start of the search box: put the selected command on the line to edit.
+"left" = [
+  { when = "cursor-at-start", action = "return-selection" },
+  { action = "cursor-left" },
+]
+## Cmd+Left: Ghostty sends ctrl-a for it. "super-left" covers terminals that report Cmd.
+"ctrl-a" = [
+  { when = "cursor-at-start", action = "return-selection" },
+  { action = "cursor-start" },
+]
+"super-left" = [
+  { when = "cursor-at-start", action = "return-selection" },
+  { action = "cursor-start" },
+]
