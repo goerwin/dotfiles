@@ -1,0 +1,19 @@
+// Type check only: `make lint` runs tsc against the types inside the installed
+// Hammerspoon 2 app; `make install` builds with esbuild.
+{
+  "compilerOptions": {
+    "target": "es2022",
+    "module": "preserve",
+    "strict": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
+    "types": [],
+    "lib": ["es2022"]
+  },
+  "files": [
+    "/Applications/Hammerspoon 2.app/Contents/Resources/hammerspoon.d.ts",
+    "init.ts"
+  ]
+}

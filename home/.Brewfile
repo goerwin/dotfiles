@@ -1,4 +1,5 @@
 tap "cameroncooke/axe"
+tap "hammerspoon/tap"
 # Native desktop automation CLI for AI agents
 brew "agent-desktop"
 # Improved shell history for zsh, bash, fish and nushell
@@ -68,7 +69,7 @@ cask "grandperspective"
 # Write, edit, and chat about your code with AI
 cask "grok-build-app"
 # Desktop automation application
-cask "hammerspoon"
+cask "hammerspoon/tap/hammerspoon2"
 # Tool to control external monitor brightness & volume
 cask "monitorcontrol"
 # Terminal-based web browser
