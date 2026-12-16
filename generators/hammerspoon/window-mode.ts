@@ -167,7 +167,7 @@ const HUD_TEXT = [
   'h j k l  ← ↓ ↑ →   move',
   '⇧ + the same       resize',
   'c  ⇧c              center, smaller',
-  'f                  maximize',
+  'm                  maximize',
   '[  ]               left / right half',
   'n  ⇧n              next / prev screen',
   'esc  ⏎  ⌥w         exit',
@@ -288,7 +288,7 @@ export function setupWindowMode() {
 
   mode.bind([], 'c', () => stepCycle('center', 1));
   mode.bind(['shift'], 'c', () => stepCycle('center', -1));
-  mode.bind([], 'f', () => stepCycle('maximized', 1));
+  mode.bind([], 'm', () => stepCycle('maximized', 1));
   mode.bind([], '[', () => stepCycle('left', 1));
   mode.bind([], ']', () => stepCycle('right', 1));
   mode.bind([], 'n', () => toScreen(1));
