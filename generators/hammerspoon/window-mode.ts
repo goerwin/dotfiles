@@ -1,5 +1,5 @@
 /**
- *  Window mode: option+w turns it on and shows a HUD; esc, return or option+w
+ *  Window mode: option+w turns it on and shows a HUD; esc or option+w
  *  turns it off. While it's on, only the keys bound below are taken, and they
  *  act on whichever window has focus. Everything else reaches macOS as usual.
  */
@@ -170,7 +170,7 @@ const HUD_TEXT = [
   'm                  maximize',
   '[  ]               left / right half',
   'n  ⇧n              next / prev screen',
-  'esc  ⏎  ⌥w         exit',
+  'esc  ⌥w            exit',
 ].join('\n');
 
 /** The on-screen box shown while window mode is on. */
@@ -266,7 +266,6 @@ export function setupWindowMode() {
 
   const exit = () => mode.exit();
   mode.bind([], 'escape', exit);
-  mode.bind([], 'return', exit);
   mode.bind(['alt'], 'w', exit);
 
   /** Binds a key that also repeats while held. */
