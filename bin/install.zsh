@@ -86,6 +86,9 @@ node --env-file-if-exists=.env generators/karabiner/_template.ts \
   >build/home/.config/karabiner/karabiner.json
 node --env-file-if-exists=.env generators/key-remapper/_localPw.ts \
   >build/home/keyRemapperMac/rules/_localPw.json
+npm_config_registry=https://registry.npmjs.org npx -y esbuild@0.28.2 \
+  generators/hammerspoon/init.ts --bundle --format=iife --target=es2022 \
+  --log-level=warning --outfile=build/home/.config/Hammerspoon2/init.js || exit 1
 # Built from the installed Herdr App, so its updates reach the custom layout.
 node generators/herdr-app/main-custom.mjs "$homeDir/.config/herdr-app" \
   build/home/.config/herdr-app
@@ -112,6 +115,15 @@ fi
 install -m 644 "$claudeSettingsTemp" "$claudeSettings"
 rm -f "$claudeSettingsTemp"
 print -r -- "  ✅ Claude Code settings"
+
+if command -v hs2 &>/dev/null && pgrep -xq 'Hammerspoon 2'; then
+  # Reloading tears down the connection hs2 waits on, so it runs just after the reply.
+  if echo 'hs.timer.doAfter(0.2, hs.reload)' | hs2 --no-prompt &>/dev/null; then
+    print -r -- "  ✅ Hammerspoon 2 reloaded"
+  else
+    print -r -- "  ⚠️  Couldn't reach Hammerspoon 2. Reload it from its menu bar icon"
+  fi
+fi
 
 if command -v herdr-app &>/dev/null; then
   if herdr-app do layout.switch --name main-custom &>/dev/null; then
