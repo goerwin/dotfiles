@@ -1,0 +1,5 @@
+interface:
+  display_name: "Goerwin Share"
+  short_description: "Share local files or apps over the tailnet"
+policy:
+  allow_implicit_invocation: false
