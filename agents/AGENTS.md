@@ -15,6 +15,7 @@
 - Be concise. Do not expand explanations more than necessary.
 - Use plain, natural language when replying and writting. Avoid complex or hard-to-follow wording. Aim for an “explain it like I’m 5” approach while keeping it professional.
 - Prefer straight apostrophes (') over typographic apostrophes (’) in contractions and possessives (e.g. I'm, we're, user's).
+- End every reply with one status line: 🟢 done, nothing waiting on the user; 🟡 still in progress; 🔴 waiting on the user, naming the action needed.
 
 ## Git
 
