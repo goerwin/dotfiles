@@ -68,7 +68,6 @@ cask "cursor-cli"
 cask "grandperspective"
 # Write, edit, and chat about your code with AI
 cask "grok-build-app"
-# Desktop automation application
 cask "hammerspoon/tap/hammerspoon2"
 # Tool to control external monitor brightness & volume
 cask "monitorcontrol"
