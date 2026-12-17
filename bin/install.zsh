@@ -31,7 +31,7 @@ fi
 
 homeDir=${HOME}
 
-echo "◆ Dotfiles Installer\n"
+echo "◆ Dotfiles Installer"
 
 # zsh-z has no Homebrew formula.
 if [[ ! -d "$homeDir/.zsh/zsh-z" ]]; then
