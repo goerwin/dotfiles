@@ -143,11 +143,13 @@ done
 
 GOERWIN_SKILLS_HOME="$homeDir" zsh bin/install-skills.zsh --no-update
 
+echo "\n⚙️  Applying macOS settings"
 # Restore spacing: defaults -currentHost delete -globalDomain NSStatusItemSpacing
 defaults -currentHost write -globalDomain NSStatusItemSpacing -int 12
 defaults write NSGlobalDomain AppleKeyboardUIMode -int 3
 # Keeps Xcode's build products out of Spotlight, so Alfred only finds the installed apps.
 defaults write com.apple.dt.Xcode IDECustomDerivedDataLocation "$homeDir/Library/Developer/Xcode/DerivedData.noindex"
+print -r -- "  ✅ Menu bar spacing, keyboard navigation, Xcode DerivedData"
 
 # hidutil settings reset after restarts.
 capsLockHelper="$homeDir/.local/bin/caps-lock-delay-fix"
@@ -176,9 +178,10 @@ if launchctl print "$launchDomain" &>/dev/null; then
   else
     launchctl bootstrap "$launchDomain" "$capsLockAgent"
   fi
-  "$capsLockHelper"
+  "$capsLockHelper" >/dev/null
+  print -r -- "  ✅ Caps Lock delay fix"
 else
-  echo "Caps Lock delay setting will apply at the next graphical login."
+  print -r -- "  ⚠️  Caps Lock delay fix will apply at the next graphical login"
 fi
 
 echo "\n🎉 Done!"

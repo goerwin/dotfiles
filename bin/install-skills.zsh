@@ -11,13 +11,15 @@ cd "${scriptPath:h:h}" || exit 1
 case "${1:-}" in
   --no-update) ;;
   "")
-    print -r -- "Pulling latest dotfiles"
+    print -r -- "⬇️  Pulling latest dotfiles"
     git pull --ff-only
     exec zsh "$scriptPath" --no-update ;;
   *) print -ru2 -- "Usage: install-skills.zsh [--no-update]"; exit 1 ;;
 esac
 
 skillsInstallHome="${GOERWIN_SKILLS_HOME:-$HOME}"
+
+echo "\n🧠 Installing agent skills"
 
 node lib/build-skills.mjs
 mkdir -p "$skillsInstallHome/.agents/skills" "$skillsInstallHome/.claude/skills" "$skillsInstallHome/.codex/skills"
@@ -47,7 +49,7 @@ for source in ./build/skills/*(/N); do
   rsync -a --delete --exclude='__pycache__' --exclude='*.pyc' --exclude='tests' "$source/" "$destination/"
   ln -sfn "../../.agents/skills/$skill" "$claudeLink"
   ln -sfn "../../.agents/skills/$skill" "$codexLink"
-  print -r -- "Installed $skill"
+  print -r -- "  ✅ $skill"
 done
 
 # Removes goerwin-* skills no longer in the repo; other skills are left alone.
@@ -62,7 +64,7 @@ for installed in "$skillsInstallHome"/.agents/skills/goerwin-*(/N); do
     fi
   done
   rm -rf "$installed"
-  print -r -- "Removed $skill"
+  print -r -- "  🗑️  $skill"
 done
 
 # Agents have no shared global location, so each gets a copy of AGENTS.md.
@@ -71,5 +73,5 @@ for agentInstructions in .claude/CLAUDE.md .codex/AGENTS.md; do
   mkdir -p "${destination:h}"
   rm -f "$destination"
   install -m 644 build/AGENTS.md "$destination"
-  print -r -- "Installed $destination"
+  print -r -- "  ✅ $destination"
 done
