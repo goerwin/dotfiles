@@ -56,6 +56,7 @@ main() {
   apps=("${selected[@]}")
 
   print -r -- "◆ Apps Installer"
+  print
   if (( update )); then
     print -r -- "Updating repos and installing: ${(j:, :)apps}. Logs: $logDir"
   else

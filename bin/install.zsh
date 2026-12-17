@@ -29,9 +29,13 @@ if ! command -v brew &>/dev/null; then
   eval "$("$brewExecutable" shellenv)"
 fi
 
-homeDir=${HOME}
+homeDir=$(cd "$HOME" && pwd -P)
+manifestDir="$homeDir/.local/state/dotfiles"
 
 echo "◆ Dotfiles Installer"
+
+# The section starts here so clone and generator output lands under it.
+echo "\n📂 Copying dotfiles → $homeDir"
 
 # zsh-z has no Homebrew formula.
 if [[ ! -d "$homeDir/.zsh/zsh-z" ]]; then
@@ -93,9 +97,6 @@ npm_config_registry=https://registry.npmjs.org npx -y esbuild@0.28.2 \
 node generators/herdr-app/main-custom.mjs "$homeDir/.config/herdr-app" \
   build/home/.config/herdr-app
 
-homeDir=$(cd "$homeDir" && pwd -P)
-manifestDir="$homeDir/.local/state/dotfiles"
-echo "\n📂 Copying dotfiles → $homeDir"
 sync_files build/home "$homeDir" "$manifestDir/home.txt" || exit 1
 
 if command -v codex &>/dev/null && command -v python3 &>/dev/null; then
