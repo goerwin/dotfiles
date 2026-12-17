@@ -73,7 +73,8 @@ it only after the user agrees, and never turn a feedback-bar call into a rule.
 With feedback decided, draft one [reply](#replies) per piece of feedback in
 `.task/replies.md`, following [outgoing](#outgoing), after the fixes are
 committed so applied replies match what was done. Its tag is the feedback's
-outcome. Never push or post; publish-pr sends the replies.
+outcome. Never push or post; publish-pr pushes the fixes, then publish-feedback
+sends the replies.
 
 End with what was applied, pushed back, deferred, and asked, the commits, and
 the checks you ran. Suggest the next step as an action.

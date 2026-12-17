@@ -1,0 +1,5 @@
+interface:
+  display_name: "Goerwin Publish Feedback"
+  short_description: "Post a pending review or send drafted replies"
+policy:
+  allow_implicit_invocation: false

@@ -38,16 +38,17 @@ On your own work:
 4. No review of HEAD: review the code.
 5. `open` or `accepted` findings, or unanswered PR feedback without a
    drafted reply: address them.
-6. No PR, unpushed commits, or drafted replies: publish the PR.
-7. Otherwise: nothing left; the PR waits on its reviewers.
+6. No PR or unpushed commits: publish the PR.
+7. Drafted replies: publish the feedback.
+8. Otherwise: nothing left; the PR waits on its reviewers.
 
 On someone else's PR (`task.md` holds only the link, and the author isn't
 you):
 
 1. HEAD differs from the PR's head: pull.
-2. No review of the PR's head, or `open` or `accepted` findings: review the
-   PR.
-3. Otherwise: nothing left; the PR waits on its author.
+2. No review of the PR's head, or `open` findings: review the PR.
+3. `accepted` findings: publish the feedback.
+4. Otherwise: nothing left; the PR waits on its author.
 
 Show it compactly:
 

@@ -1,7 +1,8 @@
 ## Replies
 
 Replies to PR feedback wait in `.task/replies.md` until they're published:
-address drafts them, and publish-pr sends them. Each reply is one section:
+address drafts them, and publish-feedback sends them. Each reply is one
+section:
 
 ~~~md
 ### R1: src/menu.tsx:95
