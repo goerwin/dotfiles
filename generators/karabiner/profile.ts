@@ -59,6 +59,11 @@ export const fnFunctionKeys = [
 ];
 
 export const simpleModifications = [
+  // TODO: Caps Lock is set to "No Action" for the built-in keyboard in System
+  // Settings > Keyboard > Keyboard Shortcuts > Modifier Keys, so its driver can't
+  // get stuck with Caps Lock on (LED on, typing lowercase). Set it back to
+  // "Caps Lock" once this is fixed:
+  // https://github.com/pqrs-org/Karabiner-Elements/issues/4652
   { from: { key_code: 'caps_lock' }, to: [{ key_code: 'f18' }] },
   {
     from: { key_code: 'grave_accent_and_tilde' },
