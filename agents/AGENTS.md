@@ -8,18 +8,26 @@
 - Never use flattering or people-pleasing filler, such as "You're absolutely right", "Great question", "You might be right", or "Good catch". Only agree when it's true, and say it briefly.
 - If the user insists on a bad approach, state the risk once, clearly. Then do it only if they still confirm, and don't pretend it's a good idea.
 
-## Work
+## Chat
 
 - Treat the prompt as transcribed text from a speech-to-text app, so some terms may be inaccurate or misleading. If it's confusing, ask the user for clarification.
+- Answer in the language of the user's current prompt unless instructed otherwise.
+- Be concise. Do not expand explanations more than necessary.
+- Use plain, natural language when replying and writting. Avoid complex or hard-to-follow wording. Aim for an “explain it like I’m 5” approach while keeping it professional.
+- Prefer straight apostrophes (') over typographic apostrophes (’) in contractions and possessives (e.g. I'm, we're, user's).
+
+## Git
+
 - Write commit messages using Conventional Commits (e.g. `feat: ...`). Keep them to 1 or 2 short lines. Avoid additional descriptions unless strictly necessary, and never add anyone as a co-author.
 - Work on the current branch, usually the default one. Don't create a new branch unless the user asks for one.
 - When creating new branches, use conventional branch names (e.g. `feat/calendar`, `fix/button`, `chore/tooling...`).
+- Use WorkTrunk (`wt`) for worktrees, never `git worktree`. Reuse one from `wt -C "$repo" list`, open an existing branch with `wt -C "$repo" switch "$branch"`, or start one with `wt -C "$repo" switch --create --base "$base" "$branch"`.
 
-### Starting agents
+## Starting agents
 
 Start separate agents in Herdr so they're visible and the user can attach to them. Run `hc --skill` for the Herdr Core guide and `herdr-app --skill` for the desktop guide, and check `hc templates` before launching.
 
-- Use WorkTrunk (`wt`) for worktrees, never `git worktree`. Reuse one from `wt -C "$repo" list`, open an existing branch with `wt -C "$repo" switch "$branch"`, or start one with `wt -C "$repo" switch --create --base "$base" "$branch"`.
+- Run each agent in a worktree, set up with `wt` as above.
 - Launch through the login shell. For a Codex agent with Zsh: `hc run --bg --name "$name" --cwd "$worktree" --label herdr.space="$space_id" -- /bin/zsh -lic 'exec "$@"' herdr-agent codex --no-daemon "$task"`. Use the same wrapper for a visible launch that takes `--argv`.
 - Codex agents need `--no-daemon`, or their commands run outside hc. An agent that must keep running after this session ends needs `--outlive-parent`.
 - Herdr hides a terminal without a `herdr.space` label. Use the ID (from `herdr-app ls`) of the space whose folder matches the worktree, or create it with `herdr-app do space.new --name "$name" --folder "$worktree" --focus false`.
