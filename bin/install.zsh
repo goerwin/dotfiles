@@ -146,6 +146,7 @@ GOERWIN_SKILLS_HOME="$homeDir" zsh bin/install-skills.zsh --no-update
 echo "\n⚙️  Applying macOS settings"
 # Restore spacing: defaults -currentHost delete -globalDomain NSStatusItemSpacing
 defaults -currentHost write -globalDomain NSStatusItemSpacing -int 12
+# Turns on keyboard navigation, so Tab moves focus to every control, buttons included.
 defaults write NSGlobalDomain AppleKeyboardUIMode -int 3
 # Keeps Xcode's build products out of Spotlight, so Alfred only finds the installed apps.
 defaults write com.apple.dt.Xcode IDECustomDerivedDataLocation "$homeDir/Library/Developer/Xcode/DerivedData.noindex"
