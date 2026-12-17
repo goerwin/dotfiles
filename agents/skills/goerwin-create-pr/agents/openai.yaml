@@ -1,5 +1,0 @@
-interface:
-  display_name: "Goerwin Create PR"
-  short_description: "Open a draft PR from the task"
-policy:
-  allow_implicit_invocation: false

@@ -19,11 +19,14 @@ Gather:
 - **Git:** commits since the base, uncommitted changes outside `.task/`, and
   unpushed commits.
 - **Reviews:** each file in `.task/reviews/` with its `commit`, and its
-  findings counted by [status](#statuses). Flag reviews whose `commit` isn't
-  HEAD as stale.
+  findings counted by [status](#statuses), from
+  [the list](#listing-findings). Flag reviews whose `commit` isn't HEAD as
+  stale.
 - **PR:** `gh pr view --json url,isDraft,author,headRefOid`, the number of
   unresolved review threads, and review summaries or top-level comments you
   haven't commented after.
+- **Replies:** the [replies](#replies) in `.task/replies.md` counted by
+  `status`.
 
 Pick the next action: the first one that applies.
 
@@ -33,10 +36,10 @@ On your own work:
 2. Acceptance criteria not done: implement the task.
 3. Uncommitted changes: finish or commit them.
 4. No review of HEAD: review the code.
-5. `open` or `accepted` findings, or unanswered PR feedback: address them.
-6. No PR: open a draft PR.
-7. Unpushed commits: push them.
-8. Otherwise: nothing left; the PR waits on its reviewers.
+5. `open` or `accepted` findings, or unanswered PR feedback without a
+   drafted reply: address them.
+6. No PR, unpushed commits, or drafted replies: publish the PR.
+7. Otherwise: nothing left; the PR waits on its reviewers.
 
 On someone else's PR (`task.md` holds only the link, and the author isn't
 you):
@@ -55,6 +58,7 @@ Git:      5 commits since origin/main, clean, 2 unpushed
 Reviews:  review-01 @ 3f2a1c9 (stale): 2 fixed, 1 rejected
           review-02 @ HEAD: 1 open
 PR:       #42, draft, 1 unresolved thread
+Replies:  1 drafted, 3 sent
 Next:     address the open finding and the thread
 ~~~
 
@@ -63,3 +67,5 @@ Next:     address the open finding and the thread
 [Include: base.md](../shared/base.md)
 
 [Include: finding.md](../shared/finding.md)
+
+[Include: replies.md](../shared/replies.md)

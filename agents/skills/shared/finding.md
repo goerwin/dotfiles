@@ -78,3 +78,19 @@ the body's fix; the body stays as written, as the original evidence.
 status: accepted
 fix: Guard in the route instead of the menu, and add a route test.
 ~~~
+
+### Listing findings
+
+List every finding as `ID, status, severity, location, title`, one per line,
+instead of reading each file. Set `status=open` (or another status) to list
+only those, and read a finding's body only when you act on it:
+
+~~~sh
+awk -v status= '
+  /^### F[0-9]+: / { id = $2; sub(":", "", id); title = substr($0, index($0, ": ") + 2) }
+  /^`.*` · .* · (high|medium|low)$/ { n = split($0, part, " · "); loc = part[1]; sev = part[n] }
+  /^status: / && (status == "" || $2 == status) {
+    file = FILENAME; sub(".*/", "", file); sub("[.]md$", "", file)
+    printf "%s#%s\t%s\t%s\t%s\t%s\n", file, id, $2, sev, loc, title
+  }' .task/reviews/*.md
+~~~
