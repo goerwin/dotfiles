@@ -141,7 +141,7 @@ for editor in Code Cursor; do
   sync_files build/editors "$editorDir" "$manifestDir/${(L)editor}.txt" || exit 1
 done
 
-GOERWIN_SKILLS_HOME="$homeDir" zsh bin/install-skills.zsh --no-update
+DOTFILES_NESTED=1 GOERWIN_SKILLS_HOME="$homeDir" zsh bin/install-skills.zsh --no-update
 
 echo "\n⚙️  Applying macOS settings"
 # Restore spacing: defaults -currentHost delete -globalDomain NSStatusItemSpacing

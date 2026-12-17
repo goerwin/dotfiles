@@ -35,38 +35,29 @@ extensions=(
   "yoavbls.pretty-ts-errors"
 )
 
-echo "Installing extensions..."
+print -r -- "◆ Editor Extensions Installer"
 
-# Check which editors are available
-cursor_available=false
-vscode_available=false
+typeset -A editorNames=(cursor Cursor code "VS Code")
+editors=()
+for editor in cursor code; do
+  command -v "$editor" &>/dev/null && editors+=("$editor")
+done
 
-if command -v cursor &> /dev/null; then
-  cursor_available=true
-  echo "📝 Cursor detected"
-fi
-
-if command -v code &> /dev/null; then
-  vscode_available=true
-  echo "📝 VS Code detected"
-fi
-
-if [ "$cursor_available" = false ] && [ "$vscode_available" = false ]; then
-  echo "⚠️ Neither Cursor nor VS Code found!"
+if (( ! ${#editors} )); then
+  print -ru2 -- "  ⚠️  Neither Cursor nor VS Code found"
   exit 1
 fi
 
-# Install extensions in a single pass
-for ext in "${extensions[@]}"; do
-  echo "Installing $ext..."
-
-  if [ "$cursor_available" = true ]; then
-    cursor --install-extension "$ext" || echo "  ⚠️ Failed in Cursor"
-  fi
-
-  if [ "$vscode_available" = true ]; then
-    code --install-extension "$ext" || echo "  ⚠️ Failed in VS Code"
-  fi
+for editor in "${editors[@]}"; do
+  echo "\n🧩 Installing ${editorNames[$editor]} extensions"
+  for ext in "${extensions[@]}"; do
+    # Shows the CLI's output only when the install fails.
+    if output=$("$editor" --install-extension "$ext" 2>&1); then
+      print -r -- "  ✅ $ext"
+    else
+      print -r -- "  ⚠️  $ext: ${output##*$'\n'}"
+    fi
+  done
 done
 
-echo "🎉 All extension installations finished!"
+echo "\n🎉 Done!"

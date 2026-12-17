@@ -18,7 +18,10 @@ case "${1:-}" in
 esac
 
 skillsInstallHome="${GOERWIN_SKILLS_HOME:-$HOME}"
+# install.zsh runs this as one of its sections, under its own title.
+nested=${DOTFILES_NESTED:-}
 
+[[ -n "$nested" ]] || print -r -- "◆ Skills Installer"
 echo "\n🧠 Installing agent skills"
 
 node lib/build-skills.mjs
@@ -75,3 +78,5 @@ for agentInstructions in .claude/CLAUDE.md .codex/AGENTS.md; do
   install -m 644 build/AGENTS.md "$destination"
   print -r -- "  ✅ $destination"
 done
+
+[[ -n "$nested" ]] || echo "\n🎉 Done!"

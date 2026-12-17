@@ -55,6 +55,7 @@ main() {
   done
   apps=("${selected[@]}")
 
+  print -r -- "◆ Apps Installer"
   if (( update )); then
     print -r -- "Updating repos and installing: ${(j:, :)apps}. Logs: $logDir"
   else
@@ -68,12 +69,12 @@ main() {
   (( needsSigning || needsLocalSigning )) && source "$dotfilesDir/lib/signing.zsh"
   (( needsSigning )) && preflights+=("Signing credentials|Checked|check_signing")
   (( needsLocalSigning )) && preflights+=("Local signing certificate|Ready|local_signing_prepare")
-  (( ${#preflights} )) && run_section "Preflight checks" "${preflights[@]}"
+  (( ${#preflights} )) && run_section "🔍 Preflight checks" "${preflights[@]}"
 
-  (( update )) && run_section "Updating repositories" "${updates[@]}"
-  run_section "Installing apps" "${installs[@]}"
+  (( update )) && run_section "⬇️  Updating repositories" "${updates[@]}"
+  run_section "📦 Installing apps" "${installs[@]}"
 
-  printf '\n✅ Installed %s (%s).\n' "${(j:, :)apps}" "$(duration "$((SECONDS - startedAt))")"
+  printf '\n🎉 Installed %s (%s).\n' "${(j:, :)apps}" "$(duration "$((SECONDS - startedAt))")"
 }
 
 platform_name() {
@@ -145,7 +146,7 @@ configure_ios() {
 }
 
 trap finish EXIT
-trap 'stop_preview; print -u2 "✗ Interrupted"; exit 130' INT TERM
+trap 'stop_preview; print -u2 "❌ Interrupted"; exit 130' INT TERM
 
 # Runs a section of "Name|Success label|command" steps; numbering is derived,
 # so adding or removing lines is enough. Commands split with (z), so quote
@@ -164,13 +165,13 @@ run_section() {
     logIdx=$((logIdx + 1))
     local logFile="$logDir/$(printf '%02d' "$logIdx")-${name//[^a-zA-Z0-9]/-}.log"
     started=$SECONDS
-    printf -v header '[%d/%d] %s ... ' "$i" "$total" "$name"
+    printf -v header '  [%d/%d] %s ... ' "$i" "$total" "$name"
     local -a argv=("${(@Q)${(z)command}}")
     if run_step "$header" "$logFile" "${argv[@]}"; then
-      printf '✓ %s (%s)\n' "$label" "$(duration "$((SECONDS - started))")"
+      printf '✅ %s (%s)\n' "$label" "$(duration "$((SECONDS - started))")"
     else
       exitCode=$?
-      printf '✗ Failed (exit %d, %s)\n' \
+      printf '❌ Failed (exit %d, %s)\n' \
         "$exitCode" "$(duration "$((SECONDS - started))")" >&2
       print -ru2 -- "Last 40 log lines:"
       tail -n 40 "$logFile" >&2
@@ -218,7 +219,7 @@ draw_preview() {
       | sed -e $'s/.*\r//' -e $'s/\e\\[[0-9;?]*[A-Za-z]//g')"})
     frame=$'\r\e[J'"$header$(duration "$((SECONDS - started))")"
     for line in "${lines[@]}"; do
-      frame+=$'\n\e[2m  │ '"${line[1,cols-6]}"$'\e[0m'
+      frame+=$'\n\e[2m    │ '"${line[1,cols-8]}"$'\e[0m'
     done
     (( ${#lines} )) && frame+=$'\e['"${#lines}A"
     print -rn -- "$frame"
