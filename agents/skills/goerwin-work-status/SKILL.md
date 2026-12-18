@@ -11,15 +11,15 @@ tests, or post. Work only from what you read now, never from memory.
 
 Gather:
 
-- **Task:** whether `.task/task.md` exists, and whether it's a full task or
+- **Task:** whether `TASK/task.md` exists, and whether it's a full task or
   only a PR link, as in [Task](#task).
 - **Acceptance criteria**, for a full task: each one done (code and test
   exist), partly done, or not started, from the diff against the
   [base](#base).
-- **Git:** commits since the base, uncommitted changes outside `.task/`,
+- **Git:** commits since the base, uncommitted changes,
   unpushed commits, and conflicts with the base
   (`git merge-tree --write-tree --quiet origin/BASE HEAD` fails).
-- **Reviews:** each file in `.task/reviews/` with its `commit` and number of
+- **Reviews:** each file in `TASK/reviews/` with its `commit` and number of
   findings. Flag reviews whose `commit` isn't HEAD as stale, and say whether
   the commits since the newest one only fix triaged entries.
 - **Triage:** from the [triage file](#triage-file)'s [listing](#listing), the
@@ -74,6 +74,8 @@ Next:     triage the new finding and the thread
 ~~~
 
 [Include: read-task.md](../shared/read-task.md)
+
+[Include: task-folder.md](../shared/task-folder.md)
 
 [Include: base.md](../shared/base.md)
 

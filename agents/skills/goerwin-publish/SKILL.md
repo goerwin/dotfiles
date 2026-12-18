@@ -23,7 +23,7 @@ step as an action.
 
 ### Gather
 
-1. Stop when there are uncommitted changes outside `.task/`, or no commits
+1. Stop when there are uncommitted changes, or no commits
    since the [base](#base).
 2. Collect what's waiting:
    - Commits not on the remote branch, or the whole branch when it was never
@@ -114,6 +114,8 @@ user asks.
 [Include: triage-file.md](../shared/triage-file.md)
 
 [Include: read-task.md](../shared/read-task.md)
+
+[Include: task-folder.md](../shared/task-folder.md)
 
 [Include: base.md](../shared/base.md)
 

@@ -1,6 +1,6 @@
 ## Triage file
 
-`.task/triage.md` holds every decision on review findings and PR feedback,
+`TASK/triage.md` holds every decision on review findings and PR feedback,
 and what came of it. Each triage pass adds one section. Nobody edits or
 deletes an entry, except to add its progress line.
 
@@ -60,9 +60,9 @@ Findings no triage has decided yet:
 
 ~~~sh
 comm -23 \
-  <(grep -H '^### F[0-9]*:' .task/reviews/*.md |
+  <(grep -H '^### F[0-9]*:' TASK/reviews/*.md |
     sed -E 's|^.*/(review-[0-9]+)\.md:### (F[0-9]+):.*|\1#\2|' | sort -u) \
-  <(grep -o '^### review-[0-9]*#F[0-9]*' .task/triage.md 2>/dev/null |
+  <(grep -o '^### review-[0-9]*#F[0-9]*' TASK/triage.md 2>/dev/null |
     cut -c5- | sort -u)
 ~~~
 
@@ -84,5 +84,5 @@ awk -F ' · ' '
       k = order[i]
       printf "%s\t%s\t%s\t%s\t%s\n", k, decision[k], progress[k], loc[k], item[k]
     }
-  }' .task/triage.md
+  }' TASK/triage.md
 ~~~

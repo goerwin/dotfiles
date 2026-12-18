@@ -1,7 +1,7 @@
 ## Review
 
 Review the change against its task in one blind pass. Don't read
-`.task/reviews/`, `.task/triage.md`, PR comments, or other reviewers' output,
+`TASK/reviews/`, `TASK/triage.md`, PR comments, or other reviewers' output,
 and don't change the code, the task, or GitHub. The only thing you write is
 your review file. You are the only reviewer; never start other agents.
 

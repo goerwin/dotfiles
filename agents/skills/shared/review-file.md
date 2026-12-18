@@ -1,9 +1,9 @@
 ## Review files
 
-Each review pass is one file in `.task/reviews/`, named `review-NN.md`
+Each review pass is one file in `TASK/reviews/`, named `review-NN.md`
 (`review-01.md`, `review-02.md`, ...). Claim the next free number before
 writing, so parallel passes never share a file: run
-`set -C; : > .task/reviews/review-NN.md`, and try the next number when it
+`set -C; : > TASK/reviews/review-NN.md`, and try the next number when it
 fails.
 
 ~~~md
@@ -50,4 +50,4 @@ The checks you ran and any verification limits.
 - With no findings, still list the areas, then write "No actionable
   findings." Don't pad.
 - A review file never changes once it's written. Decisions about its findings
-  go in `.task/triage.md`.
+  go in `TASK/triage.md`.

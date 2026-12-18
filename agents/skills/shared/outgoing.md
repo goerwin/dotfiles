@@ -3,8 +3,7 @@
 - Commit with Conventional Commits subjects in 1 or 2 short lines
   (`fix: keep cursors stable across pages`). No body unless strictly needed,
   and never add co-authors.
-- Stage files by path. Never stage, commit, stash, or clean anything in
-  `.task/`; that's the user's.
+- Stage files by path.
 - Never squash or rewrite history, and never stash, reset, or discard work you
   didn't make.
 
@@ -31,7 +30,7 @@ needs one confirmation from the user first.
   ticket keys or links (unless the user wrote one into the text), chat
   threads, people's or team names, internal hostnames, customer data, or
   secrets. This covers commit messages, branch names, PR titles and
-  descriptions, comments, and replies. `.task/` is private and can hold
+  descriptions, comments, and replies. The task folder is private and can hold
   anything; what you write from it can't.
 - GitHub text sounds like a person wrote it: casual, direct, brief, no
   hedging, no em dashes. No praise openers ("Good catch"), restating the

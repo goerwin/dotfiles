@@ -1,6 +1,6 @@
 ---
 name: goerwin-mutation-test
-description: Mutation-test the tests of a change, a set of folders or files, or the whole repo, and save the behavior no test protects and the tests that are noise in .task/reviews/. Reports only; restores every mutated file. Use only when explicitly invoked.
+description: Mutation-test the tests of a change, a set of folders or files, or the whole repo, and save the behavior no test protects and the tests that are noise in its task folder. Reports only; restores every mutated file. Use only when explicitly invoked.
 argument-hint: "[change | paths | repo]"
 disable-model-invocation: true
 ---
@@ -39,9 +39,9 @@ without asking.
 - Read the [task](#task), and stop when there's none. For paths and repo
   scopes, run this on a branch made for that cleanup, so fixes don't land in
   unrelated work.
-- Stop when there are uncommitted changes outside `.task/`
-  (`git status --porcelain -- . ':(exclude).task'`), so every mutated file can
-  be restored from git and the review matches a commit.
+- Stop when there are uncommitted changes (`git status --porcelain`), so
+  every mutated file can be restored from git and the review matches a
+  commit.
 - Run the scoped tests twice on unmodified code. They must pass both times;
   when they fail or flake, stop and report that instead.
 - Don't run this while another agent is editing the same checkout. Never
@@ -67,8 +67,7 @@ difference) and mutants in logging, types, or comments.
 For each mutant: apply it, run the scoped tests, record **killed** (and by
 which tests) or **survived**, then restore the file with `git restore FILE`.
 Run the full suite on survivors before reporting them, since coverage
-elsewhere counts. When done, confirm `git status` shows no changes outside
-`.task/`.
+elsewhere counts. When done, confirm `git status` shows no changes.
 
 ## Judge
 
@@ -112,6 +111,8 @@ End with the review file's path, the score, and the findings counted by
 severity. Suggest the next step: triage the findings.
 
 [Include: read-task.md](../shared/read-task.md)
+
+[Include: task-folder.md](../shared/task-folder.md)
 
 [Include: base.md](../shared/base.md)
 

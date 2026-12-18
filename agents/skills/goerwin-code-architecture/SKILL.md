@@ -1,6 +1,6 @@
 ---
 name: goerwin-code-architecture
-description: Review a codebase or folder for structure, dependency direction, duplication, hacky or unused code, and other design risks, and save the findings in .task/reviews/. Never fixes. Use only when explicitly invoked.
+description: Review a codebase or folder for structure, dependency direction, duplication, hacky or unused code, and other design risks, and save the findings in its task folder. Never fixes. Use only when explicitly invoked.
 argument-hint: "[folder]"
 disable-model-invocation: true
 ---
@@ -19,9 +19,8 @@ work.
 2. Pick the scope: the folder the user named, or else the area the task
    describes. When that's still too large, ask for a folder, feature, or
    layer, or start with the highest-impact areas.
-3. Stop when there are uncommitted changes outside `.task/`
-   (`git status --porcelain -- . ':(exclude).task'`): a review must match a
-   commit.
+3. Stop when there are uncommitted changes (`git status --porcelain`): a
+   review must match a commit.
 4. Map the folder structure, entry points, and existing conventions before
    judging anything. Read the repository's `AGENTS.md`,
    `.github/copilot-instructions.md`, and `.github/instructions/*`. Respect
@@ -98,6 +97,8 @@ utils/        # small generic helpers (date, format...)
   enable testing or swapping, not add ceremony.
 
 [Include: read-task.md](../shared/read-task.md)
+
+[Include: task-folder.md](../shared/task-folder.md)
 
 [Include: review.md#issues](../shared/review.md#issues)
 

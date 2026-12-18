@@ -1,6 +1,6 @@
 ---
 name: goerwin-implement
-description: Build what this worktree has waiting, the task's unbuilt acceptance criteria, the accepted entries in .task/triage.md, failing PR checks, and conflicts with the base, with tests, then run the checks and commit. Never pushes or posts. Use only on your own branch, when explicitly invoked.
+description: Build what this worktree has waiting, the task's unbuilt acceptance criteria, the accepted entries in its triage file, failing PR checks, and conflicts with the base, with tests, then run the checks and commit. Never pushes or posts. Use only on your own branch, when explicitly invoked.
 disable-model-invocation: true
 ---
 
@@ -27,7 +27,7 @@ push, open a PR, or post anything, and never change a decision.
 
    Say what you found, never redo finished work, and stop when nothing is
    waiting.
-3. When there are uncommitted changes outside `.task/` that you didn't make,
+3. When there are uncommitted changes that you didn't make,
    ask whether they belong to the task before touching them. Never drop them.
 4. Build the missing criteria and fix the entries at their root cause. Every
    acceptance criterion gets a test that fails without the change, or a named
@@ -53,6 +53,8 @@ next step: review the code.
 [Include: triage-file.md](../shared/triage-file.md)
 
 [Include: read-task.md](../shared/read-task.md)
+
+[Include: task-folder.md](../shared/task-folder.md)
 
 [Include: base.md](../shared/base.md)
 
