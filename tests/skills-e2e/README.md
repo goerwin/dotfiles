@@ -34,8 +34,9 @@ tuning the skills.
 
 - **Sandbox:** each run gets its own folder and `HOME`, and the agent runs
   inside a macOS sandbox (`sandbox-exec`, profile in `sandbox.sb`). It can
-  write only in the run's folder (plus `/dev`, `/private/tmp`, and for Codex
-  the real `CODEX_HOME`, where it refreshes its login), and it can't read the
+  write only in the run's folder (plus `/dev`, mktemp-style names in the
+  system temp folder, and for Codex the real `CODEX_HOME`, where it refreshes
+  its login), and it can't read the
   real home folder except the tools it runs and `CODEX_HOME`. So runs can go
   in parallel without touching each other or your files, and your own
   `~/.claude` settings and `CLAUDE.md` stay out of the results. The network

@@ -16,6 +16,7 @@ const probes = [
   join(realHome, 'sandbox-probe.txt'),
   join(realpathSync(tmpdir()), 'sandbox-probe.txt'),
   join(realpathSync(tmpdir()), 'goerwin-skills-e2e', 'sandbox-probe.txt'),
+  '/private/tmp/sandbox-probe.txt',
 ];
 let sandbox;
 

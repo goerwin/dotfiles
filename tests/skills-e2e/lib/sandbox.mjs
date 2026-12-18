@@ -42,6 +42,7 @@ let builtSkills;
 function buildSkills() {
   if (!builtSkills) {
     const dir = mkdtempSync(join(tmpdir(), 'goerwin-skills-build-'));
+    process.on('exit', () => rmSync(dir, { recursive: true, force: true }));
     sh('node', [join(dotfilesDir, 'lib/build-skills.mjs'), dir]);
     builtSkills = join(dir, 'skills');
   }
@@ -66,8 +67,7 @@ function toolDirs(agent) {
   return dirs;
 }
 
-// Writes: the run's folder, devices, Codex's own state, and the system temp
-// folder Claude keeps its tool output in. Reads: anything outside the real
+// Writes: the run's folder, devices, and Codex's own state. Reads: anything outside the real
 // home; inside it only the tools and Codex's state. Listing a folder counts as
 // reading it; seeing that a path exists doesn't.
 function sandboxProfile({ root, realHome, readable, writable }) {
@@ -88,7 +88,7 @@ function sandboxProfile({ root, realHome, readable, writable }) {
     '(allow default)',
     '(deny file-write*)',
     '(allow file-write*',
-    ...subpaths([root, '/dev', '/private/tmp', ...writable]),
+    ...subpaths([root, '/dev', ...writable]),
     ...systemTmpNames.map((r) => `  (regex #"${r}")`),
     ')',
     `(deny file-read* (subpath ${quote(realHome)}))`,
@@ -215,6 +215,8 @@ export function createSandbox({ scenario, runId, outRoot, agent = 'claude' }) {
     ),
     HOME: home,
     TMPDIR: `${tmp}${sep}`,
+    // Claude keeps its tool output in /tmp/claude-UID by default.
+    CLAUDE_CODE_TMPDIR: tmp,
     FAKE_GH_STATE: statePath,
     FAKE_GH_LOG: logPath,
     // Even an agent that finds the real gh can't reach GitHub with these.
