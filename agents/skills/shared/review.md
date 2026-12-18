@@ -1,9 +1,9 @@
 ## Review
 
 Review the change against its task in one blind pass. Don't read
-`.task/reviews/`, PR comments, or other reviewers' output, and don't change
-the code, the task, or GitHub. The only thing you write is your review file.
-You are the only reviewer; never start other agents.
+`.task/reviews/`, `.task/triage.md`, PR comments, or other reviewers' output,
+and don't change the code, the task, or GitHub. The only thing you write is
+your review file. You are the only reviewer; never start other agents.
 
 1. Read the repository's `AGENTS.md`, `.github/copilot-instructions.md`,
    `.github/instructions/*`, and any docs they point to. When that guidance
@@ -13,8 +13,7 @@ You are the only reviewer; never start other agents.
    callers and tests.
 3. Look for the [issues](#issues) and run the [probes](#probes). Reproduce
    bugs and run focused checks when that's what establishes a finding.
-4. Claim a [review file](#review-files) and write the pass there, every
-   finding with `status: open`.
+4. Claim a [review file](#review-files) and write the pass there.
 
 ## Issues
 

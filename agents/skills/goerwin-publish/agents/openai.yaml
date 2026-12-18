@@ -1,0 +1,5 @@
+interface:
+  display_name: "Goerwin Publish"
+  short_description: "Push, open or update the PR, and post feedback"
+policy:
+  allow_implicit_invocation: false

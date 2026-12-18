@@ -1,5 +1,0 @@
-interface:
-  display_name: "Goerwin Review PR"
-  short_description: "Review someone else's PR and triage the findings"
-policy:
-  allow_implicit_invocation: false

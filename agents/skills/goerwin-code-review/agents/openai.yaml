@@ -1,5 +1,0 @@
-interface:
-  display_name: "Goerwin Code Review"
-  short_description: "Review the branch in one blind pass"
-policy:
-  allow_implicit_invocation: false

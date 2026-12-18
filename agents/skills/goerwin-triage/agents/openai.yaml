@@ -1,0 +1,5 @@
+interface:
+  display_name: "Goerwin Triage"
+  short_description: "Decide findings and PR feedback with the user"
+policy:
+  allow_implicit_invocation: false

@@ -43,11 +43,10 @@ work.
    - **Unused code:** check indirect usages first (dynamic imports, config
      files, routes, public exports, scripts, tests).
 6. Write the pass to a [review file](#review-files), with `scope` set to the
-   reviewed paths and every finding with `status: open`. List every affected
-   path.
+   reviewed paths. List every affected path.
 
 End with the review file's path, a one-line assessment, and the findings
-counted by severity. Suggest the next step: address the findings.
+counted by severity. Suggest the next step: triage the findings.
 
 ## Structure
 
@@ -102,6 +101,6 @@ utils/        # small generic helpers (date, format...)
 
 [Include: review.md#issues](../shared/review.md#issues)
 
-[Include: finding.md](../shared/finding.md)
+[Include: review-file.md](../shared/review-file.md)
 
 [Include: code.md](../shared/code.md)

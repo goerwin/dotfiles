@@ -89,9 +89,8 @@ make build-skills # Preview built skills and AGENTS.md in build/
 ## Skills
 
 [`agents/skills/`](agents/skills) holds explicit-only skills for day-to-day
-work: defining tasks, building them, reviewing code and PRs, addressing
-feedback, and publishing PRs and feedback. Only the publish skills send
-anything to GitHub.
+work: defining tasks, building them, reviewing, triaging findings and PR
+feedback, and publishing. Only goerwin-publish sends anything to GitHub.
 
 A `[Include: name.md](../shared/name.md)` line pulls in
 `agents/skills/shared/name.md`, and `name.md#heading` pulls in only that

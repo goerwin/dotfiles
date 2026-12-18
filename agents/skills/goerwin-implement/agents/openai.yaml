@@ -1,0 +1,5 @@
+interface:
+  display_name: "Goerwin Implement"
+  short_description: "Build the task and fix accepted findings"
+policy:
+  allow_implicit_invocation: false

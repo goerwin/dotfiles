@@ -86,7 +86,7 @@ elsewhere counts. When done, confirm `git status` shows no changes outside
 ## Report
 
 Write the pass to a [review file](#review-files). Every finding is in the
-Tests area with `status: open`, and names the assertion to add, or the test to
+Tests area, and names the assertion to add, or the test to
 remove or merge, plus the mutants to rerun once it's fixed. For paths and repo
 scopes, set `scope` to the paths. After the findings, add:
 
@@ -109,12 +109,12 @@ Score: 9/11 killed (2 equivalent skipped)
 ~~~
 
 End with the review file's path, the score, and the findings counted by
-severity. Suggest the next step: address the findings.
+severity. Suggest the next step: triage the findings.
 
 [Include: read-task.md](../shared/read-task.md)
 
 [Include: base.md](../shared/base.md)
 
-[Include: finding.md](../shared/finding.md)
+[Include: review-file.md](../shared/review-file.md)
 
 [Include: code.md](../shared/code.md)

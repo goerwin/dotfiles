@@ -1,5 +1,0 @@
-interface:
-  display_name: "Goerwin Address"
-  short_description: "Triage and fix review findings, and draft replies to PR feedback"
-policy:
-  allow_implicit_invocation: false

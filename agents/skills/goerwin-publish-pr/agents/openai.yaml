@@ -1,5 +1,0 @@
-interface:
-  display_name: "Goerwin Publish PR"
-  short_description: "Push, open or update the PR, and send replies"
-policy:
-  allow_implicit_invocation: false

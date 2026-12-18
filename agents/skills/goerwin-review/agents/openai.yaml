@@ -1,0 +1,5 @@
+interface:
+  display_name: "Goerwin Review"
+  short_description: "Review the branch or PR in one blind pass"
+policy:
+  allow_implicit_invocation: false
