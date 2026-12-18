@@ -23,14 +23,16 @@ sent: https://github.com/acme/app/pull/42#discussion_r7654321
 
 - The section heading holds the date and the commit triaged.
 - An entry's heading is the item's ID and a short title in your own words:
-  the finding's ID, or the URL of the PR comment it answers.
+  the finding's ID, the URL of the PR comment it answers, or `you-N#M` for the
+  user's own note M in section N.
 - The next line is the location (`path:line`, `path:start-end`, or
   `general`), the severity for findings, and the decision.
 - `thread` is the review thread's ID, for feedback in a thread.
 - `note` says why. It's required for every decision but `accepted`, and a
   regression's note is `regression of review-02#F4`.
 - `fix` is the fix the user picked when it differs from the finding's. It
-  replaces the finding's fix; the finding stays as the evidence.
+  replaces the finding's fix; the finding stays as the evidence. A user's
+  note has only its `fix` line: the request in their words.
 - An ID's last entry wins. Changing a decision means a new entry in a later
   section, never an edit.
 

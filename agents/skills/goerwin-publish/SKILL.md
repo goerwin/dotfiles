@@ -87,13 +87,15 @@ user asks.
 
 ## Someone else's PR
 
-1. Collect the `accepted` findings with no `posted` line, from the triage
-   file's [listing](#listing).
-2. Stop when HEAD differs from the PR's `headRefOid`: the findings point at
+1. Collect the `accepted` entries with no `posted` line, from the triage
+   file's [listing](#listing): findings and the user's notes.
+2. Stop when HEAD differs from the PR's `headRefOid`: the entries point at
    lines of HEAD. Suggest pulling and reviewing again.
-3. Draft one comment per finding, from its `fix` line when it has one,
-   without finding IDs or severity. Show them in one list and ask once. Each
-   header is `Pending review · path:line · severity`, with a link to that
+3. Draft one comment per entry, from its `fix` line when it has one,
+   without IDs or severity. A user's note keeps their meaning and wording as
+   closely as [outgoing](#outgoing) allows. Show them in one list and ask once. Each
+   header is `Pending review · path:line · severity` (no severity for
+   notes), with a link to that
    line in the PR's diff: `PR_URL/files#diff-HASHRLINE`, where `HASH` is
    `printf '%s' PATH | shasum -a 256`.
 4. Post them as one pending review, so the author sees nothing until the user

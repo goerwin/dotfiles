@@ -17,8 +17,9 @@ push, open a PR, or post anything, and never change a decision.
      started.
    - The `accepted` entries with no progress line in the
      [triage file](#triage-file), from its [listing](#listing). Read what
-     each one is about: its finding in the review file, or the PR comment at
-     its URL. A `fix` line replaces the fix they suggest.
+     each one is about: its finding in the review file, the PR comment at its
+     URL, or, for the user's notes, the `fix` line alone. A `fix` line
+     replaces the fix a finding or comment suggests.
 
    Say what you found, never redo finished work, and stop when nothing is
    waiting.
