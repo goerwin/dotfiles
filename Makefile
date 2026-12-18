@@ -3,7 +3,7 @@ TSC := npm_config_registry=https://registry.npmjs.org npx -y -p typescript@7.0.2
 HS2_TYPES := /Applications/Hammerspoon 2.app/Contents/Resources/hammerspoon.d.ts
 UPDATE_FLAG := $(if $(NO_UPDATE),--no-update)
 
-.PHONY: lint fix test build-skills install-skills install install-apps save-brew install-brew install-brew-force
+.PHONY: lint fix test test-skills test-skills-codex build-skills install-skills install install-apps save-brew install-brew install-brew-force
 
 lint:
 	$(BIOME) check .
@@ -12,6 +12,18 @@ lint:
 
 test:
 	node --experimental-vm-modules --no-warnings=ExperimentalWarning --test 'generators/**/tests/*.test.mjs'
+
+# Runs the goerwin-* skills end to end with headless agents (costs tokens):
+# make test-skills SCENARIOS="own-branch" AGENT=claude MODEL=sonnet RUNS=1
+test-skills:
+	node --test tests/skills-e2e/fake-gh/gh.test.mjs tests/skills-e2e/lib/sandbox.test.mjs
+	node tests/skills-e2e/run.mjs $(SCENARIOS) --agent $(or $(AGENT),claude) \
+		$(if $(MODEL),--model $(MODEL)) $(if $(EFFORT),--effort $(EFFORT)) \
+		--runs $(or $(RUNS),1) --parallel
+
+# Optional second opinion: the same scenarios with Codex (gpt-5.6-terra, high).
+test-skills-codex:
+	$(MAKE) test-skills AGENT=codex
 
 build-skills:
 	node lib/build-skills.mjs

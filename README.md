@@ -84,6 +84,7 @@ anywhere. `save-brew` drops custom comments and ordering.
 make lint         # make fix to apply fixes
 make test         # Script tests in generators/
 make build-skills # Preview built skills and AGENTS.md in build/
+make test-skills  # Run the skills end to end with agents (costs tokens)
 ```
 
 ## Skills

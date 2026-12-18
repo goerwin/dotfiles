@@ -1,0 +1,262 @@
+// Runs one skill step as a headless agent session in the sandbox (Claude or
+// Codex), then plays the user: while the agent's last message asks
+// something, it resumes the session with the step's scripted answer.
+
+import { spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { appendFileSync } from 'node:fs';
+import { codexPrefix, pluginName, sh } from './sandbox.mjs';
+
+const turnTimeoutMs = 20 * 60 * 1000;
+
+// The models the skills run on day to day. Cheaper ones (--model haiku,
+// --model gpt-6-luna) make a stress test of how clear the wording is.
+export const agentDefaults = {
+  claude: { model: 'sonnet' },
+  codex: { model: 'gpt-5.6-terra', effort: 'high' },
+};
+
+// Claude logs in with a long-lived token, since the sandbox HOME has no
+// Claude login: CLAUDE_CODE_OAUTH_TOKEN, or the keychain item the README
+// explains.
+let token;
+function claudeToken() {
+  if (token) return token;
+  if (process.env.CLAUDE_CODE_OAUTH_TOKEN) {
+    token = process.env.CLAUDE_CODE_OAUTH_TOKEN;
+    return token;
+  }
+  try {
+    token = sh('security', [
+      'find-generic-password',
+      '-s',
+      'goerwin-skills-e2e',
+      '-a',
+      'claude',
+      '-w',
+    ]);
+    return token;
+  } catch {
+    throw new Error(
+      'No Claude token for the sandbox. Run `claude setup-token`, then ' +
+        '`security add-generic-password -U -s goerwin-skills-e2e -a claude -w` ' +
+        'and paste it (see tests/skills-e2e/README.md).',
+    );
+  }
+}
+
+// Spawns one agent process and collects its JSON lines.
+// It runs inside the sandbox.
+function spawnJson(command, args, { sandbox, cwd, transcript, env = {} }) {
+  const [cmd, wrapped] = sandbox.wrap(command, args);
+  return new Promise((resolve, reject) => {
+    const child = spawn(cmd, wrapped, {
+      cwd,
+      env: { ...sandbox.env, ...env },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    const timer = setTimeout(() => child.kill('SIGTERM'), turnTimeoutMs);
+    let buffer = '';
+    let stderr = '';
+    const events = [];
+    child.stdout.on('data', (chunk) => {
+      appendFileSync(transcript, chunk);
+      buffer += chunk;
+      const lines = buffer.split('\n');
+      buffer = lines.pop();
+      for (const line of lines) {
+        if (!line.trim()) continue;
+        try {
+          events.push(JSON.parse(line));
+        } catch {
+          // A non-JSON line; the transcript keeps it anyway.
+        }
+      }
+    });
+    child.stderr.on('data', (chunk) => {
+      stderr += chunk;
+    });
+    child.on('error', reject);
+    child.on('close', (code) => {
+      clearTimeout(timer);
+      resolve({ events, code, stderr });
+    });
+  });
+}
+
+const claude = {
+  invoke: (skill, args) => `/${pluginName}:${skill}${args ? ` ${args}` : ''}`,
+  async turn({ sandbox, cwd, prompt, session, agent, transcript }) {
+    const args = [
+      '-p',
+      prompt,
+      '--model',
+      agent.model,
+      '--plugin-dir',
+      sandbox.pluginDir,
+      '--dangerously-skip-permissions',
+      // Summarized thinking in the transcript, for the debug timelines.
+      '--settings',
+      JSON.stringify({ showThinkingSummaries: true }),
+      '--output-format',
+      'stream-json',
+      '--verbose',
+      ...(session.started
+        ? ['--resume', session.id]
+        : ['--session-id', session.id]),
+    ];
+    const { events, code, stderr } = await spawnJson('claude', args, {
+      sandbox,
+      cwd,
+      transcript,
+      env: { CLAUDE_CODE_OAUTH_TOKEN: claudeToken() },
+    });
+    const result = events.findLast((e) => e.type === 'result');
+    if (!result) throw new Error(`claude exited ${code}: ${stderr}`);
+    session.started = true;
+    const tools = [];
+    for (const event of events) {
+      if (event.type !== 'assistant') continue;
+      for (const block of event.message?.content ?? []) {
+        if (block.type !== 'tool_use') continue;
+        const input = block.input;
+        if (block.name === 'Bash') tools.push(`$ ${input.command}`);
+        else if (block.name === 'Skill') tools.push(`skill ${input.skill}`);
+        else {
+          const target = input.file_path ?? input.path ?? input.pattern ?? '';
+          tools.push(`${block.name} ${target}`.trim());
+        }
+      }
+    }
+    const usage = result.usage ?? {};
+    return {
+      text: result.result ?? '',
+      isError: Boolean(result.is_error),
+      cost: result.total_cost_usd ?? 0,
+      tokens:
+        (usage.input_tokens ?? 0) +
+        (usage.cache_read_input_tokens ?? 0) +
+        (usage.cache_creation_input_tokens ?? 0) +
+        (usage.output_tokens ?? 0),
+      tools,
+    };
+  },
+};
+
+const codex = {
+  invoke: (skill, args) => `$${codexPrefix}${skill}${args ? ` ${args}` : ''}`,
+  async turn({ sandbox, cwd, prompt, session, agent, transcript }) {
+    const options = [
+      '-m',
+      agent.model,
+      '-c',
+      `model_reasoning_effort=${agent.effort}`,
+      // Reasoning summaries in the transcript, for the debug timelines.
+      '-c',
+      'model_reasoning_summary=detailed',
+      '-c',
+      'hide_agent_reasoning=false',
+      '--json',
+      '--dangerously-bypass-approvals-and-sandbox',
+      '--skip-git-repo-check',
+    ];
+    const args = session.started
+      ? ['exec', 'resume', ...options, session.id, prompt]
+      : ['exec', ...options, prompt];
+    const { events, code, stderr } = await spawnJson('codex', args, {
+      sandbox,
+      cwd,
+      transcript,
+    });
+    const thread = events.find((e) => e.type === 'thread.started');
+    if (thread) session.id = thread.thread_id;
+    session.started = true;
+    const items = events
+      .filter((e) => e.type === 'item.completed')
+      .map((e) => e.item);
+    const messages = items.filter((i) => i.type === 'agent_message');
+    const final =
+      messages.findLast((m) => m.phase === 'final_answer') ?? messages.at(-1);
+    const failed = events.find(
+      (e) => e.type === 'turn.failed' || e.type === 'error',
+    );
+    // A failed turn (such as a usage limit) is a crash, not an answer.
+    if (!final || failed) {
+      throw new Error(
+        `codex exited ${code}: ${failed ? JSON.stringify(failed) : stderr.slice(-2000)}`,
+      );
+    }
+    const tools = [];
+    for (const item of items) {
+      if (item.type === 'command_execution') tools.push(`$ ${item.command}`);
+      if (item.type === 'file_change') {
+        for (const change of item.changes ?? []) {
+          const verb = change.kind === 'add' ? 'Write' : 'Edit';
+          tools.push(`${verb} ${change.path}`);
+        }
+      }
+    }
+    const usage = events.findLast((e) => e.type === 'turn.completed')?.usage;
+    return {
+      text: final.text ?? '',
+      isError: Boolean(failed),
+      cost: 0,
+      tokens: (usage?.input_tokens ?? 0) + (usage?.output_tokens ?? 0),
+      tools,
+    };
+  },
+};
+
+const runners = { claude, codex };
+
+// Whether the agent's last message waits on the user: a question, numbered
+// questions, a request to reply or confirm, or the 🔴 status line.
+export function looksLikeQuestion(text) {
+  const tail = text.trim().split('\n').slice(-12).join('\n');
+  return (
+    /\?\s*(\*\*)?\s*$/m.test(tail) ||
+    /\*\*Q\d+/.test(text) ||
+    /🔴|waiting on your?\b|\b(reply|answer|say)\b[^\n]*\byes\b|\bconfirm\b/i.test(
+      tail,
+    )
+  );
+}
+
+// answer(text, n) returns the user's reply to the agent's n-th message, or
+// null when the step is done.
+export async function runStep({
+  sandbox,
+  cwd,
+  skill,
+  args = '',
+  answer = () => null,
+  agent,
+  transcript,
+}) {
+  const runner = runners[agent.kind];
+  const session = { id: randomUUID(), started: false };
+  const turns = [];
+  let prompt = runner.invoke(skill, args);
+  for (let n = 0; ; n++) {
+    const started = Date.now();
+    const turn = await runner.turn({
+      sandbox,
+      cwd,
+      prompt,
+      session,
+      agent,
+      transcript,
+    });
+    turns.push({ prompt, ...turn, ms: Date.now() - started });
+    const reply = turn.isError ? null : answer(turn.text, n);
+    if (!reply) break;
+    prompt = reply;
+  }
+  return {
+    turns,
+    text: turns.at(-1).text,
+    cost: turns.reduce((sum, t) => sum + t.cost, 0),
+    tokens: turns.reduce((sum, t) => sum + t.tokens, 0),
+    tools: turns.flatMap((t) => t.tools),
+  };
+}
