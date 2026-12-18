@@ -13,7 +13,7 @@ import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { agentDefaults, runStep } from './lib/agent.mjs';
-import { renderStepDebug } from './lib/debug.mjs';
+import { renderStepDebug, toolOutputs } from './lib/debug.mjs';
 import {
   dateChecks,
   effects,
@@ -133,6 +133,7 @@ async function runScenario(scenario, { agent, runId, out }) {
         fx,
         turns: result.turns,
         tools: result.tools,
+        outputs: toolOutputs(transcript, agent.kind),
       };
     },
   };

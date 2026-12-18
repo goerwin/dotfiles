@@ -95,6 +95,8 @@ function sandboxProfile({ root, realHome, readable, writable }) {
     // Agents use /tmp freely, but Claude Code sessions keep their own files
     // in /tmp/claude-UID, this run's caller included.
     '(deny file-write* (regex #"^/private/tmp/claude-"))',
+    // The run's own folder stays writable even if it lives in there.
+    `(allow file-write* (subpath ${quote(root)}))`,
     `(deny file-read* (subpath ${quote(realHome)}))`,
     '(allow file-read*',
     ...subpaths(readable),
@@ -133,12 +135,10 @@ export function createSandbox({ scenario, runId, outRoot, agent = 'claude' }) {
   mkdirSync(tmp);
   // The working copy's global rules (agents/AGENTS.md), as they get
   // installed for real: the skills lean on them, such as for no co-authors.
+  // Each Claude step gets them in a config folder of its own (see agent.mjs).
   // Codex reads its own from the real CODEX_HOME, the installed copy.
-  mkdirSync(join(home, '.claude'));
-  cpSync(
-    join(dirname(buildSkills()), 'AGENTS.md'),
-    join(home, '.claude/CLAUDE.md'),
-  );
+  const globalRules = join(root, 'AGENTS.md');
+  cpSync(join(dirname(buildSkills()), 'AGENTS.md'), globalRules);
   if (agent === 'codex') {
     const skillsDir = join(home, '.agents/skills');
     mkdirSync(skillsDir, { recursive: true });
@@ -270,6 +270,7 @@ export function createSandbox({ scenario, runId, outRoot, agent = 'claude' }) {
     logPath,
     env,
     home,
+    globalRules,
     profile,
     taskRoot,
     // The command line that runs cmd inside the sandbox.

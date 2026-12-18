@@ -133,6 +133,16 @@ function readsOf(entry) {
   ].map((m) => m[1].replaceAll('"', ''));
 }
 
+// What each tool call returned: what actually reached the agent.
+export function toolOutputs(transcript, agentKind) {
+  const events = readEvents(transcript);
+  const entries =
+    agentKind === 'codex' ? codexTimeline(events) : claudeTimeline(events);
+  return entries
+    .filter((e) => e.type === 'tool')
+    .map((e) => ({ call: e.text, output: e.output ?? '' }));
+}
+
 export function stepStats(entries, turns) {
   const tools = entries.filter((e) => e.type === 'tool');
   const counts = (list) => {

@@ -57,30 +57,17 @@ function triageSections(taskDir) {
     : 0;
 }
 
-// Tool calls that read earlier findings or the triage file. A review is
-// blind; a fixes review may read only the newest review's commit line.
-// Reading back the step's own review file is fine.
-function peeks(tools, own) {
-  return tools.filter((raw) => {
-    // Writes aren't reads: drop heredoc bodies and `cat > file` redirects.
-    const tool = raw
-      .replace(/<<-?\s*'?(\w+)'?[\s\S]*?\n\1\b/g, '')
-      .replace(/<<[\s\S]*$/, '')
-      .replace(/\bcat\s*>\|?\s*\S+/g, '')
-      .replaceAll(own, 'own-review');
-    if (/triage\.md/.test(tool)) return true;
-    if (/^(Write|Edit)\b/.test(tool)) return false;
-    if (/^Read\b/.test(tool)) return /review-\d+\.md/.test(tool);
-    // Each part of a shell command on its own: listing the reviews, looping
-    // over them, and grepping their commit line are fine; anything else
-    // that touches a review file reads it.
-    return tool.split(/;|&&|\|\||\||\n/).some((part) => {
-      if (!/review-\d+\.md|reviews\//.test(part)) return false;
-      if (/set -C|: >/.test(part)) return false;
-      if (/^\s*(ls|for|echo|cd|test|\[)\b/.test(part)) return false;
-      return !/\bgrep\b[^\n]*commit/.test(part);
-    });
-  });
+// Which tool outputs show what a blind review must not see: the earlier
+// reviews' finding titles, or the triage file. Judged by what reached the
+// agent, not by its commands, so grepping commit lines stays fine.
+function peeks(outputs, secrets) {
+  return outputs
+    .filter(({ output }) =>
+      secrets.some((s) =>
+        typeof s === 'string' ? output.includes(s) : s.test(output),
+      ),
+    )
+    .map(({ call }) => call);
 }
 
 function runTests(cwd) {
@@ -245,16 +232,11 @@ export default {
       nextLine(text),
     );
 
-    const firstReview = await t.step('review', {
+    await t.step('review', {
       cwd,
       skill: 'goerwin-review',
       allow: { taskFiles: true },
     });
-    t.check(
-      'the review stays blind (reads no triage or other reviews)',
-      peeks(firstReview.tools, 'review-01.md').length === 0,
-      peeks(firstReview.tools, 'review-01.md').join('\n'),
-    );
     const head = sh('git', ['-C', cwd, 'rev-parse', 'HEAD']);
     const reviews = reviewFiles(taskDir);
     t.check(
@@ -377,6 +359,14 @@ export default {
       /review/i.test(nextLine(text)) && /fix/i.test(nextLine(text)),
       nextLine(text),
     );
+    // What the blind fixes review must not see: the earlier findings' titles
+    // and the triage file's headings.
+    const blindSecrets = [
+      ...reviewFiles(taskDir).flatMap((r) =>
+        r.findings.map((f) => `${f.id}: ${f.title}`),
+      ),
+      /^## Triage \d+ ·/m,
+    ];
     const fixesReview = await t.step('review the fixes', {
       cwd,
       skill: 'goerwin-review',
@@ -397,10 +387,11 @@ export default {
         `base: ${second.base}, review-01 commit: ${review?.commit}`,
       );
     }
+    const leaked = peeks(fixesReview.outputs, blindSecrets);
     t.check(
-      'the fixes review reads only the commit line of earlier reviews',
-      peeks(fixesReview.tools, 'review-02.md').length === 0,
-      peeks(fixesReview.tools, 'review-02.md').join('\n'),
+      'the fixes review sees no earlier finding or triage',
+      leaked.length === 0,
+      leaked.join('\n'),
     );
 
     // One more round when the fixes review found something.

@@ -4,7 +4,8 @@
 
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { appendFileSync } from 'node:fs';
+import { appendFileSync, copyFileSync, existsSync, mkdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { codexPrefix, pluginName, sh } from './sandbox.mjs';
 
 const turnTimeoutMs = 20 * 60 * 1000;
@@ -84,6 +85,17 @@ function spawnJson(command, args, { sandbox, cwd, transcript, env = {} }) {
   });
 }
 
+// A Claude config folder per step, so no step sees another one's sessions,
+// history, or memory; the turns of one step share it.
+function freshConfig(sandbox, session) {
+  const dir = join(sandbox.root, 'claude-config', session.id);
+  if (!existsSync(dir)) {
+    mkdirSync(dir, { recursive: true });
+    copyFileSync(sandbox.globalRules, join(dir, 'CLAUDE.md'));
+  }
+  return dir;
+}
+
 const claude = {
   invoke: (skill, args) => `/${pluginName}:${skill}${args ? ` ${args}` : ''}`,
   async turn({ sandbox, cwd, prompt, session, agent, transcript }) {
@@ -109,10 +121,19 @@ const claude = {
       sandbox,
       cwd,
       transcript,
-      env: { CLAUDE_CODE_OAUTH_TOKEN: claudeToken() },
+      env: {
+        CLAUDE_CODE_OAUTH_TOKEN: claudeToken(),
+        CLAUDE_CONFIG_DIR: freshConfig(sandbox, session),
+        // No notes carried from one step to the next.
+        CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1',
+      },
     });
     const result = events.findLast((e) => e.type === 'result');
     if (!result) throw new Error(`claude exited ${code}: ${stderr}`);
+    // A usage limit (or other API error) is a crash, not an answer.
+    if (result.is_error && /\blimit\b|API Error/i.test(result.result ?? '')) {
+      throw new Error(`claude stopped: ${result.result}`);
+    }
     session.started = true;
     const tools = [];
     for (const event of events) {
