@@ -17,7 +17,7 @@ fixed: 9c1e2ab
 
 `src/menu.tsx:95` · pushed back
 thread: PRRT_kwDOAbc123
-note: The prop name matches the design token; renaming it breaks theming.
+why: The prop name matches the design token; renaming it breaks theming.
 sent: https://github.com/acme/app/pull/42#discussion_r7654321
 ~~~
 
@@ -28,8 +28,8 @@ sent: https://github.com/acme/app/pull/42#discussion_r7654321
 - The next line is the location (`path:line`, `path:start-end`, or
   `general`), the severity for findings, and the decision.
 - `thread` is the review thread's ID, for feedback in a thread.
-- `note` says why. It's required for every decision but `accepted`, and a
-  regression's note is `regression of review-02#F4`.
+- `why` gives the reason. It's required for every decision but `accepted`,
+  and a regression's is `regression of review-02#F4`.
 - `fix` is the fix the user picked when it differs from the finding's. It
   replaces the finding's fix; the finding stays as the evidence. A user's
   note has only its `fix` line: the request in their words.
@@ -41,17 +41,17 @@ sent: https://github.com/acme/app/pull/42#discussion_r7654321
 | `accepted` | Act on it: implement fixes it on your branch, and publish posts it on someone else's PR. |
 | `rejected` | A finding not worth acting on. |
 | `pushed back` | Feedback you disagree with; the reply says why. |
-| `question` | Feedback that needs facts only the reviewer has; the note holds the question. |
-| `duplicate` | Same as another entry or a comment already on the PR; the note names it. |
+| `question` | Feedback that needs facts only the reviewer has; `why` holds the question. |
+| `duplicate` | Same as another entry or a comment already on the PR; `why` names it. |
 | `gone` | Already fixed, or its subject no longer exists. |
 
 Progress lines:
 
 - `fixed: SHA`: implement fixed an `accepted` entry.
-- `deferred: why`: implement couldn't fix it; triage decides it again.
+- `deferred: REASON`: implement couldn't fix it; triage decides it again.
 - `posted`: publish posted an `accepted` finding on someone else's PR.
 - `sent: URL`: publish sent the reply to a piece of feedback.
-- `dropped: why`: publish skipped a reply whose thread was resolved or
+- `dropped: REASON`: publish skipped a reply whose thread was resolved or
   answered meanwhile.
 
 ### Listing

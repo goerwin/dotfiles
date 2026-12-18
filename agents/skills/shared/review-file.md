@@ -39,7 +39,8 @@ The checks you ran and any verification limits.
 
 - `commit` is the reviewed HEAD. `base` is the base branch and its merge-base
   SHA, so `git diff BASE_SHA COMMIT` rebuilds the reviewed diff. `pr` only
-  when a PR exists. A pass over paths instead of the branch's change has
+  when a PR exists. A pass over a commit range has `base: START_SHA`, the
+  range's start. A pass over paths instead of the branch's change has
   `scope: PATHS` instead of `base`. `model` is what you know about yourself,
   with the effort in parentheses when known, or `unknown`.
 - IDs are unique within the file. Elsewhere, a finding is `review-03#F2`.

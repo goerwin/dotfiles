@@ -1,7 +1,7 @@
 ---
 name: goerwin-review
 description: Review this worktree's branch or PR against its task in one blind pass and save the findings in .task/reviews/. Never fixes, decides, posts, or reads other reviews. Use only when explicitly invoked.
-argument-hint: "[commit range | paths]"
+argument-hint: "[fixes | commit range | paths]"
 disable-model-invocation: true
 ---
 
@@ -9,7 +9,9 @@ disable-model-invocation: true
 
 Review the change in this worktree in one blind pass. The worktree sets the
 scope: someone else's PR, or your branch since its [base](#base). An argument
-narrows it to a commit range or paths.
+narrows it to a commit range or paths. `fixes` narrows it to the commits since
+the newest review: read only that review file's `commit` line, never its
+findings, and review those commits with the code around them.
 
 1. Read the [task](#task). Stop when there's none. On someone else's PR (the
    task holds only its link), also stop and flag it when the description

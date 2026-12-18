@@ -16,13 +16,16 @@ Gather:
 - **Acceptance criteria**, for a full task: each one done (code and test
   exist), partly done, or not started, from the diff against the
   [base](#base).
-- **Git:** commits since the base, uncommitted changes outside `.task/`, and
-  unpushed commits.
+- **Git:** commits since the base, uncommitted changes outside `.task/`,
+  unpushed commits, and conflicts with the base
+  (`git merge-tree --write-tree --quiet origin/BASE HEAD` fails).
 - **Reviews:** each file in `.task/reviews/` with its `commit` and number of
-  findings. Flag reviews whose `commit` isn't HEAD as stale.
+  findings. Flag reviews whose `commit` isn't HEAD as stale, and say whether
+  the commits since the newest one only fix triaged entries.
 - **Triage:** from the [triage file](#triage-file)'s [listing](#listing), the
   untriaged findings, and the entries by decision and progress.
-- **PR:** `gh pr view --json url,isDraft,author,headRefOid`, the number of
+- **PR:** `gh pr view --json url,state,isDraft,author,headRefOid`, its
+  checks (`gh pr checks`) by failing, pending, and passing, the number of
   unresolved review threads, and review summaries or top-level comments you
   haven't commented after.
 
@@ -30,35 +33,43 @@ Pick the next action: the first one that applies.
 
 On your own work:
 
-1. No task: define the task.
-2. Acceptance criteria not done, or `accepted` entries with no progress:
+1. PR merged or closed: nothing left; clean up the worktree.
+2. No task: define the task.
+3. Acceptance criteria not done, or `accepted` entries with no progress:
    implement.
-3. Uncommitted changes: finish or commit them.
-4. No review of HEAD: review.
-5. Untriaged findings, `deferred` entries, or PR feedback not in the triage
+4. Uncommitted changes: finish or commit them.
+5. Conflicts with the base, or failing checks while HEAD is the PR's head:
+   implement.
+6. No review of HEAD: review. When the commits since the newest review only
+   fix triaged entries, a fixes review is enough.
+7. Untriaged findings, `deferred` entries, or PR feedback not in the triage
    file: triage.
-6. No PR, unpushed commits, or feedback entries not yet sent: publish.
-7. Otherwise: nothing left; the PR waits on its reviewers.
+8. No PR, unpushed commits, or feedback entries not yet sent: publish.
+9. Checks still running: wait for them.
+10. Otherwise: nothing left; the PR waits on its reviewers.
 
 On someone else's PR (`task.md` holds only the link, and the author isn't
 you):
 
-1. HEAD differs from the PR's head: pull.
-2. No review of the PR's head: review.
-3. Untriaged findings: triage.
-4. `accepted` findings not yet posted: publish.
-5. Otherwise: nothing left; the PR waits on its author.
+1. PR merged or closed: nothing left; clean up the worktree.
+2. HEAD differs from the PR's head: pull.
+3. No review of the PR's head: review.
+4. Untriaged findings, or `posted` entries with no triage section at the PR's
+   head: triage.
+5. `accepted` entries not yet posted: publish.
+6. Otherwise: nothing left; the PR waits on its author.
 
 Show it compactly:
 
 ~~~text
 Task:     feat/calendar (full task)
-Criteria: 3 done, 1 partly (AC4 has no test), 0 not started
+Criteria: 4 done, 0 partly, 0 not started
 Git:      5 commits since origin/main, clean, 2 unpushed
 Reviews:  review-01 @ 3f2a1c9 (stale): 3 findings
           review-02 @ HEAD: 2 findings
 Triage:   1 untriaged; 2 accepted (1 fixed), 1 rejected, 1 pushed back (sent)
-PR:       #42, draft, 1 unresolved thread
+PR:       #42, draft, open, 1 unresolved thread
+Checks:   5 passing
 Next:     triage the new finding and the thread
 ~~~
 
