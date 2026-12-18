@@ -29,7 +29,8 @@ Gather:
   unresolved review threads, and review summaries or top-level comments you
   haven't commented after.
 
-Pick the next action: the first one that applies.
+Pick the next action: the first one that applies. Name it as in
+[next step](#next-step), and never start it yourself.
 
 On your own work:
 
@@ -46,7 +47,8 @@ On your own work:
    file: triage.
 8. No PR, unpushed commits, or feedback entries not yet sent: publish.
 9. Checks still running: wait for them.
-10. Otherwise: nothing left; the PR waits on its reviewers.
+10. Otherwise: nothing left; the PR waits on its reviewers. A draft PR counts
+    too: marking it ready is the user's call, not a next step.
 
 On someone else's PR (`task.md` holds only the link, and the author isn't
 you):
@@ -80,3 +82,5 @@ Next:     triage the new finding and the thread
 [Include: base.md](../shared/base.md)
 
 [Include: triage-file.md](../shared/triage-file.md)
+
+[Include: next-step.md](../shared/next-step.md)

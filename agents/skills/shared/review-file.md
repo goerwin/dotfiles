@@ -3,8 +3,8 @@
 Each review pass is one file in `TASK/reviews/`, named `review-NN.md`
 (`review-01.md`, `review-02.md`, ...). Claim the next free number before
 writing, so parallel passes never share a file: run
-`set -C; : > TASK/reviews/review-NN.md`, and try the next number when it
-fails.
+`(set -C; : > TASK/reviews/review-NN.md)`, and try the next number when it
+fails. Then write the file you claimed with `>|`, or with a file tool.
 
 ~~~md
 ---

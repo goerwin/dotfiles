@@ -48,7 +48,7 @@ push, open a PR, or post anything, and never change a decision.
 
 End with each acceptance criterion and the test or check that covers it, each
 entry fixed or deferred, the checks you ran, and anything left. Suggest the
-next step: review the code.
+[next step](#next-step): review the code.
 
 [Include: triage-file.md](../shared/triage-file.md)
 
@@ -61,3 +61,5 @@ next step: review the code.
 [Include: code.md](../shared/code.md)
 
 [Include: outgoing.md#git](../shared/outgoing.md#git)
+
+[Include: next-step.md](../shared/next-step.md)

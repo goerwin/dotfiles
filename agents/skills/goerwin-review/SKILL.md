@@ -25,7 +25,7 @@ findings, and review those commits with the code around them.
 4. [Review](#review).
 
 End with the review file's path, a one-line assessment, and the findings
-counted by severity. Suggest the next step: triage the findings.
+counted by severity. Suggest the [next step](#next-step): triage the findings.
 
 [Include: review.md](../shared/review.md)
 
@@ -38,3 +38,5 @@ counted by severity. Suggest the next step: triage the findings.
 [Include: base.md](../shared/base.md)
 
 [Include: code.md](../shared/code.md)
+
+[Include: next-step.md](../shared/next-step.md)

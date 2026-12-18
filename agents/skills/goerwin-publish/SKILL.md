@@ -16,8 +16,8 @@ branch (no PR, or its author is `gh api user --jq .login`), follow
 [Someone else's PR](#someone-elses-pr). With nothing waiting, say so and
 stop.
 
-End with the PR link, what was sent, and what still waits. Suggest the next
-step as an action.
+End with the PR link, what was sent, and what still waits. Suggest the
+[next step](#next-step).
 
 ## Your branch
 
@@ -120,3 +120,5 @@ user asks.
 [Include: base.md](../shared/base.md)
 
 [Include: outgoing.md#outgoing](../shared/outgoing.md#outgoing)
+
+[Include: next-step.md](../shared/next-step.md)

@@ -108,7 +108,7 @@ Score: 9/11 killed (2 equivalent skipped)
 ~~~
 
 End with the review file's path, the score, and the findings counted by
-severity. Suggest the next step: triage the findings.
+severity. Suggest the [next step](#next-step): triage the findings.
 
 [Include: read-task.md](../shared/read-task.md)
 
@@ -119,3 +119,5 @@ severity. Suggest the next step: triage the findings.
 [Include: review-file.md](../shared/review-file.md)
 
 [Include: code.md](../shared/code.md)
+
+[Include: next-step.md](../shared/next-step.md)

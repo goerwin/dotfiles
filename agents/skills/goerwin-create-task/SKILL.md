@@ -103,9 +103,11 @@ Set up a worktree to review someone else's PR:
    task; never copy it.
 
 End with the worktree path, and tell the user to start a new agent session
-there for the next steps. Suggest the next step as an action: implement the
+there for the next steps. Suggest the [next step](#next-step): implement the
 task, or review the PR.
 
 [Include: task-folder.md](../shared/task-folder.md)
 
 [Include: base.md](../shared/base.md)
+
+[Include: next-step.md](../shared/next-step.md)

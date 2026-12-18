@@ -53,9 +53,10 @@ into the task folder. With nothing to decide and no notes, say so and stop.
 
 The user's notes, given with the request or during the session, are their own
 decisions on the code: a change ("use `EmptyState` here"), a rewording, or a
-comment to post on someone else's PR. Record each one as `accepted` without
-asking, with ID `you-N#M` (note M in triage section N), its location, and the
-request in the user's words as its `fix` line.
+comment to post on someone else's PR. Accept each one without asking: it goes
+in this pass's section as `accepted`, with ID `you-N#M` (note M in triage
+section N), its location, and the request in the user's words as its `fix`
+line.
 
 Check each note against the code and the task first. Only when it conflicts
 with the task or a Decision, or would break behavior, say how and ask once. A
@@ -97,16 +98,18 @@ so and suggest another review.
 4. Ask in one batch: number each item and give your recommendation, so "yes"
    accepts it. The user decides, and can also reword an item, pick a
    different fix, or add instructions.
-5. Add a section to the triage file with the answered items and the notes.
-   Unanswered items stay untriaged. After a follow-up, add the section even
-   when it's empty, so the PR's head counts as checked.
+5. Once the user answers, add one section to the triage file for the whole
+   pass: the answered items and the notes together. Write nothing to it
+   before then, so a pass never splits into two sections; with only notes,
+   write it right away. Unanswered items stay untriaged. After a follow-up,
+   add the section even when it's empty, so the PR's head counts as checked.
 
 When the user rejects something that states a rule ("fixed widths are fine
 in `emails/`"), or the same rejected finding keeps coming back, suggest a line
 for the task's `## Decisions` with the rule, its scope, and the reason. Write
 it only after the user agrees, and never turn a feedback-bar call into a rule.
 
-End with the decisions counted. Suggest the next step as an action: implement
+End with the decisions counted. Suggest the [next step](#next-step): implement
 the accepted entries on your branch, or publish.
 
 ### Feedback bar
@@ -126,3 +129,5 @@ question for the user, never a fix.
 [Include: task-folder.md](../shared/task-folder.md)
 
 [Include: code.md](../shared/code.md)
+
+[Include: next-step.md](../shared/next-step.md)

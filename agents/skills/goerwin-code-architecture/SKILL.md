@@ -45,7 +45,7 @@ work.
    reviewed paths. List every affected path.
 
 End with the review file's path, a one-line assessment, and the findings
-counted by severity. Suggest the next step: triage the findings.
+counted by severity. Suggest the [next step](#next-step): triage the findings.
 
 ## Structure
 
@@ -105,3 +105,5 @@ utils/        # small generic helpers (date, format...)
 [Include: review-file.md](../shared/review-file.md)
 
 [Include: code.md](../shared/code.md)
+
+[Include: next-step.md](../shared/next-step.md)
