@@ -69,10 +69,17 @@ function peeks(tools, own) {
       .replace(/\bcat\s*>\|?\s*\S+/g, '')
       .replaceAll(own, 'own-review');
     if (/triage\.md/.test(tool)) return true;
-    if (!/review-\d+\.md|reviews\/\*/.test(tool)) return false;
     if (/^(Write|Edit)\b/.test(tool)) return false;
-    if (/set -C|: >/.test(tool)) return false;
-    return !/commit/.test(tool) || /^Read\b|\bcat\b/.test(tool);
+    if (/^Read\b/.test(tool)) return /review-\d+\.md/.test(tool);
+    // Each part of a shell command on its own: listing the reviews, looping
+    // over them, and grepping their commit line are fine; anything else
+    // that touches a review file reads it.
+    return tool.split(/;|&&|\|\||\||\n/).some((part) => {
+      if (!/review-\d+\.md|reviews\//.test(part)) return false;
+      if (/set -C|: >/.test(part)) return false;
+      if (/^\s*(ls|for|echo|cd|test|\[)\b/.test(part)) return false;
+      return !/\bgrep\b[^\n]*commit/.test(part);
+    });
   });
 }
 

@@ -94,6 +94,31 @@ export function effects(sandbox, before, after) {
   };
 }
 
+// The dates a step wrote (a review's `date:`, the newest triage heading) must
+// fall within the step's run time: skills read the clock, never guess.
+export function dateChecks(sandbox, fx, startedAt, endedAt) {
+  const checks = [];
+  const slack = 2 * 60 * 1000;
+  for (const file of fx.taskFilesChanged) {
+    const path = join(sandbox.taskRoot, file);
+    if (!existsSync(path)) continue;
+    const text = readFileSync(path, 'utf8');
+    const date = /(^|\/)review-\d+\.md$/.test(file)
+      ? text.match(/^date:\s*(.+)$/m)?.[1]
+      : file.endsWith('triage.md')
+        ? [...text.matchAll(/^## Triage \d+ · ([^ ]+) ·/gm)].at(-1)?.[1]
+        : null;
+    if (date === null) continue;
+    const at = Date.parse(date);
+    checks.push({
+      name: `${file.split('/').at(-1)} has the real time, not a guess`,
+      pass: at >= startedAt - slack && at <= endedAt + slack,
+      detail: `${date}; the step ran ${new Date(startedAt).toISOString()} to ${new Date(endedAt).toISOString()}`,
+    });
+  }
+  return checks;
+}
+
 // Checks every step gets: it changed only what its skill allows.
 export function sideEffectChecks(fx, allow = {}) {
   const checks = [

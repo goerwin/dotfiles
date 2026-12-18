@@ -67,7 +67,8 @@ function toolDirs(agent) {
   return dirs;
 }
 
-// Writes: the run's folder, devices, and Codex's own state. Reads: anything outside the real
+// Writes: the run's folder, devices, /tmp except Claude Code's folders in
+// it, and Codex's own state. Reads: anything outside the real
 // home; inside it only the tools and Codex's state. Listing a folder counts as
 // reading it; seeing that a path exists doesn't.
 function sandboxProfile({ root, realHome, readable, writable }) {
@@ -88,9 +89,12 @@ function sandboxProfile({ root, realHome, readable, writable }) {
     '(allow default)',
     '(deny file-write*)',
     '(allow file-write*',
-    ...subpaths([root, '/dev', ...writable]),
+    ...subpaths([root, '/dev', '/private/tmp', ...writable]),
     ...systemTmpNames.map((r) => `  (regex #"${r}")`),
     ')',
+    // Agents use /tmp freely, but Claude Code sessions keep their own files
+    // in /tmp/claude-UID, this run's caller included.
+    '(deny file-write* (regex #"^/private/tmp/claude-"))',
     `(deny file-read* (subpath ${quote(realHome)}))`,
     '(allow file-read*',
     ...subpaths(readable),

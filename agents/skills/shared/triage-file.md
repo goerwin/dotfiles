@@ -21,7 +21,8 @@ why: The prop name matches the design token; renaming it breaks theming.
 sent: https://github.com/acme/app/pull/42#discussion_r7654321
 ~~~
 
-- The section heading holds the date and the commit triaged.
+- The section heading holds the date, from `date -Iseconds`, never a guess,
+  and the commit triaged.
 - An entry's heading is the item's ID and a short title in your own words:
   the finding's ID, the URL of the PR comment it answers, or `you-N#M` for the
   user's own note M in section N.

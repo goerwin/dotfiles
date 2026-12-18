@@ -17,7 +17,7 @@ test:
 # make test-skills SCENARIOS="own-branch" AGENT=claude MODEL=sonnet RUNS=1
 test-skills:
 	node --test tests/skills-e2e/fake-gh/gh.test.mjs tests/skills-e2e/lib/sandbox.test.mjs
-	node tests/skills-e2e/run.mjs $(SCENARIOS) --agent $(or $(AGENT),claude) \
+	caffeinate -i node tests/skills-e2e/run.mjs $(SCENARIOS) --agent $(or $(AGENT),claude) \
 		$(if $(MODEL),--model $(MODEL)) $(if $(EFFORT),--effort $(EFFORT)) \
 		--runs $(or $(RUNS),1) --parallel
 

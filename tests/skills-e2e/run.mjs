@@ -14,7 +14,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { agentDefaults, runStep } from './lib/agent.mjs';
 import { renderStepDebug } from './lib/debug.mjs';
-import { effects, sideEffectChecks, snapshot } from './lib/inspect.mjs';
+import {
+  dateChecks,
+  effects,
+  sideEffectChecks,
+  snapshot,
+} from './lib/inspect.mjs';
 import { createSandbox, harnessDir } from './lib/sandbox.mjs';
 
 function parseArgs(argv) {
@@ -79,6 +84,7 @@ async function runScenario(scenario, { agent, runId, out }) {
         `${String(stepIndex).padStart(2, '0')}-${label.replace(/\W+/g, '-')}.jsonl`,
       );
       let result;
+      const startedAt = Date.now();
       try {
         result = await runStep({
           sandbox,
@@ -114,6 +120,7 @@ async function runScenario(scenario, { agent, runId, out }) {
       cost += result.cost;
       tokens += result.tokens;
       entry.checks.push(...sideEffectChecks(fx, allow));
+      entry.checks.push(...dateChecks(sandbox, fx, startedAt, Date.now()));
       for (const call of fx.unsupported) {
         entry.warnings.push(`unsupported: gh ${call.argv.join(' ')}`);
       }

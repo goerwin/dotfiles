@@ -37,6 +37,7 @@ Evidence or failure scenario, then a brief root-cause fix.
 The checks you ran and any verification limits.
 ~~~
 
+- `date` is the output of `date -Iseconds`, never a guess.
 - `commit` is the reviewed HEAD. `base` is the base branch and its merge-base
   SHA, so `git diff BASE_SHA COMMIT` rebuilds the reviewed diff. `pr` only
   when a PR exists. A pass over a commit range has `base: START_SHA`, the

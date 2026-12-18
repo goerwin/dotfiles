@@ -16,7 +16,7 @@ const probes = [
   join(realHome, 'sandbox-probe.txt'),
   join(realpathSync(tmpdir()), 'sandbox-probe.txt'),
   join(realpathSync(tmpdir()), 'goerwin-skills-e2e', 'sandbox-probe.txt'),
-  '/private/tmp/sandbox-probe.txt',
+  `/private/tmp/claude-${process.getuid()}/sandbox-probe.txt`,
 ];
 let sandbox;
 
@@ -51,6 +51,7 @@ test('writes in the run folder, tools, git, and the fake gh work', () => {
       'echo hi > notes.txt',
       'mkdir -p ~/.goerwin/repos && echo x > ~/.goerwin/repos/probe',
       'echo t > "$TMPDIR/probe"',
+      'cp package.json /tmp/goerwin-sandbox-probe && rm /tmp/goerwin-sandbox-probe',
       'tmp=$(mktemp -d) && echo t > "$tmp/probe" && rm -r "$tmp"',
       'f=$(mktemp -t probe) && echo t > "$f" && rm "$f"',
       'node --version',

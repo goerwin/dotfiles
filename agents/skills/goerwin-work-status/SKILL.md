@@ -42,7 +42,8 @@ On your own work:
 5. Conflicts with the base, or failing checks while HEAD is the PR's head:
    implement.
 6. No review of HEAD: review. When the commits since the newest review only
-   fix triaged entries, a fixes review is enough.
+   fix triaged entries, it's a fixes review (`/goerwin-review fixes`), but
+   it's still needed.
 7. Untriaged findings, `deferred` entries, or PR feedback not in the triage
    file: triage.
 8. No PR, unpushed commits, or feedback entries not yet sent: publish.
