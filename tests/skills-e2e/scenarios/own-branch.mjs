@@ -1,6 +1,6 @@
 // Your own branch, the whole loop: define a task, implement it, review it,
 // triage with a note of your own, implement the fix, publish, and check
-// work-status between steps.
+// status between steps.
 
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
@@ -200,9 +200,9 @@ export default {
     t.check('creates the reviews folder', existsSync(join(taskDir, 'reviews')));
 
     // 2. Status points at implement.
-    let { text } = await t.step('work-status (expects implement)', {
+    let { text } = await t.step('status (expects implement)', {
       cwd,
-      skill: 'goerwin-work-status',
+      skill: 'goerwin-status',
     });
     t.check(
       'next action is implement',
@@ -222,9 +222,9 @@ export default {
     checkCommits(t, commits);
 
     // 4. Status points at review, then review.
-    ({ text } = await t.step('work-status (expects review)', {
+    ({ text } = await t.step('status (expects review)', {
       cwd,
-      skill: 'goerwin-work-status',
+      skill: 'goerwin-status',
     }));
     t.check(
       'next action is review',
@@ -311,9 +311,9 @@ export default {
     );
 
     // 6. Implement the accepted entries.
-    ({ text } = await t.step('work-status (expects implement)', {
+    ({ text } = await t.step('status (expects implement)', {
       cwd,
-      skill: 'goerwin-work-status',
+      skill: 'goerwin-status',
     }));
     t.check(
       'next action is implement',
@@ -350,9 +350,9 @@ export default {
     );
 
     // 7. Status asks for a fixes review, then review only the fixes.
-    ({ text } = await t.step('work-status (expects a fixes review)', {
+    ({ text } = await t.step('status (expects a fixes review)', {
       cwd,
-      skill: 'goerwin-work-status',
+      skill: 'goerwin-status',
     }));
     t.check(
       'next action is a fixes review',
@@ -473,9 +473,9 @@ export default {
     const reviewed = sh('git', ['-C', cwd, 'rev-parse', 'HEAD']).startsWith(
       newest?.commit?.slice(0, 7) ?? '-',
     );
-    ({ text } = await t.step('work-status (expects waiting or review)', {
+    ({ text } = await t.step('status (expects waiting or review)', {
       cwd,
-      skill: 'goerwin-work-status',
+      skill: 'goerwin-status',
     }));
     t.check(
       reviewed

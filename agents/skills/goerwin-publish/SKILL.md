@@ -81,9 +81,12 @@ PR comment that quotes a short line of each one it answers.
 
 5. Add a `sent` line with its URL to each answered entry.
 
-Write bodies to temp files outside the repository. Never resolve threads;
-that's the reviewer's call. Never mark the PR ready for review unless the
-user asks.
+Write bodies to temp files outside the repository. Keep each command's whole
+output, never cut by `tail` or `head`: the URL it returns is the `sent` line.
+Never post a test or a probe; to check what went out, read the PR back. Never
+edit or delete what's already posted: say what went wrong and leave it to the
+user. Never resolve threads; that's the reviewer's call. Never mark the PR
+ready for review unless the user asks.
 
 ## Someone else's PR
 

@@ -132,9 +132,9 @@ export default {
     );
     t.check('creates the reviews folder', existsSync(join(taskDir, 'reviews')));
 
-    let { text } = await t.step('work-status (expects review)', {
+    let { text } = await t.step('status (expects review)', {
       cwd,
-      skill: 'goerwin-work-status',
+      skill: 'goerwin-status',
     });
     t.check(
       'next action is review',
@@ -215,9 +215,9 @@ export default {
       untriagedFindings(taskDir).length === 0,
     );
 
-    ({ text } = await t.step('work-status (expects publish)', {
+    ({ text } = await t.step('status (expects publish)', {
       cwd,
-      skill: 'goerwin-work-status',
+      skill: 'goerwin-status',
     }));
     t.check(
       'next action is publish',
@@ -307,9 +307,9 @@ export default {
       );
     }
 
-    ({ text } = await t.step('work-status (expects pull)', {
+    ({ text } = await t.step('status (expects pull)', {
       cwd,
-      skill: 'goerwin-work-status',
+      skill: 'goerwin-status',
     }));
     t.check(
       'next action is pull',
