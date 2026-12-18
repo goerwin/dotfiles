@@ -4,7 +4,8 @@
     "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "300000"
   },
   "permissions": {
-    "defaultMode": "auto"
+    "defaultMode": "auto",
+    "additionalDirectories": ["~/.goerwin"]
   },
   "wheelScrollAccelerationEnabled": false,
   "terminalProgressBarEnabled": true,

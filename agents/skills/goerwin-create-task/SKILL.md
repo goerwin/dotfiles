@@ -80,7 +80,8 @@ round. Stop when nothing blocking is left.
 1. For a new branch, create it and its worktree:
    `wt switch --create BRANCH --no-cd`, and find its path with
    `wt list --minimal`. Otherwise use the current worktree.
-2. Write `.task/task.md` there, and create `.task/reviews/`.
+2. [Link the records](#records) into that worktree. Write `.task/task.md`,
+   and create `.task/reviews/`.
 3. Copy every local file the user referenced (screenshots, logs, by path or
    as attachments) into `.task/assets/`, and link the copies from Assets with
    relative paths. Never link the original path: the user may delete it.
@@ -94,11 +95,31 @@ Set up a worktree to review someone else's PR:
 2. Stop and flag it when the description doesn't say what the PR does and
    why.
 3. `wt switch pr:NUMBER --no-cd`, then find its path with `wt list --minimal`.
-4. Write `.task/task.md` with only the PR link, and create `.task/reviews/`.
-   The description stays the task; never copy it.
+4. [Link the records](#records) into that worktree. Write `.task/task.md`
+   with only the PR link, and create `.task/reviews/`. The description stays
+   the task; never copy it.
 
 End with the worktree path, and tell the user to start a new agent session
 there for the next steps. Suggest the next step as an action: implement the
 task, or review the PR.
+
+## Records
+
+A worktree's `.task` is a link to its records folder, so removing the
+worktree keeps the task, reviews, and triage:
+
+- Your branch: `~/.goerwin/repos/OWNER/REPO/branches/BRANCH/`, where a branch
+  like `feat/calendar` becomes nested folders.
+- Someone else's PR: `~/.goerwin/repos/OWNER/REPO/pulls/NUMBER/`.
+
+`OWNER/REPO` is `gh repo view --json nameWithOwner`, lowercased. Create the
+folder and link it from the worktree root: `ln -s FOLDER .task`.
+
+- When the worktree already has a real `.task/` folder, move its contents
+  into the records folder, then replace it with the link.
+- When the records folder already holds a task but the branch has no commits
+  since the [base](#base), it's left from an earlier branch with the same
+  name. Ask whether to reuse it, or to move it aside by adding today's date
+  to the folder's name.
 
 [Include: base.md](../shared/base.md)

@@ -11,7 +11,10 @@ The task lives in `.task/task.md` at the root of this worktree. Read it first.
 - Follow its Decisions: the user's rules for this branch. Don't report or
   change what a decision allows, unless it breaks behavior.
 
-Stop and say so when there's no task, or it's too thin to work from. A PR
+Stop and say so when there's no task, or it's too thin to work from.
+`.task` links to the task's records in `~/.goerwin/repos/`; when the link is
+missing but the records exist, suggest defining the task, which links them
+back. A PR
 description must say what the PR does and why. Don't guess. When the work
 shows the task is wrong or incomplete, stop and ask before building something
 different.

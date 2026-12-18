@@ -105,13 +105,17 @@ if command -v codex &>/dev/null && command -v python3 &>/dev/null; then
   print -r -- "  ✅ Codex settings"
 fi
 
-# Repo keys win; keys Claude Code saved itself are kept.
+# Repo keys win; keys Claude Code saved itself are kept. A leading ~ in
+# additionalDirectories is expanded, since Claude Code doesn't document it.
 claudeSettings="$homeDir/.claude/settings.json"
 claudeSettingsTemp=$(mktemp)
+claudeSettingsRepo=$(jq --arg home "$homeDir" \
+  '.permissions.additionalDirectories |= map(sub("^~"; $home))' \
+  agents/claude-settings.json)
 if [[ -f "$claudeSettings" ]]; then
-  jq -s '.[0] * .[1]' "$claudeSettings" agents/claude-settings.json >"$claudeSettingsTemp"
+  jq -s '.[0] * .[1]' "$claudeSettings" <(print -r -- "$claudeSettingsRepo") >"$claudeSettingsTemp"
 else
-  cp agents/claude-settings.json "$claudeSettingsTemp"
+  print -r -- "$claudeSettingsRepo" >"$claudeSettingsTemp"
 fi
 install -m 644 "$claudeSettingsTemp" "$claudeSettings"
 rm -f "$claudeSettingsTemp"

@@ -50,6 +50,9 @@ async def configure(settings, provider):
         await request("initialize", {"clientInfo": {"name": "dotfiles", "version": "1.0"}}, 0)
         await request("initialized")
         values = dict(leaves(tomllib.loads(settings.read_text())))
+        roots = "sandbox_workspace_write.writable_roots"
+        if roots in values:
+            values[roots] = [str(Path(root).expanduser()) for root in values[roots]]
         values |= {
             f"mcp_servers.{SERVER}": {
                 "command": "python3",

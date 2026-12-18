@@ -4,6 +4,10 @@ service_tier = "default"
 approval_policy = "on-request"
 sandbox_mode = "workspace-write"
 
+# Task records live outside the worktree; ~ is expanded on install.
+[sandbox_workspace_write]
+writable_roots = ["~/.goerwin"]
+
 [desktop]
 ambient-suggestions-enabled = false
 conversationDetailMode = "STEPS_COMMANDS"
