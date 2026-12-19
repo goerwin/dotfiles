@@ -89,10 +89,11 @@ anywhere. `save-brew` drops custom comments and ordering.
 ## Development
 
 ```sh
-make lint         # make fix to apply fixes
-make test         # Script tests in generators/
-make build-skills # Preview built skills and AGENTS.md in build/
-make test-skills  # Run the skills end to end with agents (costs tokens)
+make lint             # make fix to apply fixes
+make test             # Script and mod tests, and a skills build (what CI runs)
+make build-skills     # Preview built skills and AGENTS.md in build/
+make test-skills-unit # The skills e2e harness's own tests (macOS, free)
+make test-skills      # Run the skills end to end with agents (costs tokens)
 ```
 
 ## Skills

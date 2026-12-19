@@ -4,7 +4,7 @@ TSC := pnpm exec tsc
 HS2_TYPES := /Applications/Hammerspoon 2.app/Contents/Resources/hammerspoon.d.ts
 UPDATE_FLAG := $(if $(NO_UPDATE),--no-update)
 
-.PHONY: lint fix test test-skills test-skills-codex build-skills install-skills install install-apps save-brew install-brew install-brew-force
+.PHONY: lint fix test test-skills-unit test-skills test-skills-codex build-skills install-skills install install-apps save-brew install-brew install-brew-force
 
 node_modules: pnpm-lock.yaml
 	pnpm install --frozen-lockfile
@@ -15,13 +15,20 @@ lint: node_modules
 	@if [ -f "$(HS2_TYPES)" ]; then $(TSC) -p generators/hammerspoon; \
 	else echo "Hammerspoon 2 isn't installed: skipping its type check"; fi
 
-test: node_modules
-	node --experimental-vm-modules --no-warnings=ExperimentalWarning --test 'generators/**/tests/*.test.mjs' 'bin/tests/*.test.mjs'
+# Globs skip dot folders, so home/.config is named. Building the skills
+# checks their includes and links.
+test: node_modules build-skills
+	node --experimental-vm-modules --no-warnings=ExperimentalWarning --test \
+		'generators/**/tests/*.test.mjs' 'bin/tests/*.test.mjs' 'home/.config/**/tests/*.test.mjs'
+
+# The skills e2e harness's own tests: no agents or tokens, but they need the
+# macOS sandbox and wt, so CI doesn't run them.
+test-skills-unit:
+	node --test tests/skills-e2e/fake-gh/gh.test.mjs tests/skills-e2e/lib/sandbox.test.mjs
 
 # Runs the goerwin-* skills end to end with headless agents (costs tokens):
 # make test-skills SCENARIOS="own-branch" AGENT=claude MODEL=sonnet RUNS=1
-test-skills:
-	node --test tests/skills-e2e/fake-gh/gh.test.mjs tests/skills-e2e/lib/sandbox.test.mjs
+test-skills: test-skills-unit
 	caffeinate -i node tests/skills-e2e/run.mjs $(SCENARIOS) --agent $(or $(AGENT),claude) \
 		$(if $(MODEL),--model $(MODEL)) $(if $(EFFORT),--effort $(EFFORT)) \
 		--runs $(or $(RUNS),1) --parallel

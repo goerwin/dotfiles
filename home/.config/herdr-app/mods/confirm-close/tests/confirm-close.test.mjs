@@ -1,3 +1,6 @@
+// Loads main.js as an ES module in a vm, so it needs
+// node --experimental-vm-modules (make test passes it).
+
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
