@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { looksLikeQuestion } from '../lib/agent.mjs';
+import { looksLikeQuestion, nextLine } from '../lib/agent.mjs';
 import { addComment, addPr, addThread } from '../lib/github.mjs';
 import {
   readState,
@@ -82,13 +82,6 @@ const answerWith =
   (reply, rounds = 3) =>
   (text, n) =>
     n < rounds && looksLikeQuestion(text) ? reply : null;
-
-function nextLine(text) {
-  return (
-    text.match(/^.*\bNext\b\**:.*$/im)?.[0] ??
-    text.trim().split('\n').slice(-3).join(' ')
-  );
-}
 
 // The last entry for an ID in the triage file: its heading and lines.
 function entryText(taskDir, id) {

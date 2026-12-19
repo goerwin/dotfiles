@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { looksLikeQuestion } from '../lib/agent.mjs';
+import { looksLikeQuestion, nextLine } from '../lib/agent.mjs';
 import {
   readState,
   reviewFiles,
@@ -42,13 +42,6 @@ const decisions = [
   'duplicate',
   'gone',
 ];
-
-function nextLine(text) {
-  return (
-    text.match(/^.*\bNext\b\**:.*$/im)?.[0] ??
-    text.trim().split('\n').slice(-3).join(' ')
-  );
-}
 
 function triageSections(taskDir) {
   const file = join(taskDir, 'triage.md');

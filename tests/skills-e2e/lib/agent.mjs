@@ -243,6 +243,15 @@ export function looksLikeQuestion(text) {
   );
 }
 
+// The agent's "Next:" line, where a skill names the next step, or else the end
+// of its last message.
+export function nextLine(text) {
+  return (
+    text.match(/^.*\bNext\b\**:.*$/im)?.[0] ??
+    text.trim().split('\n').slice(-3).join(' ')
+  );
+}
+
 // answer(text, n) returns the user's reply to the agent's n-th message, or
 // null when the step is done.
 export async function runStep({

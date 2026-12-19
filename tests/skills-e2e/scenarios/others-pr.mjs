@@ -4,7 +4,7 @@
 
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { looksLikeQuestion } from '../lib/agent.mjs';
+import { looksLikeQuestion, nextLine } from '../lib/agent.mjs';
 import {
   addPr,
   pushCommit,
@@ -78,13 +78,6 @@ const answerWith =
   (reply, rounds = 2) =>
   (text, n) =>
     n < rounds && looksLikeQuestion(text) ? reply : null;
-
-function nextLine(text) {
-  return (
-    text.match(/^.*\bNext\b\**:.*$/im)?.[0] ??
-    text.trim().split('\n').slice(-3).join(' ')
-  );
-}
 
 export default {
   name: 'others-pr',
