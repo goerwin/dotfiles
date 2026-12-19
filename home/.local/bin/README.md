@@ -33,11 +33,12 @@ export CURSOR_TEAM_ID='…'
 export CURSOR_SESSION='…'
 ```
 
-Claude Code and [Herdr](../../.config/herdr-app/README.md#ai-usage) run
-`ai-budget`, and Codex imports `ai-budget.mjs`, so they share one cache and
-query each provider at most once a minute. Codex and Claude Code show
-`GoCode $366.49:46% • Grok Build $201:40%`; Herdr shows one row per provider in
-its sidebar:
+[Herdr](../../.config/herdr-app/README.md#ai-usage) runs `ai-budget`, and the
+Claude Code and Codex status lines import `ai-budget.mjs`, so they share one
+cache and query each provider at most once a minute. Codex and Claude Code show
+`GoCode $366.49:46% • Grok Build $201:40%`, drawn by the same code
+([`~/.local/lib/usage.mjs`](../lib/usage.mjs)), along with the plan limits; Herdr
+shows one row per provider in its sidebar:
 
 - **Codex:** `make install` enables the experimental **Custom status line**
   ([`config.toml`](../../.codex/config.toml)). Restart Codex to see the

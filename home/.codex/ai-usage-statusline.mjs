@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { homedir } from 'node:os';
 import { createInterface } from 'node:readline';
 import { cachedBudgets } from '../.local/bin/ai-budget.mjs';
+import { budgetsLine, join, limitsLine } from '../.local/lib/usage.mjs';
 
 const URI = 'ui://ai-usage-statusline/footer';
 const STATE_KEY = 'com.openai/codex-statusline-state';
@@ -18,15 +19,6 @@ const TOOL = {
   },
 };
 const HOME = homedir();
-// Budget colors from Herdr's Graphite theme.
-const HERDR_COLORS = {
-  dim: '#696a6d',
-  foreground: '#eeeeef',
-  done: '#76a8ff',
-  working: '#e5c07b',
-  blocked: '#f0705f',
-};
-
 // Answers from ai-budget's cache at once and refreshes it in the background.
 function readBudgets() {
   try {
@@ -54,69 +46,31 @@ const text = (value, color) => ({
   children: [value],
 });
 
-function percentColor(percent) {
-  if (percent >= 90) return HERDR_COLORS.blocked;
-  if (percent >= 70) return HERDR_COLORS.working;
-  return HERDR_COLORS.done;
+// Draws a line of segments from usage.mjs as Codex status line nodes.
+function nodes(line) {
+  return line.map(({ text: value, color, bold }) => {
+    const node = color ? text(value, color) : value;
+    return bold ? { type: 'bold', children: [node] } : node;
+  });
 }
 
-function timeLeft(resetsAt) {
-  const seconds = Math.trunc(resetsAt - Date.now() / 1000);
-  if (seconds <= 0) return null;
-  const days = Math.floor(seconds / 86400);
-  const hours = Math.floor((seconds % 86400) / 3600);
-  const minutes = Math.floor((seconds % 3600) / 60);
-  if (days) return `${days}d${hours}h`;
-  return hours ? `${hours}h${minutes}m` : `${minutes}m`;
-}
-
-// Plan limits, e.g. "5h:34% (2h10m) · wk:12% (3d4h)", like the Claude Code status line.
-function limitLabels(account) {
+// The Codex plan limits, as usage.mjs's limitsLine takes them.
+function planLimits(account) {
   const snapshots = account.rate_limits || [];
   const snapshot =
     snapshots.find((s) => s.limit_id === 'codex') || snapshots[0] || {};
-  const labels = [];
-  for (const window of [snapshot.primary_limit, snapshot.secondary_limit]) {
-    if (!window) continue;
-    const minutes = window.window_minutes;
-    const name =
-      { 300: '5h', 10080: 'wk' }[minutes] ||
-      `${Math.round((minutes || 0) / 60)}h`;
-    const percent = Math.floor(window.used_percent + 0.5);
-    let value = `:${percent}%`;
-    const left = window.resets_at && timeLeft(window.resets_at);
-    if (left) value += ` (${left})`;
-    labels.push({
-      type: 'text',
-      children: [
-        text(name, HERDR_COLORS.foreground),
-        text(value, percentColor(percent)),
-      ],
+  return [snapshot.primary_limit, snapshot.secondary_limit]
+    .filter(Boolean)
+    .map((window) => {
+      const minutes = window.window_minutes;
+      return {
+        label:
+          { 300: '5h', 10080: 'wk' }[minutes] ||
+          `${Math.round((minutes || 0) / 60)}h`,
+        percent: Math.round(window.used_percent),
+        resetsAt: window.resets_at,
+      };
     });
-  }
-  return labels;
-}
-
-// The status line has no hover, so a failure shows only its code.
-function budgetLabel({ name, status, text: label, amount, percent }) {
-  const { dim } = HERDR_COLORS;
-  if (status !== 'ok') return text(`${name} ${label}`, dim);
-  const [percentage, color] =
-    percent === null ? ['—', dim] : [`${percent}%`, percentColor(percent)];
-  return {
-    type: 'text',
-    children: [
-      text(`${name} `, dim),
-      {
-        type: 'bold',
-        children: [
-          text(amount, HERDR_COLORS.foreground),
-          text(':', dim),
-          text(percentage, color),
-        ],
-      },
-    ],
-  };
 }
 
 function contextWindow(size) {
@@ -140,45 +94,36 @@ function footer(state, budgets) {
   let modelLabel = model.display_name || 'Codex';
   if (model.reasoning_level) modelLabel += ` ${model.reasoning_level}`;
 
-  const first = [text(modelLabel, 'status-model')];
+  const first = [{ text: modelLabel, color: 'status-model' }];
   if (cwd) {
     const displayPath =
       cwd === HOME || cwd.startsWith(`${HOME}/`)
         ? `~${cwd.slice(HOME.length)}`
         : cwd;
-    first.push(text(displayPath, 'status-path'));
+    first.push({ text: displayPath, color: 'status-path' });
     const branch = gitBranch(cwd);
-    if (branch) first.push(text(branch, 'status-branch'));
+    if (branch) first.push({ text: branch, color: 'status-branch' });
   }
   if (context.used_percentage != null) {
-    first.push(
-      text(`Context ${context.used_percentage}% used`, 'status-usage'),
-    );
+    const used = `Context ${context.used_percentage}% used`;
+    first.push({ text: used, color: 'status-usage' });
   }
   if (context.context_window_size != null) {
-    first.push(
-      text(contextWindow(context.context_window_size), 'status-usage'),
-    );
+    const size = contextWindow(context.context_window_size);
+    first.push({ text: size, color: 'status-usage' });
   }
 
-  const limits = limitLabels(state.account || {});
-  const budgetRow = budgets
-    .filter(({ status }) => status !== 'off')
-    .map(budgetLabel);
-  const children = [];
-  const rows = [
-    [first, ' · '],
-    [limits, ' · '],
-    [budgetRow, text(' • ', HERDR_COLORS.dim)],
-  ];
-  for (const [row, separator] of rows) {
-    if (!row.length) continue;
-    if (children.length) children.push('\n');
-    row.forEach((item, index) => {
-      if (index) children.push(separator);
-      children.push(item);
-    });
-  }
+  const lines = [
+    join(
+      first.map((segment) => [segment]),
+      [{ text: ' · ' }],
+    ),
+    limitsLine(planLimits(state.account || {})),
+    budgetsLine(budgets),
+  ].filter((line) => line.length);
+  const children = lines.flatMap((line, index) =>
+    index ? ['\n', ...nodes(line)] : nodes(line),
+  );
   return { type: 'text', children };
 }
 
