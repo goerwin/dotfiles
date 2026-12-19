@@ -1,7 +1,7 @@
 # Tool versions live in package.json.
 BIOME := pnpm exec biome
 TSC := pnpm exec tsc
-HS2_TYPES := /Applications/Hammerspoon 2.app/Contents/Resources/hammerspoon.d.ts
+HS2_APP := /Applications/Hammerspoon 2.app
 UPDATE_FLAG := $(if $(NO_UPDATE),--no-update)
 
 .PHONY: lint fix test test-skills-unit test-skills test-skills-codex build-skills install-skills install install-apps save-brew install-brew install-brew-force
@@ -13,7 +13,7 @@ node_modules: pnpm-lock.yaml
 lint: node_modules
 	$(BIOME) check .
 	$(TSC) -p .
-	@if [ -f "$(HS2_TYPES)" ]; then $(TSC) -p generators/hammerspoon; \
+	@if [ -d "$(HS2_APP)" ]; then $(TSC) -p generators/hammerspoon --noEmit; \
 	else echo "Hammerspoon 2 isn't installed: skipping its type check"; fi
 
 # Globs skip dot folders, so home/.* is named. Building the skills

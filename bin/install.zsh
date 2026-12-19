@@ -149,12 +149,12 @@ node --env-file-if-exists=.env generators/karabiner/_template.ts \
   >build/home/.config/karabiner/karabiner.json
 node --env-file-if-exists=.env generators/key-remapper/_localPw.ts \
   >build/home/keyRemapperMac/rules/_localPw.json
-# Types are checked by `make lint`, against the installed app's. The repo's
-# tsconfig.json is for Node, so it's ignored here.
-pnpm exec tsc --ignoreConfig --noCheck --module commonjs --target es2025 --allowImportingTsExtensions \
-  --rewriteRelativeImportExtensions --outDir build/home/.config/Hammerspoon2 \
-  generators/hammerspoon/main.ts || exit 1
-cp generators/hammerspoon/init.js build/home/.config/Hammerspoon2/
+if [[ -d "/Applications/Hammerspoon 2.app" ]]; then
+    pnpm exec tsc -p generators/hammerspoon --noCheck || exit 1
+    cp generators/hammerspoon/init.js build/home/.config/Hammerspoon2/
+else
+    print -r -- "  ⚠️  Hammerspoon 2 isn't installed: skipping its config"
+fi
 # Built from the installed Herdr App, so its updates reach the custom layout.
 node generators/herdr-app/main-custom.ts "$homeDir/.config/herdr-app" \
   build/home/.config/herdr-app
