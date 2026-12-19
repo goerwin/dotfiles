@@ -37,7 +37,7 @@ Install removes files it copied before that the repo no longer has.
 Files in `home/` and `editors/` replace the installed copy, unless they're in
 `mergedConfigs` (`bin/install.zsh`). Those are merged instead: values changed
 on the machine since the last install are kept
-([`bin/merge-config.ts`](bin/merge-config.ts)). That's how the Claude Code,
+([`lib/merge-config.ts`](lib/merge-config.ts)). That's how the Claude Code,
 Codex and Grok Build CLI settings are installed: the repo has only some of
 their keys, and the apps keep the rest (login, model, caches) in the same file.
 
