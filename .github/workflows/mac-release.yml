@@ -1,4 +1,4 @@
-# Shared release for the Mac apps (Chatter, Flyder, Mic Muter, Key Remapper).
+# Shared release for the Mac apps.
 # Each app calls it from its own .github/workflows/release.yml and provides:
 #   make release VERSION=x.y.z CODE_SIGNING_IDENTITY=... DOTFILES_DIR=...
 #     builds the signed app and packages it with lib/mac-release/dmg.zsh into

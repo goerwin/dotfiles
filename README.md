@@ -29,8 +29,8 @@ Apps install 3 at a time; set `INSTALL_APPS_JOBS=1` to install one by one.
 | `editors/`    | VS Code and Grok Build `User/` folders                         |
 | `agents/`     | `AGENTS.md` and skills (built, then copied)                    |
 | `launchd/`    | `~/Library/LaunchAgents`                                       |
-| `bin/`        | Install scripts, run by `make`                                 |
-| `lib/`        | Shared install and release code, also used by the app repos    |
+| `bin/`        | Executables, run by `make` or Alfred                           |
+| `lib/`        | Code loaded by `bin/` scripts and the app repos                |
 
 Install removes files it copied before that the repo no longer has.
 
@@ -47,9 +47,9 @@ have Node on their PATH. Install stops if fnm has no default Node.
 
 ## Mac releases
 
-Chatter, Flyder, Mic Muter and Key Remapper release the same way, with
-`lib/mac-release/` and the reusable workflow
-[`mac-release.yml`](.github/workflows/mac-release.yml):
+Mac apps that call the reusable workflow
+[`mac-release.yml`](.github/workflows/mac-release.yml) all release the same
+way, with `lib/mac-release/`:
 
 1. `make release-patch` (or `-minor`, `-major`) in the app runs `tag.zsh`: from
    a clean `main` that matches `origin`, it previews the notes and pushes the
@@ -92,7 +92,7 @@ make install-brew-force # Same, then remove unlisted packages
 ```
 
 `home/.Brewfile` installs as `~/.Brewfile`, so `brew bundle --global` works
-anywhere. `save-brew` drops custom comments and ordering.
+anywhere. `save-brew` rewrites the file, so edits made by hand are lost.
 
 ## Development
 
@@ -106,13 +106,12 @@ make test-skills      # Run the skills end to end with agents (costs tokens)
 
 ## Skills
 
-[`agents/skills/`](agents/skills) holds explicit-only skills for day-to-day
-work: defining tasks, building them, reviewing, triaging findings and PR
-feedback, and publishing. Only goerwin-publish sends anything to GitHub.
+[`agents/skills/`](agents/skills) holds the `goerwin-*` skills for day-to-day
+work. They run only when called by name.
 
 A `[Include: name.md](../shared/name.md)` line pulls in
 `agents/skills/shared/name.md`, and `name.md#heading` pulls in only that
-section. The lines stay clickable links on GitHub. `AGENTS.md` includes shared
-files the same way, so after editing it or a shared file, run
+section. The lines stay clickable links on GitHub. `AGENTS.md` can include
+shared files the same way. After editing it or a shared file, run
 `make install-skills`. Only files used by two or more skills, or by a skill
 and `AGENTS.md`, go in `shared/`.
