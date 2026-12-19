@@ -1,5 +1,6 @@
 // Type check only: `make lint` runs tsc against the types inside the installed
-// Hammerspoon 2 app; `make install` builds with esbuild.
+// Hammerspoon 2 app; `make install` compiles each file to CommonJS for the
+// require() in init.ts.
 {
   "compilerOptions": {
     "target": "es2022",

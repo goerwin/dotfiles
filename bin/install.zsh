@@ -126,7 +126,7 @@ save_baselines() {
 
 rm -rf build/baselines
 # The merge and the Hammerspoon build use packages from package.json.
-npm ci --no-audit --no-fund --loglevel=error
+pnpm install --frozen-lockfile --reporter=silent
 
 stage_files home build/home
 mkdir -p build/home/.config/karabiner
@@ -134,8 +134,10 @@ node --env-file-if-exists=.env generators/karabiner/_template.ts \
   >build/home/.config/karabiner/karabiner.json
 node --env-file-if-exists=.env generators/key-remapper/_localPw.ts \
   >build/home/keyRemapperMac/rules/_localPw.json
-npx --no esbuild generators/hammerspoon/init.ts --bundle --format=iife --target=es2022 \
-  --log-level=warning --outfile=build/home/.config/Hammerspoon2/init.js || exit 1
+# Types are checked by `make lint`, against the installed app's.
+pnpm exec tsc --noCheck --module commonjs --target es2022 --allowImportingTsExtensions \
+  --rewriteRelativeImportExtensions --outDir build/home/.config/Hammerspoon2 \
+  generators/hammerspoon/init.ts || exit 1
 # Built from the installed Herdr App, so its updates reach the custom layout.
 node generators/herdr-app/main-custom.mjs "$homeDir/.config/herdr-app" \
   build/home/.config/herdr-app

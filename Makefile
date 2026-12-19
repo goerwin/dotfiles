@@ -1,13 +1,13 @@
 # Tool versions live in package.json.
-BIOME := npx --no biome
-TSC := npx --no tsc
+BIOME := pnpm exec biome
+TSC := pnpm exec tsc
 HS2_TYPES := /Applications/Hammerspoon 2.app/Contents/Resources/hammerspoon.d.ts
 UPDATE_FLAG := $(if $(NO_UPDATE),--no-update)
 
 .PHONY: lint fix test test-skills test-skills-codex build-skills install-skills install install-apps save-brew install-brew install-brew-force
 
-node_modules: package-lock.json
-	npm ci --no-audit --no-fund
+node_modules: pnpm-lock.yaml
+	pnpm install --frozen-lockfile
 	@touch node_modules
 
 lint: node_modules
