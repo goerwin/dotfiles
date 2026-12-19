@@ -1,6 +1,6 @@
 # Shared build and install flow for the personal-team iOS apps
 # (financer, daylier, flyder) and for the device preflight in dotfiles'
-# install-apps.zsh. The signing preflight is in signing.zsh.
+# install-apps.ts. The signing preflight is in signing.zsh.
 #
 # Consumers set, before calling ios_install_app:
 #   APP_NAME        app name (also the .xcodeproj name), e.g. Financer
@@ -17,7 +17,7 @@
 #                     are renewed (see ios_renew_profiles)
 #   IOS_INSTALL_RESULT_FILE  when set, receives the expiry (epoch seconds) of
 #                     the profile installed on the phone, for dotfiles'
-#                     install-apps.zsh to know when to reinstall
+#                     install-apps.ts to know when to reinstall
 # The device UDID must come from IOS_DEVICE_UDID in the environment; installs
 # are always tied to the explicitly chosen device.
 #
@@ -175,7 +175,7 @@ ios_install_app() {
     return 1
   fi
 
-  # One install to the phone at a time: dotfiles' install-apps.zsh builds apps
+  # One install to the phone at a time: dotfiles' install-apps.ts builds apps
   # in parallel, and devicectl isn't made for concurrent installs to a device.
   echo "\n📦 Installing app..."
   lockf -k "${TMPDIR:-/tmp}/install-ios-device.lock" \

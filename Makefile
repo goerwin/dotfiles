@@ -49,7 +49,7 @@ install:
 	zsh bin/install.zsh $(UPDATE_FLAG)
 
 install-apps:
-	@zsh bin/install-apps.zsh $(UPDATE_FLAG) $(FORCE_FLAG) "$(APP)" "$(PLATFORM)"
+	@node bin/install-apps.ts $(UPDATE_FLAG) $(FORCE_FLAG) "$(APP)" "$(PLATFORM)"
 
 save-brew:
 	@./bin/save-brew.zsh

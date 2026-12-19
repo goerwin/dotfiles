@@ -1,0 +1,542 @@
+#!/usr/bin/env node
+// alfred-title: Install Apps
+// alfred-subtitle: Pull and install changed apps · Tab → an app, ios or mac, --no-update and/or --force
+// alfred-args: e.g. mic-muter, financer ios · ios or mac · --no-update · --force · empty = all · help = list apps
+
+// Pulls the app repos in ~/Projects, then installs the apps whose code changed
+// since their last install, up to INSTALL_APPS_JOBS (default 3) apps at once.
+// Each app's repo has its own install command; the shared install code they
+// use is in lib/ (install-mac.zsh, install-ios.zsh, signing.zsh).
+
+import { execFileSync, spawnSync } from 'node:child_process';
+import {
+  accessSync,
+  constants,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { parseArgs } from 'node:util';
+import { duration, Runner, type Step } from '../lib/run-steps.ts';
+
+export type Platform = 'mac' | 'ios';
+
+export type Install = {
+  app: string;
+  platform: Platform;
+  // Picks the signing preflight: "local" for the local certificate, "apple"
+  // for apps that need an Apple provisioning profile (see lib/signing.zsh).
+  signing: 'local' | 'apple';
+  name: string;
+  command: string[];
+};
+
+export type Options = {
+  update: boolean;
+  force: boolean;
+  help: boolean;
+  platform?: Platform;
+  app?: string;
+};
+
+// Raised for bad input, which also prints the usage.
+export class UsageError extends Error {}
+
+// Every install, in install order.
+export function appInstalls(projects: string): Install[] {
+  const make = (dir: string, target: string) => [
+    'make',
+    '-C',
+    join(projects, dir),
+    target,
+  ];
+  return [
+    {
+      app: 'financer',
+      platform: 'mac',
+      signing: 'apple',
+      name: 'Financer (macOS)',
+      command: make('financer/ios', 'install-mac'),
+    },
+    {
+      app: 'financer',
+      platform: 'ios',
+      signing: 'apple',
+      name: 'Financer (iOS)',
+      command: ['zsh', join(projects, 'financer/ios/install.zsh')],
+    },
+    {
+      app: 'daylier',
+      platform: 'mac',
+      signing: 'apple',
+      name: 'Daylier (macOS)',
+      command: make('daylier', 'install-mac'),
+    },
+    {
+      app: 'daylier',
+      platform: 'ios',
+      signing: 'apple',
+      name: 'Daylier (iOS)',
+      command: make('daylier', 'install'),
+    },
+    {
+      app: 'mic-muter',
+      platform: 'mac',
+      signing: 'local',
+      name: 'Mic Muter',
+      command: make('mic-muter', 'install'),
+    },
+    {
+      app: 'key-remapper',
+      platform: 'mac',
+      signing: 'local',
+      name: 'Key Remapper',
+      command: make('key-remapper', 'install'),
+    },
+    {
+      app: 'chatter',
+      platform: 'mac',
+      signing: 'local',
+      name: 'Chatter',
+      command: make('chatter', 'install'),
+    },
+    {
+      app: 'flyder',
+      platform: 'mac',
+      signing: 'local',
+      name: 'Flyder',
+      command: make('flyder', 'install'),
+    },
+    {
+      app: 'flyder',
+      platform: 'ios',
+      signing: 'apple',
+      name: 'Flyder (iOS)',
+      command: make('flyder', 'ios-install'),
+    },
+  ];
+}
+
+export function appNames(installs: Install[]): string[] {
+  return [...new Set(installs.map((install) => install.app))];
+}
+
+// Alfred may pass everything as one string, so arguments are split into words.
+// Dashes, underscores and spaces in the app name are optional: "mic muter".
+export function parseArguments(args: string[]): Options {
+  const words = args
+    .flatMap((arg) => arg.toLowerCase().split(/\s+/))
+    .filter(Boolean);
+  let parsed: ReturnType<typeof parseWords>;
+  try {
+    parsed = parseWords(words);
+  } catch (error) {
+    throw new UsageError(
+      error instanceof Error ? error.message : String(error),
+    );
+  }
+  const { values, positionals } = parsed;
+  const platforms = new Set<Platform>();
+  if (values.ios) platforms.add('ios');
+  if (values.mac || values.macos) platforms.add('mac');
+  const appWords = positionals.filter((word) => {
+    if (word === 'ios') platforms.add('ios');
+    else if (word === 'mac' || word === 'macos') platforms.add('mac');
+    else return true;
+    return false;
+  });
+  if (platforms.size > 1) {
+    throw new UsageError('Choose one platform: ios or mac.');
+  }
+  const app = appWords.join(' ') || undefined;
+  return {
+    update: !values['no-update'],
+    force: values.force ?? false,
+    help:
+      (values.help ?? false) || (app !== undefined && /^(help|h)$/.test(app)),
+    platform: [...platforms][0],
+    app,
+  };
+}
+
+function parseWords(words: string[]) {
+  return parseArgs({
+    args: words,
+    allowPositionals: true,
+    options: {
+      'no-update': { type: 'boolean' },
+      force: { type: 'boolean' },
+      ios: { type: 'boolean' },
+      mac: { type: 'boolean' },
+      macos: { type: 'boolean' },
+      help: { type: 'boolean', short: 'h' },
+    },
+  });
+}
+
+export function usage(installs: Install[]): string {
+  return [
+    'Usage: install-apps.ts [--no-update] [--force] [app] [ios|mac]',
+    `Apps: ${appNames(installs).join(', ')}`,
+    'Omit the app to install all. ios or mac installs only that platform.',
+    '--no-update skips pulling the app repos, to install local changes.',
+    'Apps already installed from their current commit are skipped; --force reinstalls them.',
+    'INSTALL_APPS_JOBS sets how many apps install at once (default 3).',
+  ].join('\n');
+}
+
+const platformName = (platform?: Platform) =>
+  platform === 'ios' ? 'iOS' : 'macOS';
+const compact = (text: string) => text.toLowerCase().replace(/[-_\s]/g, '');
+
+// The installs to run for the options: one app's or all, on one platform or
+// both.
+export function selectInstalls(
+  installs: Install[],
+  options: Options,
+): Install[] {
+  const onPlatform = (install: Install) =>
+    !options.platform || install.platform === options.platform;
+  if (!options.app) return installs.filter(onPlatform);
+  const wanted = compact(options.app);
+  const app = appNames(installs).find((name) => compact(name) === wanted);
+  if (!app) throw new UsageError(`Unknown app: ${options.app}`);
+  const selected = installs.filter(
+    (install) => install.app === app && onPlatform(install),
+  );
+  if (!selected.length) {
+    throw new Error(`${app} has no ${platformName(options.platform)} install.`);
+  }
+  return selected;
+}
+
+function git(repo: string, ...args: string[]): string | undefined {
+  try {
+    return execFileSync('git', ['-C', repo, ...args], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+  } catch {
+    return undefined;
+  }
+}
+
+// The tree id of this repo's committed lib/, which the app installs use, or ''
+// when lib/ has uncommitted changes, so that nothing counts as up to date.
+export function libVersion(dotfiles: string): string {
+  const tree = git(dotfiles, 'rev-parse', 'HEAD:lib');
+  if (!tree || git(dotfiles, 'status', '--porcelain', '--', 'lib') !== '') {
+    return '';
+  }
+  return tree;
+}
+
+export type StateOptions = {
+  stateDir: string;
+  libTree: string;
+  // Seconds since the epoch.
+  now: number;
+  // An iOS install is redone when its profile expires within this many days.
+  renewDays: number;
+};
+
+const statePath = (stateDir: string, install: Install) =>
+  join(stateDir, `${install.app}-${install.platform}`);
+
+// An install is up to date when its repo, clean, is on the commit it was last
+// installed from, with the same committed lib/. An iOS install also needs its
+// profile to stay valid for longer than the renewal window, or the app stops
+// opening on the phone.
+export function isCurrent(
+  install: Install,
+  repo: string,
+  options: StateOptions,
+): boolean {
+  if (!options.libTree) return false;
+  let state: string;
+  try {
+    state = readFileSync(statePath(options.stateDir, install), 'utf8');
+  } catch {
+    return false;
+  }
+  const [commit, lib, expiry = ''] = state.trim().split(/\s+/);
+  if (lib !== options.libTree || commit !== git(repo, 'rev-parse', 'HEAD')) {
+    return false;
+  }
+  if (git(repo, 'status', '--porcelain') !== '') return false;
+  if (install.platform !== 'ios') return true;
+  return (
+    /^\d+$/.test(expiry) &&
+    Number(expiry) - options.now >= options.renewDays * 86_400
+  );
+}
+
+// Records a successful install for isCurrent, unless the repo had uncommitted
+// changes. iOS installs write the expiry of the profile they put on the phone
+// to resultFile (IOS_INSTALL_RESULT_FILE in lib/install-ios.zsh).
+export function recordInstall(
+  install: Install,
+  repo: string,
+  options: Pick<StateOptions, 'stateDir' | 'libTree'>,
+  resultFile: string,
+): void {
+  if (!options.libTree || git(repo, 'status', '--porcelain') !== '') return;
+  const commit = git(repo, 'rev-parse', 'HEAD');
+  if (!commit) return;
+  let expiry = '';
+  if (install.platform === 'ios') {
+    try {
+      expiry = readFileSync(resultFile, 'utf8').trim();
+    } catch {
+      return;
+    }
+    if (!/^\d+$/.test(expiry)) return;
+  }
+  mkdirSync(options.stateDir, { recursive: true });
+  writeFileSync(
+    statePath(options.stateDir, install),
+    `${[commit, options.libTree, expiry].join(' ').trim()}\n`,
+  );
+}
+
+// The iPhone UDID for the iOS installs: from the environment or this repo's
+// gitignored .env, which is a zsh file.
+function iosDeviceUdid(dotfiles: string): string {
+  if (process.env.IOS_DEVICE_UDID) return process.env.IOS_DEVICE_UDID;
+  const envFile = join(dotfiles, '.env');
+  if (!existsSync(envFile)) return '';
+  // biome-ignore lint/suspicious/noTemplateCurlyInString: zsh code.
+  const script = 'source "$1" && print -r -- "${IOS_DEVICE_UDID:-}"';
+  return spawnSync('zsh', ['-c', script, 'zsh', envFile], {
+    encoding: 'utf8',
+  }).stdout.trim();
+}
+
+function canWrite(path: string): boolean {
+  try {
+    accessSync(path, constants.W_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function lastLines(file: string, count: number): string {
+  try {
+    return readFileSync(file, 'utf8')
+      .trimEnd()
+      .split('\n')
+      .slice(-count)
+      .join('\n');
+  } catch {
+    return '';
+  }
+}
+
+async function main(): Promise<void> {
+  const startedAt = Date.now() / 1000;
+  const took = () => duration(Date.now() / 1000 - startedAt);
+  const dotfiles = join(import.meta.dirname, '..');
+  const projects = join(homedir(), 'Projects');
+  const stateDir = join(
+    process.env.XDG_STATE_HOME || join(homedir(), '.local/state'),
+    'install-apps',
+  );
+  const all = appInstalls(projects);
+
+  let options: Options;
+  let installs: Install[];
+  try {
+    options = parseArguments(process.argv.slice(2));
+    if (options.help) {
+      console.log(usage(all));
+      return;
+    }
+    installs = selectInstalls(all, options);
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
+    if (error instanceof UsageError) console.error(usage(all));
+    process.exitCode = 1;
+    return;
+  }
+
+  const apps = appNames(installs);
+  const logDir = mkdtempSync(join(tmpdir(), 'install-apps.'));
+  const runner = new Runner({ logDir, tty: process.stdout.isTTY });
+  const onSignal = () => {
+    runner.stop();
+    runner.restoreTerminal();
+    const at = runner.running.join(', ') || 'startup';
+    process.stderr.write(`\n❌ Interrupted at ${at} (${took()}).\n`);
+    process.exit(130);
+  };
+  process.on('SIGINT', onSignal);
+  process.on('SIGTERM', onSignal);
+
+  // Runs a section; on a failure, prints the end of each failed log and
+  // returns false.
+  const section = async (title: string, steps: Step[], maxJobs: number) => {
+    const failures = await runner.section(title, steps, maxJobs);
+    for (const failure of failures) {
+      console.error(`\n❌ ${failure.name}: last 40 log lines`);
+      console.error(lastLines(failure.log, 40));
+      console.error(`Full log: ${failure.log}`);
+    }
+    if (!failures.length) return true;
+    const names = failures.map((failure) => failure.name).join(', ');
+    console.error(`\n❌ Failed at ${names} (${took()}).`);
+    process.exitCode = 1;
+    return false;
+  };
+
+  console.log('◆ Apps Installer\n');
+  console.log(
+    options.update
+      ? `Updating repos and installing: ${apps.join(', ')}. Logs: ${logDir}`
+      : `Installing without updating repos: ${apps.join(', ')}. Logs: ${logDir}`,
+  );
+  if (options.force) {
+    console.log('Reinstalling even the apps that are up to date.');
+  }
+
+  // Pull first: whether an app is up to date depends on the pulled commit, and
+  // the preflights only check what the apps left to install need.
+  if (options.update) {
+    const pulls: Step[] = apps.map((app) => ({
+      group: app,
+      name: app,
+      label: 'Updated',
+      run: ({ spawn }) =>
+        spawn(['git', '-C', join(projects, app), 'pull', '--ff-only']),
+    }));
+    if (!(await section('⬇️  Updating repositories', pulls, pulls.length))) {
+      return;
+    }
+  }
+
+  const stateOptions: StateOptions = {
+    stateDir,
+    libTree: libVersion(dotfiles),
+    now: Date.now() / 1000,
+    renewDays: Number(process.env.IOS_PROFILE_RENEW_DAYS) || 3,
+  };
+  const pending = installs.filter(
+    (install) =>
+      options.force ||
+      !isCurrent(install, join(projects, install.app), stateOptions),
+  );
+
+  const env: NodeJS.ProcessEnv = { ...process.env };
+  const zshStep = (file: string, fn: string) => ({
+    // Like the old zsh installer, which ran them with these options.
+    run: ({ spawn }: Parameters<NonNullable<Step['run']>>[0]) =>
+      spawn(
+        [
+          'zsh',
+          '-euo',
+          'pipefail',
+          '-c',
+          'source "$1" && "$2"',
+          'zsh',
+          file,
+          fn,
+        ],
+        { cwd: dotfiles, env },
+      ),
+  });
+  const preflights: Step[] = [];
+  if (pending.some((install) => install.platform === 'ios')) {
+    env.IOS_DEVICE_UDID = iosDeviceUdid(dotfiles);
+    if (!env.IOS_DEVICE_UDID) {
+      console.error('IOS_DEVICE_UDID is not set.');
+      console.error(
+        `Add it to ${join(dotfiles, '.env')} as IOS_DEVICE_UDID="<device-udid>" (or export it).`,
+      );
+      process.exitCode = 1;
+      return;
+    }
+    preflights.push({
+      group: 'device',
+      name: 'iPhone reachable',
+      label: 'Checked',
+      ...zshStep('lib/install-ios.zsh', 'ios_check_device'),
+    });
+  }
+  if (pending.some((install) => install.signing === 'apple')) {
+    preflights.push({
+      group: 'signing',
+      name: 'Signing credentials',
+      label: 'Checked',
+      ...zshStep('lib/signing.zsh', 'check_signing'),
+    });
+  }
+  if (pending.some((install) => install.signing === 'local')) {
+    preflights.push({
+      group: 'local',
+      name: 'Local signing certificate',
+      label: 'Ready',
+      ...zshStep('lib/signing.zsh', 'local_signing_prepare'),
+    });
+  }
+  if (preflights.length) {
+    if (!(await section('🔍 Preflight checks', preflights, 1))) return;
+  }
+
+  // Installs run in the background, where a sudo prompt would break the
+  // display, so ask for the password now if the Mac installs will need it.
+  if (
+    pending.some((install) => install.platform === 'mac') &&
+    !canWrite('/Applications')
+  ) {
+    console.log();
+    if (spawnSync('sudo', ['-v'], { stdio: 'inherit' }).status !== 0) {
+      process.exitCode = 1;
+      return;
+    }
+  }
+
+  const steps: Step[] = installs.map((install) => {
+    if (!pending.includes(install)) {
+      return { group: install.app, name: install.name, label: 'Up to date' };
+    }
+    const repo = join(projects, install.app);
+    const resultFile = join(
+      logDir,
+      `${install.app}-${install.platform}.result`,
+    );
+    return {
+      group: install.app,
+      name: install.name,
+      label: 'Installed',
+      run: async ({ spawn }) => {
+        rmSync(statePath(stateDir, install), { force: true });
+        const code = await spawn(install.command, {
+          env: { ...env, IOS_INSTALL_RESULT_FILE: resultFile },
+        });
+        if (code === 0) recordInstall(install, repo, stateOptions, resultFile);
+        return code;
+      },
+    };
+  });
+  const jobs = Number(process.env.INSTALL_APPS_JOBS) || 3;
+  if (!(await section('📦 Installing apps', steps, jobs))) return;
+
+  const installed = pending.map((install) => install.name);
+  const upToDate = installs.length - pending.length;
+  if (!installed.length) {
+    console.log(`\n🎉 Everything is up to date (${took()}).`);
+  } else if (upToDate) {
+    console.log(
+      `\n🎉 Installed ${installed.join(', ')}; ${upToDate} up to date (${took()}).`,
+    );
+  } else {
+    console.log(`\n🎉 Installed ${installed.join(', ')} (${took()}).`);
+  }
+}
+
+if (import.meta.main) await main();
