@@ -43,9 +43,8 @@ export const f3f4CmdHCmdLTabberConditions = [
     bundle_identifiers: [
       'com.google.Chrome',
       'com.apple.finder',
-      'dev.warp.Warp-Stable',
+      'com.mitchellh.ghostty',
       'com.apple.dt.Xcode',
-      'app.supabit.supacode',
     ],
   },
 ];

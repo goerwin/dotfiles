@@ -11,7 +11,7 @@ import {
 export const appsRules = [
   {
     description:
-      'Apps (Finder, Google Chrome, Supacode, Warp, Xcode) - Cmd + H/L and F3/F4 to prev/next tab',
+      'Apps (Finder, Google Chrome, etc.) - Cmd + H/L and F3/F4 to prev/next tab',
     manipulators: [
       {
         type: 'basic',
