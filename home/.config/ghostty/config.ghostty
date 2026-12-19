@@ -5,8 +5,8 @@ background-blur-radius = 20
 macos-titlebar-style = tabs
 
 cursor-color = #ffff00
-adjust-cursor-thickness = 200%
+adjust-cursor-thickness = 5
 
 keybind = cmd+o=text:\x0f
-keybind = cmd+j=scroll_page_down
-keybind = cmd+k=scroll_page_up
+keybind = page_up=scroll_page_up
+keybind = page_down=scroll_page_down
