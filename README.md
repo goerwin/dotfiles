@@ -18,6 +18,7 @@ checkout as is (`--no-update` when running a `bin/` script directly).
 `install-apps` skips an app when its clean repo is still on the commit it was
 last installed from, and the iOS app's profile isn't near expiry. Add
 `FORCE=1` (`--force`) to reinstall anyway, e.g. after deleting an app by hand.
+Apps install 3 at a time; set `INSTALL_APPS_JOBS=1` to install one by one.
 
 ## Layout
 

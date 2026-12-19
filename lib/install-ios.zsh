@@ -175,10 +175,13 @@ ios_install_app() {
     return 1
   fi
 
+  # One install to the phone at a time: dotfiles' install-apps.zsh builds apps
+  # in parallel, and devicectl isn't made for concurrent installs to a device.
   echo "\n📦 Installing app..."
-  xcrun devicectl device install app \
-    --device "$IOS_DEVICE_UDID" \
-    "$IOS_APP_PATH"
+  lockf -k "${TMPDIR:-/tmp}/install-ios-device.lock" \
+    xcrun devicectl device install app \
+      --device "$IOS_DEVICE_UDID" \
+      "$IOS_APP_PATH"
 
   if [[ -n "${IOS_INSTALL_RESULT_FILE:-}" ]]; then
     local installedExpiry

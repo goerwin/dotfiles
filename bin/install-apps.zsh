@@ -51,7 +51,7 @@ main() {
       continue
     fi
     selected+=("$app")
-    updates+=("$app|Updated|git -C ${(q)HOME}/Projects/$app pull --ff-only")
+    updates+=("$app|$app|Updated|git -C ${(q)HOME}/Projects/$app pull --ff-only")
     candidates+=("${appInstalls[@]}")
   done
   apps=("${selected[@]}")
@@ -67,18 +67,18 @@ main() {
 
   # Pull first: whether an app is up to date depends on the pulled commit, and
   # the preflights only check what the apps left to install need.
-  (( update )) && run_section "⬇️  Updating repositories" "${updates[@]}"
+  (( update )) && run_section "⬇️  Updating repositories" "${#updates}" "${updates[@]}"
 
   libTree=$(git -C "$dotfilesDir" rev-parse HEAD:lib 2>/dev/null) || libTree=
   [[ -n "$libTree" && -z "$(git -C "$dotfilesDir" status --porcelain -- lib)" ]] || libTree=
   for candidate in "${candidates[@]}"; do
     IFS='|' read -r app target sign name command <<<"$candidate"
     if install_is_current "$app" "$target"; then
-      installs+=("$name|Up to date|")
+      installs+=("$app|$name|Up to date|")
       upToDate+=("$name")
       continue
     fi
-    installs+=("$name|Installed|install_step $app $target $command")
+    installs+=("$app|$name|Installed|install_step $app $target $command")
     installed+=("$name")
     [[ "$target" == ios ]] && needsIOS=1
     if [[ "$sign" == apple ]]; then needsSigning=1; else needsLocalSigning=1; fi
@@ -86,14 +86,20 @@ main() {
 
   if (( needsIOS )); then
     configure_ios
-    preflights+=("iPhone reachable|Checked|ios_check_device")
+    preflights+=("device|iPhone reachable|Checked|ios_check_device")
   fi
   (( needsSigning || needsLocalSigning )) && source "$dotfilesDir/lib/signing.zsh"
-  (( needsSigning )) && preflights+=("Signing credentials|Checked|check_signing")
-  (( needsLocalSigning )) && preflights+=("Local signing certificate|Ready|local_signing_prepare")
-  (( ${#preflights} )) && run_section "🔍 Preflight checks" "${preflights[@]}"
+  (( needsSigning )) && preflights+=("signing|Signing credentials|Checked|check_signing")
+  (( needsLocalSigning )) && preflights+=("local|Local signing certificate|Ready|local_signing_prepare")
+  (( ${#preflights} )) && run_section "🔍 Preflight checks" 1 "${preflights[@]}"
 
-  run_section "📦 Installing apps" "${installs[@]}"
+  # Installs run in the background, where a sudo prompt would break the
+  # display, so ask for the password now if the Mac installs will need it.
+  if (( needsLocalSigning || needsSigning )) && [[ ! -w /Applications ]]; then
+    print
+    sudo -v
+  fi
+  run_section "📦 Installing apps" "${INSTALL_APPS_JOBS:-3}" "${installs[@]}"
 
   local took=$(duration "$((SECONDS - startedAt))")
   if (( ! ${#installed} )); then
@@ -195,6 +201,8 @@ dotfilesDir="${0:A:h:h}"
 stateDir="${XDG_STATE_HOME:-$HOME/.local/state}/install-apps"
 libTree=
 currentStep=
+sectionIdx=0
+jobPids=()
 
 # iPhone UDID for the repo's iOS install scripts, which require it in the
 # environment. Taken from the environment or this repo's gitignored .env.
@@ -213,57 +221,160 @@ configure_ios() {
 }
 
 trap finish EXIT
-trap 'print -u2 "❌ Interrupted"; exit 130' INT TERM
+trap 'stop_jobs; print -u2 "❌ Interrupted"; exit 130' INT TERM
 
-# Runs a section of "Name|Success label|command" steps; numbering is derived,
-# so adding or removing lines is enough. Commands split with (z), so quote
-# paths that contain spaces.
+# Runs a section of "group|Name|Success label|command" steps, up to maxJobs
+# groups at once; the steps of one group run in order. An empty command shows
+# the step as skipped with its label. Commands split with (z), so quote paths
+# that contain spaces. After a failure, running steps finish and no new ones
+# start. On a terminal the rows update live; otherwise each row is printed once
+# it is final.
 run_section() {
-  local title=$1
-  shift
-  local -a specs=("$@")
-  local total=${#specs} i spec name label command started exitCode header
+  local title=$1 maxJobs=$2
+  shift 2
+  local total=$# i gi group name label command row width=0 code tty=0
+  local statusDir="$logDir/.status-$((++sectionIdx))" failFlag
+  local -a names=() labels=() commands=() logs=() groups=() pending=() rows=() printed=()
+  local -A groupSteps=()
+  failFlag="$statusDir/failed"
+  mkdir -p -- "$statusDir"
+  for (( i = 1; i <= total; i++ )); do
+    IFS='|' read -r group name label command <<<"${@[i]}"
+    names[i]=$name labels[i]=$label commands[i]=$command
+    (( ${#name} > width )) && width=${#name}
+    [[ -n "$command" ]] || continue
+    logIdx=$((logIdx + 1))
+    logs[i]="$logDir/$(printf '%02d' "$logIdx")-${name//[^a-zA-Z0-9]/-}.log"
+    (( ${+groupSteps[$group]} )) || groups+=("$group")
+    groupSteps[$group]+=" $i"
+  done
+
   print
   print -r -- "$title"
-  for (( i = 1; i <= total; i++ )); do
-    spec="$specs[i]"
-    IFS='|' read -r name label command <<<"$spec"
-    if [[ -z "$command" ]]; then
-      printf '  [%d/%d] %s ... ⏭️  %s\n' "$i" "$total" "$name" "$label"
-      continue
-    fi
-    currentStep=$name
-    logIdx=$((logIdx + 1))
-    local logFile="$logDir/$(printf '%02d' "$logIdx")-${name//[^a-zA-Z0-9]/-}.log"
-    started=$SECONDS
-    printf -v header '  [%d/%d] %s ... ' "$i" "$total" "$name"
-    local -a argv=("${(@Q)${(z)command}}")
-    if run_step "$header" "$logFile" "${argv[@]}"; then
-      printf '✅ %s (%s)\n' "$label" "$(duration "$((SECONDS - started))")"
+  [[ -t 1 ]] && tty=1 && printf '\e[?25l\e[?7l'
+  pending=("${groups[@]}")
+  gi=0
+  while (( 1 )); do
+    if [[ -e "$failFlag" ]]; then
+      pending=()
     else
-      exitCode=$?
-      printf '❌ Failed (exit %d, %s)\n' \
-        "$exitCode" "$(duration "$((SECONDS - started))")" >&2
-      print -ru2 -- "Last 40 log lines:"
-      tail -n 40 "$logFile" >&2
-      print -ru2 -- "Full log: $logFile"
-      # Exits rather than returns: zsh skips the EXIT trap on errexit.
-      exit "$exitCode"
+      while (( ${#pending} )) && (( $(running_groups "$statusDir") < maxJobs )); do
+        gi=$((gi + 1))
+        : >"$statusDir/started-$gi"
+        run_group "$statusDir" "$gi" ${=groupSteps[$pending[1]]} &
+        jobPids+=($!)
+        shift pending
+      done
     fi
+    section_rows
+    if (( tty )); then
+      (( ${#printed} )) && printf '\e[%dA' "$total"
+      printed=(1)
+      for row in "${rows[@]}"; do printf '\r\e[2K%s\n' "$row"; done
+    else
+      for (( i = 1; i <= total; i++ )); do
+        [[ -z "${printed[i]:-}" && "$rows[i]" != *(⏳|🔨)* ]] || continue
+        print -r -- "$rows[i]"
+        printed[i]=1
+      done
+    fi
+    (( ${#pending} || $(running_groups "$statusDir") )) || break
+    sleep 0.2
   done
+  (( tty )) && printf '\e[?7h\e[?25h'
+  wait
+  jobPids=()
+
+  [[ -e "$failFlag" ]] || return 0
+  local -a failed=()
+  local state
+  for (( i = 1; i <= total; i++ )); do
+    state= code=0
+    [[ -r "$statusDir/$i" ]] && read -r state code _ <"$statusDir/$i"
+    [[ "$state" == done ]] && (( code )) || continue
+    failed+=("$names[i]")
+    print -ru2 -- ""
+    print -ru2 -- "❌ $names[i]: last 40 log lines"
+    tail -n 40 "$logs[i]" >&2
+    print -ru2 -- "Full log: $logs[i]"
+  done
+  currentStep=${(j:, :)failed}
+  exit 1
 }
 
-# Prints the step header and runs the step with its output going to logFile.
-run_step() {
-  local header=$1 logFile=$2
+# Number of groups started in statusDir that haven't finished yet.
+running_groups() {
+  local -a started=("$1"/started-*(N)) finished=("$1"/finished-*(N))
+  print -r -- $(( ${#started} - ${#finished} ))
+}
+
+# Runs one group's steps in order, in the background. Writes each step's state
+# to statusDir/<step>: "running <start>" then "done <exit code> <seconds>".
+run_group() {
+  local statusDir=$1 gi=$2 i code started
   shift 2
-  print -rn -- "$header"
-  "$@" >"$logFile" 2>&1
+  trap - EXIT INT TERM
+  for i in "$@"; do
+    [[ -e "$failFlag" ]] && break
+    started=$EPOCHSECONDS
+    print -r -- "running $started" >"$statusDir/$i"
+    if "${(@Q)${(z)commands[i]}}" >"$logs[i]" 2>&1 </dev/null; then code=0; else code=$?; fi
+    print -r -- "done $code $((EPOCHSECONDS - started))" >"$statusDir/$i"
+    if (( code )); then
+      : >"$failFlag"
+      break
+    fi
+  done
+  : >"$statusDir/finished-$gi"
+}
+
+# Builds rows[] from the status files of run_section's steps.
+section_rows() {
+  local i state a b text row
+  local -a active=()
+  rows=()
+  for (( i = 1; i <= total; i++ )); do
+    state= a= b=
+    [[ -r "$statusDir/$i" ]] && read -r state a b <"$statusDir/$i"
+    if [[ -z "$commands[i]" ]]; then
+      text="⏭️  $labels[i]"
+    elif [[ "$state" == running ]]; then
+      text="🔨 $(duration "$((EPOCHSECONDS - a))")"
+      active+=("$names[i]")
+    elif [[ "$state" == done ]] && (( a == 0 )); then
+      text="✅ $labels[i] ($(duration "$b"))"
+    elif [[ "$state" == done ]]; then
+      text="❌ Failed (exit $a, $(duration "$b"))"
+    elif [[ -e "$failFlag" ]]; then
+      text="⏸️  Not started"
+    else
+      text="⏳ Waiting"
+    fi
+    printf -v row '  [%d/%d] %-*s %s' "$i" "$total" "$((width + 4))" "$names[i] ..." "$text"
+    rows[i]=$row
+  done
+  (( ${#active} )) && currentStep=${(j:, :)active}
+  return 0
+}
+
+# Stops every background step and what it started.
+stop_jobs() {
+  local -a tree=("${jobPids[@]}") next=()
+  local pid
+  while (( ${#tree} )); do
+    next=()
+    for pid in "${tree[@]}"; do
+      next+=(${(f)"$(pgrep -P "$pid" 2>/dev/null || true)"})
+    done
+    kill "${tree[@]}" 2>/dev/null || true
+    tree=("${next[@]}")
+  done
 }
 
 # Exit trap: on failure or interrupt, ends the output with a summary line.
 finish() {
   local exitCode=$? outcome=Failed
+  [[ -t 1 ]] && printf '\e[?7h\e[?25h'
   (( exitCode )) || return 0
   (( exitCode == 130 )) && outcome=Interrupted
   printf '\n❌ %s at %s (%s).\n' "$outcome" "${currentStep:-startup}" \
