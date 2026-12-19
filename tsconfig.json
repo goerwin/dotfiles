@@ -13,20 +13,14 @@
     "verbatimModuleSyntax": true,
     "types": ["node"]
   },
-  // Globs skip dot folders, so the ones in home/ are named.
-  "include": [
-    "bin",
-    "generators",
-    "home/.claude/**/*.ts",
-    "home/.codex/**/*.ts",
-    "home/.config/**/tests/*.ts",
-    "home/.local/**/*.ts",
-    "lib",
-    "tests"
-  ],
-  // These need the Hammerspoon 2 app's types: generators/hammerspoon has its own config.
+  "include": ["bin", "generators", "home/.*/**/*.ts", "lib", "tests"],
   "exclude": [
-    "generators/hammerspoon/main.ts",
-    "generators/hammerspoon/window-mode.ts"
+    // Code that runs inside Hammerspoon: generators/hammerspoon has its own
+    // config with the app's types. grid.ts is still checked here through its
+    // test.
+    "generators/hammerspoon/*.ts",
+
+    // Generated API types, such as the Herdr mods', which clash with Node's.
+    "**/*.d.ts"
   ]
 }
