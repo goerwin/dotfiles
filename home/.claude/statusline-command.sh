@@ -156,52 +156,24 @@ usage_parts=()
 cached_tag=""
 [ "$live_limits" = '{}' ] && cached_tag=$(printf ' %s(cached)\033[0m' "$dim")
 
-# GoCode and Grok Build budgets, e.g. "GoCode $366.49:46% • Grok Build $201:40%".
-# The query can take seconds, so it runs in the background at most once a minute
-# and the status line shows the last cached result. A provider without
-# credentials (exit 78) is hidden and checked again only every 30 minutes.
+# AI budgets, e.g. "GoCode $366.49:46% • Grok Build $201:40%". ai-budget
+# answers from its cache at once and refreshes it in the background.
 budget_query="$HOME/.local/bin/ai-budget"
-budget_cache=$cache_dir
-
-refresh_budget() {
-  local provider=$1 timeout=$2 shell_option=$3 file="$budget_cache/$1" minutes=1
-  [ "$(cat "$file.json" 2>/dev/null)" = off ] && minutes=30
-  [ -n "$(find "$file.checked" -mmin -$minutes 2>/dev/null)" ] && return
-  mkdir -p "$budget_cache" && touch "$file.checked" || return
-  (
-    # An empty result means the last query failed; "off" means not set up.
-    perl -e 'alarm shift; exec @ARGV' "$timeout" /bin/zsh $shell_option "$budget_query" "$provider" >"$file.tmp"
-    case $? in
-      0) ;;
-      78) echo off >"$file.tmp" ;;
-      *) : >"$file.tmp" ;;
-    esac
-    mv "$file.tmp" "$file.json"
-  ) </dev/null >/dev/null 2>&1 &
-}
-
-budget_part() {
-  local name=$1 file="$budget_cache/$2.json" spend limit amount pct color
-  if [ ! -f "$file" ]; then printf '%s%s checking…\033[0m' "$dim" "$name"; return; fi
-  [ "$(cat "$file")" = off ] && return
-  read -r spend limit < <(jq -r '[.spend, (.max_budget // "")] | @tsv' "$file" 2>/dev/null)
-  if [ -z "$spend" ]; then printf '%s%s unavailable\033[0m' "$dim" "$name"; return; fi
-  amount=$(printf '%.2f' "$spend" | sed -e 's/0*$//' -e 's/\.$//')
-  pct=$(awk -v s="$spend" -v l="$limit" 'BEGIN { if (l > 0) printf "%d", s / l * 100 + 0.5 }')
-  if [ -z "$pct" ]; then pct="—" color=$dim
-  else color=$(percent_color "$pct") pct+="%"; fi
-  printf '%s%s \033[1m%s$%s%s:%s%s\033[0m' "$dim" "$name" "$white" "$amount" "$dim" "$color" "$pct"
-}
-
 budget_line=""
 if [ -f "$budget_query" ]; then
-  refresh_budget gocode 20 -f
-  refresh_budget cursor 12
-  for part in "$(budget_part GoCode gocode)" "$(budget_part 'Grok Build' cursor)"; do
-    [ -z "$part" ] && continue
+  while IFS=$'\t' read -r name status amount pct; do
+    case $status in
+      off) continue ;;
+      ok)
+        if [ -z "$pct" ]; then pct="—" color=$dim
+        else color=$(percent_color "$pct") pct+="%"; fi
+        part=$(printf '%s%s \033[1m%s%s%s:%s%s\033[0m' "$dim" "$name" "$white" "$amount" "$dim" "$color" "$pct") ;;
+      checking) part=$(printf '%s%s checking…\033[0m' "$dim" "$name") ;;
+      *) part=$(printf '%s%s %s\033[0m' "$dim" "$name" "$status") ;;
+    esac
     [ -n "$budget_line" ] && budget_line+="${dim} • \033[0m"
     budget_line+=$part
-  done
+  done < <(/bin/zsh -f "$budget_query" 2>/dev/null | jq -r '.[] | [.name, .status, .amount, .percent] | @tsv' 2>/dev/null)
 fi
 
 printf '%s' "${parts[*]}"

@@ -1,6 +1,6 @@
 // Render the Codex context and AI budgets as a local MCP status line.
 
-import { execFile, execFileSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
@@ -17,16 +17,8 @@ const TOOL = {
     'openai/ui': { entrypoints: [{ type: 'statusline', resourceUri: URI }] },
   },
 };
-const PROVIDERS = [
-  { name: 'GoCode', provider: 'gocode', shellOptions: ['-f'], timeout: 20 },
-  { name: 'Grok Build', provider: 'cursor', shellOptions: [], timeout: 12 },
-];
 const HOME = homedir();
 const QUERY = join(HOME, '.local/bin/ai-budget');
-// The query's exit code for a provider without credentials, which is hidden.
-const NOT_SET_UP = 78;
-const REFRESH_MS = 60_000;
-const NOT_SET_UP_REFRESH_MS = 30 * 60_000;
 // Budget colors from Herdr's Graphite theme.
 const HERDR_COLORS = {
   dim: '#696a6d',
@@ -36,59 +28,17 @@ const HERDR_COLORS = {
   blocked: '#f0705f',
 };
 
-function queryBudget({ provider, shellOptions, timeout }) {
-  const env = {
-    ...process.env,
-    PATH: `${process.env.PATH || '/usr/bin:/bin'}:/opt/homebrew/bin:/usr/local/bin`,
-  };
-  return new Promise((resolve) => {
-    const child = execFile(
-      '/bin/zsh',
-      [...shellOptions, QUERY, provider],
-      { env, timeout: timeout * 1000 },
-      (error, stdout) => {
-        if (error) {
-          resolve(error.code === NOT_SET_UP ? NOT_SET_UP : null);
-          return;
-        }
-        try {
-          const { spend, max_budget: limit } = JSON.parse(stdout);
-          const valid =
-            Number.isFinite(spend) &&
-            (limit === null || Number.isFinite(limit));
-          resolve(valid ? { spend, limit } : null);
-        } catch {
-          resolve(null);
-        }
-      },
-    );
-    child.stdin.end();
-  });
-}
-
-class Budgets {
-  refreshAt = new Map();
-  pending = new Set();
-  values = new Map();
-
-  read() {
-    const now = Date.now();
-    for (const entry of PROVIDERS) {
-      const { name } = entry;
-      if (this.pending.has(name) || now < (this.refreshAt.get(name) ?? 0)) {
-        continue;
-      }
-      this.refreshAt.set(name, now + REFRESH_MS);
-      this.pending.add(name);
-      queryBudget(entry).then((value) => {
-        this.values.set(name, value);
-        this.pending.delete(name);
-        if (value === NOT_SET_UP) {
-          this.refreshAt.set(name, Date.now() + NOT_SET_UP_REFRESH_MS);
-        }
-      });
-    }
-    return this.values;
+// ai-budget answers from its cache at once and refreshes it in the background.
+function readBudgets() {
+  try {
+    const output = execFileSync('/bin/zsh', ['-f', QUERY], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+      timeout: 2000,
+    });
+    return JSON.parse(output);
+  } catch {
+    return [];
   }
 }
 
@@ -153,16 +103,11 @@ function limitLabels(account) {
   return labels;
 }
 
-function budgetLabel(name, values) {
+function budgetLabel({ name, status, amount, percent }) {
   const { dim } = HERDR_COLORS;
-  if (!values.has(name)) return text(`${name} checking…`, dim);
-  const budget = values.get(name);
-  if (budget === null) return text(`${name} unavailable`, dim);
-
-  const { spend, limit } = budget;
-  const amount = String(Number(spend.toFixed(2)));
-  const percent =
-    limit && limit > 0 ? Math.floor((spend / limit) * 100 + 0.5) : null;
+  if (status !== 'ok') {
+    return text(`${name} ${status === 'checking' ? 'checking…' : status}`, dim);
+  }
   const [percentage, color] =
     percent === null ? ['—', dim] : [`${percent}%`, percentColor(percent)];
   return {
@@ -172,7 +117,7 @@ function budgetLabel(name, values) {
       {
         type: 'bold',
         children: [
-          text(`$${amount}`, HERDR_COLORS.foreground),
+          text(amount, HERDR_COLORS.foreground),
           text(':', dim),
           text(percentage, color),
         ],
@@ -224,9 +169,9 @@ function footer(state, budgets) {
   }
 
   const limits = limitLabels(state.account || {});
-  const budgetRow = PROVIDERS.filter(
-    ({ name }) => budgets.get(name) !== NOT_SET_UP,
-  ).map(({ name }) => budgetLabel(name, budgets));
+  const budgetRow = budgets
+    .filter(({ status }) => status !== 'off')
+    .map(budgetLabel);
   const children = [];
   const rows = [
     [first, ' · '],
@@ -246,7 +191,7 @@ function footer(state, budgets) {
 
 class MethodNotFound extends Error {}
 
-function respond(method, params, budgets) {
+function respond(method, params) {
   switch (method) {
     case 'initialize':
       return {
@@ -277,7 +222,7 @@ function respond(method, params, budgets) {
         {
           uri: URI,
           mimeType: 'application/json',
-          text: JSON.stringify(footer(state, budgets.read())),
+          text: JSON.stringify(footer(state, readBudgets())),
         },
       ],
     };
@@ -285,7 +230,6 @@ function respond(method, params, budgets) {
   throw new MethodNotFound(method);
 }
 
-const budgets = new Budgets();
 for await (const line of createInterface({ input: process.stdin })) {
   const reply = { jsonrpc: '2.0', id: null };
   let request;
@@ -306,7 +250,7 @@ for await (const line of createInterface({ input: process.stdin })) {
     } else {
       reply.id = request.id;
       try {
-        reply.result = respond(request.method, request.params || {}, budgets);
+        reply.result = respond(request.method, request.params || {});
       } catch (error) {
         reply.error =
           error instanceof MethodNotFound

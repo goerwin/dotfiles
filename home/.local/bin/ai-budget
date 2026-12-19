@@ -1,7 +1,64 @@
 #!/bin/zsh
-# Print GoCode or Grok Build spend and budget as JSON: ai-budget gocode|cursor
+# Print AI spend and budgets as JSON (README.md):
+#   ai-budget                every provider, cached, refreshing stale ones
+#   ai-budget gocode|cursor  query one provider now
 set +x
 setopt pipefail
+# GUI apps start without Homebrew on PATH, and the queries need jq.
+path+=(/opt/homebrew/bin /usr/local/bin)
+script=${0:A}
+
+# Each provider: id, name, query timeout in seconds, and zsh options for the
+# query. Grok Build reads its credentials from ~/.zshenv, which -f skips.
+providers=(
+    gocode GoCode 20 -f
+    cursor 'Grok Build' 12 ''
+)
+refresh_minutes=1
+# A provider without credentials (exit 78) is checked again less often.
+off_refresh_minutes=30
+
+# Prints every provider's cached entry as a JSON list. Each has a status: ok
+# (with spend, max_budget, amount and percent), checking (no result yet),
+# unavailable (the last query failed) or off (no credentials). Stale entries
+# are refreshed in the background, so this returns at once.
+print_cached() {
+    local cache=${XDG_CACHE_HOME:-$HOME/.cache}/ai-budget id name timeout options file minutes
+    local -a entries
+    mkdir -p "$cache" || return 1
+    for id name timeout options in "${providers[@]}"; do
+        file=$cache/$id
+        if [[ -f $file.json ]]; then
+            entries+=("$(<"$file.json")")
+        else
+            entries+=("$(command jq -cn --arg id "$id" --arg name "$name" '{$id, $name, status: "checking"}')")
+        fi
+        minutes=$refresh_minutes
+        [[ ${entries[-1]} == *'"status":"off"'* ]] && minutes=$off_refresh_minutes
+        [[ -n $(find "$file.checked" -mmin -$minutes 2>/dev/null) ]] && continue
+        touch "$file.checked" || continue
+        refresh "$id" "$name" "$timeout" "$options" "$file" </dev/null >/dev/null 2>&1 &!
+    done
+    print -r -- "[${(j:,:)entries}]"
+}
+
+# Queries one provider and caches its entry for print_cached.
+refresh() {
+    local id=$1 name=$2 timeout=$3 options=$4 file=$5 budget state=ok
+    budget=$(perl -e 'alarm shift; exec @ARGV' "$timeout" /bin/zsh ${=options} "$script" "$id")
+    case $? in
+        0) ;;
+        78) state=off budget= ;;
+        *) state=unavailable budget= ;;
+    esac
+    command jq -cn --arg id "$id" --arg name "$name" --arg state "$state" \
+        --argjson budget "${budget:-null}" '
+        {$id, $name, status: $state} + ($budget // {} | if .spend then {
+            spend, max_budget,
+            amount: "$\((.spend * 100 | round) / 100)",
+            percent: (if (.max_budget // 0) > 0 then .spend / .max_budget * 100 | round else null end)
+        } else {} end)' >"$file.tmp" && mv "$file.tmp" "$file.json"
+}
 
 gocode_get() {
     print -r -- "Authorization: Bearer $GOCODE_API_KEY" |
@@ -10,12 +67,15 @@ gocode_get() {
 }
 
 case ${1:-} in
+    '')
+        print_cached
+        ;;
     gocode)
         if [[ -z ${GOCODE_API_KEY:-} || -z ${GOCODE_BASE_URL:-} ]]; then
             [[ ${2:-} != --from-interactive-shell ]] || exit 78
             # GUI launches may only see the GoCode exports after .zshrc runs.
             exec /bin/zsh -ic 'exec /bin/zsh -f "$1" gocode --from-interactive-shell >&3 2>&4' \
-                ai-budget "${0:A}" 3>&1 4>&2 >/dev/null 2>&1
+                ai-budget "$script" 3>&1 4>&2 >/dev/null 2>&1
         fi
 
         base_url=${GOCODE_BASE_URL%/}
