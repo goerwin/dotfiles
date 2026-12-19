@@ -15,11 +15,11 @@ lint: node_modules
 	@if [ -f "$(HS2_TYPES)" ]; then $(TSC) -p generators/hammerspoon; \
 	else echo "Hammerspoon 2 isn't installed: skipping its type check"; fi
 
-# Globs skip dot folders, so home/.config is named. Building the skills
+# Globs skip dot folders, so home/.* is named. Building the skills
 # checks their includes and links.
 test: node_modules build-skills
 	node --experimental-vm-modules --no-warnings=ExperimentalWarning --test \
-		'generators/**/tests/*.test.mjs' 'bin/tests/*.test.mjs' 'home/.config/**/tests/*.test.mjs'
+		'generators/**/tests/*.test.mjs' 'bin/tests/*.test.mjs' 'home/.*/**/tests/*.test.mjs'
 
 # The skills e2e harness's own tests: no agents or tokens, but they need the
 # macOS sandbox and wt, so CI doesn't run them.

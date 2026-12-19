@@ -9,13 +9,20 @@ uses the individual team usage limit. GoCode uses the existing local
 `GOCODE_API_KEY` and `GOCODE_BASE_URL`. A provider without credentials exits
 with code 78.
 
+`ai-budget` is a small launcher for [`ai-budget.mjs`](ai-budget.mjs), which it
+runs with fnm's default Node, since GUI apps don't have Node on their PATH.
+Credentials missing from the environment are read from an interactive zsh, for
+apps opened from the Dock. Its tests are in [`tests/`](tests) (`make test`).
+
 `ai-budget` alone is what the status lines use. It prints every provider at once
 from the cache in `~/.cache/ai-budget`, for example
 `{"name":"GoCode","status":"ok","amount":"$366.49","percent":46,…}`, and
 refreshes entries older than a minute in the background (30 minutes for a
 provider without credentials). `status` is `ok`, `checking`, `unavailable` or
 `off`; every place that shows budgets hides `off`, so a machine with no
-credentials shows none.
+credentials shows none. `text` is what to show after the name. An unavailable
+provider shows only its error code, like `GoCode E401` for an HTTP error or
+`GoCode ENOTFOUND` offline, and Herdr shows what happened on hover (`detail`).
 
 Set up Grok Build in your local `~/.zshenv` using the usage dashboard in Chrome:
 
@@ -26,9 +33,9 @@ export CURSOR_TEAM_ID='…'
 export CURSOR_SESSION='…'
 ```
 
-Codex, Claude Code and [Herdr](../../.config/herdr-app/README.md#ai-usage)
-all read `ai-budget`, so they share one cache and query each provider at most
-once a minute. Codex and Claude Code show
+Claude Code and [Herdr](../../.config/herdr-app/README.md#ai-usage) run
+`ai-budget`, and Codex imports `ai-budget.mjs`, so they share one cache and
+query each provider at most once a minute. Codex and Claude Code show
 `GoCode $366.49:46% • Grok Build $201:40%`; Herdr shows one row per provider in
 its sidebar:
 

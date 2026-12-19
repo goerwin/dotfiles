@@ -26,21 +26,19 @@ function percentColor(percent, colors) {
 }
 
 /**
- * One provider from ai-budget. status is ok, checking, unavailable or off,
- * and amount and percent come only with ok.
- * @typedef {{name: string, status: string, amount?: string, percent?: number | null}} Budget
+ * One provider from ai-budget. status is ok, checking, unavailable or off.
+ * text is what follows the name, like "$366.49:46%" or "E401".
+ * amount and percent come only with ok, and detail only with unavailable.
+ * @typedef {{id: string, name: string, status: string, text: string, amount?: string, percent?: number | null, detail?: string}} Budget
  */
 
-/** @param {Budget} budget */
-function statusText({ status }) {
-  return status === 'checking' ? 'checking…' : status;
-}
-
-/** @param {Budget} budget */
-function plainLabel(budget) {
-  const { name, status, amount, percent } = budget;
-  if (status !== 'ok') return `${name} ${statusText(budget)}`;
-  return `${name} ${amount}:${percent === null ? '—' : `${percent}%`}`;
+/**
+ * The hover: the full row, which the narrow rail cuts down to the percent,
+ * and what went wrong when the provider is unavailable.
+ * @param {Budget} budget
+ */
+function tooltip({ name, text, detail }) {
+  return detail ? `${name} ${text}: ${detail}` : `${name} ${text}`;
 }
 
 export default class AIBudget extends View {
@@ -108,7 +106,12 @@ export default class AIBudget extends View {
     const percent = div()
       .text_color(percentColor(budget.percent, colors))
       .child(budget.percent === null ? '—' : `${budget.percent}%`);
-    const row = h_flex().h(rowHeight).items_center().gap(6);
+    const row = h_flex()
+      .id(`budget-${budget.id}`)
+      .tooltip(tooltip(budget))
+      .h(rowHeight)
+      .items_center()
+      .gap(6);
     if (narrow)
       return row
         .justify_center()
@@ -121,7 +124,7 @@ export default class AIBudget extends View {
         );
     const value =
       budget.status !== 'ok'
-        ? div().text_color(colors.dim).child(statusText(budget))
+        ? div().text_color(colors.dim).child(budget.text)
         : h_flex()
             .font_family(String(settings().font_family))
             .font_semibold()
@@ -155,9 +158,6 @@ export default class AIBudget extends View {
       .bg(colors.chrome)
       .text_size(11.8)
       .overflow_hidden()
-      .when(shown.length > 0, (el) =>
-        el.tooltip(shown.map(plainLabel).join(' • ')),
-      )
       .children(shown.map((budget) => this.budgetRow(budget, colors, narrow)));
   }
 }

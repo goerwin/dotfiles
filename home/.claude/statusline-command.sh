@@ -161,19 +161,19 @@ cached_tag=""
 budget_query="$HOME/.local/bin/ai-budget"
 budget_line=""
 if [ -f "$budget_query" ]; then
-  while IFS=$'\t' read -r name status amount pct; do
+  # text is what follows the name, e.g. "checking…" or "E401".
+  while IFS=$'\t' read -r name status text amount pct; do
     case $status in
       off) continue ;;
       ok)
         if [ -z "$pct" ]; then pct="—" color=$dim
         else color=$(percent_color "$pct") pct+="%"; fi
         part=$(printf '%s%s \033[1m%s%s%s:%s%s\033[0m' "$dim" "$name" "$white" "$amount" "$dim" "$color" "$pct") ;;
-      checking) part=$(printf '%s%s checking…\033[0m' "$dim" "$name") ;;
-      *) part=$(printf '%s%s %s\033[0m' "$dim" "$name" "$status") ;;
+      *) part=$(printf '%s%s %s\033[0m' "$dim" "$name" "$text") ;;
     esac
     [ -n "$budget_line" ] && budget_line+="${dim} • \033[0m"
     budget_line+=$part
-  done < <(/bin/zsh -f "$budget_query" 2>/dev/null | jq -r '.[] | [.name, .status, .amount, .percent] | @tsv' 2>/dev/null)
+  done < <(/bin/zsh -f "$budget_query" 2>/dev/null | jq -r '.[] | [.name, .status, .text, .amount, .percent] | @tsv' 2>/dev/null)
 fi
 
 printf '%s' "${parts[*]}"

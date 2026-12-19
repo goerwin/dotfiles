@@ -2,8 +2,8 @@
 
 import { execFileSync } from 'node:child_process';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
 import { createInterface } from 'node:readline';
+import { cachedBudgets } from '../.local/bin/ai-budget.mjs';
 
 const URI = 'ui://ai-usage-statusline/footer';
 const STATE_KEY = 'com.openai/codex-statusline-state';
@@ -18,7 +18,6 @@ const TOOL = {
   },
 };
 const HOME = homedir();
-const QUERY = join(HOME, '.local/bin/ai-budget');
 // Budget colors from Herdr's Graphite theme.
 const HERDR_COLORS = {
   dim: '#696a6d',
@@ -28,15 +27,10 @@ const HERDR_COLORS = {
   blocked: '#f0705f',
 };
 
-// ai-budget answers from its cache at once and refreshes it in the background.
+// Answers from ai-budget's cache at once and refreshes it in the background.
 function readBudgets() {
   try {
-    const output = execFileSync('/bin/zsh', ['-f', QUERY], {
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'ignore'],
-      timeout: 2000,
-    });
-    return JSON.parse(output);
+    return cachedBudgets();
   } catch {
     return [];
   }
@@ -103,11 +97,10 @@ function limitLabels(account) {
   return labels;
 }
 
-function budgetLabel({ name, status, amount, percent }) {
+// The status line has no hover, so a failure shows only its code.
+function budgetLabel({ name, status, text: label, amount, percent }) {
   const { dim } = HERDR_COLORS;
-  if (status !== 'ok') {
-    return text(`${name} ${status === 'checking' ? 'checking…' : status}`, dim);
-  }
+  if (status !== 'ok') return text(`${name} ${label}`, dim);
   const [percentage, color] =
     percent === null ? ['—', dim] : [`${percent}%`, percentColor(percent)];
   return {
