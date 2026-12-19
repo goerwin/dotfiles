@@ -96,10 +96,13 @@ test('after a failure, running steps finish and no new ones start', async () => 
     failures.map(({ name, code }) => ({ name, code })),
     [{ name: 'fails', code: 3 }],
   );
-  assert.match(output(), /\[1\/4\] fails \.\.\. +❌ Failed \(exit 3, 0m 00s\)/);
-  assert.match(output(), /\[2\/4\] slow \.\.\. +✅ Done \(0m 00s\)/);
+  assert.match(
+    output(),
+    /\[1\/4\] fails {6}\.\.\. ❌ Failed \(exit 3, 0m 00s\)/,
+  );
+  assert.match(output(), /\[2\/4\] slow {7}\.\.\. ✅ Done \(0m 00s\)/);
   assert.match(output(), /\[3\/4\] after slow \.\.\. ⏸️ {2}Not started/);
-  assert.match(output(), /\[4\/4\] queued \.\.\. +⏸️ {2}Not started/);
+  assert.match(output(), /\[4\/4\] queued {5}\.\.\. ⏸️ {2}Not started/);
 });
 
 test('shows steps without a run as skipped, with their label', async () => {
@@ -225,4 +228,19 @@ test('a compact section names the steps that failed', async () => {
   );
   assert.equal(failures.length, 1);
   assert.equal(output(), '\nPulling ... ❌ 1/2, failed: b\n');
+});
+
+test('rows line up their numbers, dots and statuses', async () => {
+  const { runner: r, output } = runner();
+  const steps: Step[] = Array.from({ length: 10 }, (_, i) => ({
+    group: String(i),
+    name: i === 9 ? 'Long name' : 'App',
+    label: 'Up to date',
+  }));
+  await r.section('Title', steps, 1);
+  const rows = output()
+    .split('\n')
+    .filter((line) => line.startsWith('  ['));
+  assert.equal(rows[0], '  [ 1/10] App       ... ⏭️  Up to date');
+  assert.equal(rows[9], '  [10/10] Long name ... ⏭️  Up to date');
 });

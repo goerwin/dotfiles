@@ -166,8 +166,10 @@ export class Runner {
         return;
       }
       const rows = steps.map((step, i) => {
-        const name = `${step.name} ...`.padEnd(width + 4);
-        return `  [${i + 1}/${steps.length}] ${name} ${statusText(step, states[i], at)}`;
+        // Padded so the dots and statuses line up, also past 9 steps.
+        const number = String(i + 1).padStart(String(steps.length).length);
+        const name = step.name.padEnd(width);
+        return `  [${number}/${steps.length}] ${name} ... ${statusText(step, states[i], at)}`;
       });
       if (this.#tty) {
         const up = drawn ? `\x1b[${steps.length}A` : '';
