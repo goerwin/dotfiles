@@ -37,14 +37,14 @@ extensions=(
 
 print -r -- "◆ Editor Extensions Installer"
 
-typeset -A editorNames=(cursor Cursor code "VS Code")
+typeset -A editorNames=(grok-build "Grok Build" code "VS Code")
 editors=()
-for editor in cursor code; do
+for editor in grok-build code; do
   command -v "$editor" &>/dev/null && editors+=("$editor")
 done
 
 if (( ! ${#editors} )); then
-  print -ru2 -- "  ⚠️  Neither Cursor nor VS Code found"
+  print -ru2 -- "  ⚠️  Neither Grok Build nor VS Code found"
   exit 1
 fi
 

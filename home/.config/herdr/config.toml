@@ -21,7 +21,7 @@ delivery = "system"
 key = "cmd+shift+o"
 type = "shell"
 command = 'worktree_path=$(git rev-parse --show-toplevel) && open -b com.todesktop.230313mzl4w4u92 "$worktree_path"'
-description = "Open worktree in Cursor"
+description = "Open worktree in Grok Build"
 
 [[keys.command]]
 key = "cmd+p"

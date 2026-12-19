@@ -17,7 +17,7 @@ const paddingY = 8;
 const narrowWidth = 160;
 const providers = [
   { id: 'gocode', name: 'GoCode', shellOptions: ['-f'], timeout: 20_000 },
-  { id: 'cursor', name: 'Cursor', shellOptions: [], timeout: 12_000 },
+  { id: 'cursor', name: 'Grok Build', shellOptions: [], timeout: 12_000 },
 ];
 
 /** @param {number} amount */

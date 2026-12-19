@@ -21,7 +21,7 @@ checkout as is (`--no-update` when running a `bin/` script directly).
 | ------------- | -------------------------------------------------------------- |
 | `home/`       | `$HOME`, same paths, minus `README.md`, `tests/`, `.gitignore` |
 | `generators/` | Generated configs added at install (Karabiner, Key Remapper)   |
-| `editors/`    | VS Code and Cursor `User/` folders                             |
+| `editors/`    | VS Code and Grok Build `User/` folders                         |
 | `agents/`     | `AGENTS.md` and skills (built, then copied), agent settings    |
 | `launchd/`    | `~/Library/LaunchAgents`                                       |
 | `bin/`        | Install scripts, run by `make`                                 |

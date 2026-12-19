@@ -48,7 +48,7 @@ In the Agents sidebar, open the sort menu next to **Agents** and choose
 
 ## AI usage
 
-`main-custom` also shows GoCode and Cursor spend and budget use in the sidebar,
+`main-custom` also shows GoCode and Grok Build spend and budget use in the sidebar,
 above its footer, one provider per row (for example `GoCode  $366.49:46%`). It runs the
 shared [`ai-budget`](../../.local/bin/README.md#ai-budget) script, which also
 explains the credentials setup. Providers without credentials are hidden, and the rows

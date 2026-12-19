@@ -14,7 +14,7 @@ STATE_KEY = "com.openai/codex-statusline-state"
 TOOL = {
     "name": "statusline",
     "title": "AI usage",
-    "description": "Show the current Codex context and GoCode and Cursor budgets.",
+    "description": "Show the current Codex context and GoCode and Grok Build budgets.",
     "inputSchema": {"type": "object", "properties": {}},
     "_meta": {
         "openai/ui": {"entrypoints": [{"type": "statusline", "resourceUri": URI}]}
@@ -22,7 +22,7 @@ TOOL = {
 }
 PROVIDERS = (
     ("GoCode", "gocode", ("-f",), 20),
-    ("Cursor", "cursor", (), 12),
+    ("Grok Build", "cursor", (), 12),
 )
 QUERY = Path.home() / ".local/bin/ai-budget"
 # The query's exit code for a provider without credentials, which is hidden.

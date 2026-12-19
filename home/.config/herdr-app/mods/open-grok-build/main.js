@@ -1,7 +1,7 @@
 import { div, View } from 'gpui-kit';
 import { closeOverlay, exec, focused, notify, props, spaces } from 'herdr';
 
-export default class OpenCursor extends View {
+export default class OpenGrokBuild extends View {
   init(_props, cx) {
     // Only run when opened by the shortcut, not during `herdr-app check`.
     const overlay = props()?.overlay;
@@ -26,7 +26,7 @@ export default class OpenCursor extends View {
         }
       } catch (error) {
         notify({
-          title: 'Could not open Cursor',
+          title: 'Could not open Grok Build',
           body: error instanceof Error ? error.message : String(error),
           level: 'error',
         });

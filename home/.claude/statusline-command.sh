@@ -151,7 +151,7 @@ usage_parts=()
 cached_tag=""
 [ "$live_limits" = '{}' ] && cached_tag=$(printf ' %s(cached)\033[0m' "$dim")
 
-# GoCode and Cursor budgets, e.g. "GoCode $366.49:46% • Cursor $201:40%".
+# GoCode and Grok Build budgets, e.g. "GoCode $366.49:46% • Grok Build $201:40%".
 # The query can take seconds, so it runs in the background at most once a minute
 # and the status line shows the last cached result. A provider without
 # credentials (exit 78) is hidden and checked again only every 30 minutes.
@@ -192,7 +192,7 @@ budget_line=""
 if [ -f "$budget_query" ]; then
   refresh_budget gocode 20 -f
   refresh_budget cursor 12
-  for part in "$(budget_part GoCode gocode)" "$(budget_part Cursor cursor)"; do
+  for part in "$(budget_part GoCode gocode)" "$(budget_part 'Grok Build' cursor)"; do
     [ -z "$part" ] && continue
     [ -n "$budget_line" ] && budget_line+="${dim} • \033[0m"
     budget_line+=$part

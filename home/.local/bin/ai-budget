@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Print GoCode or Cursor spend and budget as JSON: ai-budget gocode|cursor
+# Print GoCode or Grok Build spend and budget as JSON: ai-budget gocode|cursor
 set +x
 setopt pipefail
 
