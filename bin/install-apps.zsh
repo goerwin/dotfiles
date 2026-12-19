@@ -194,9 +194,6 @@ logIdx=0
 dotfilesDir="${0:A:h:h}"
 stateDir="${XDG_STATE_HOME:-$HOME/.local/state}/install-apps"
 libTree=
-previewLines=8
-rendererPid=
-previewHeader=
 currentStep=
 
 # iPhone UDID for the repo's iOS install scripts, which require it in the
@@ -216,7 +213,7 @@ configure_ios() {
 }
 
 trap finish EXIT
-trap 'stop_preview; print -u2 "❌ Interrupted"; exit 130' INT TERM
+trap 'print -u2 "❌ Interrupted"; exit 130' INT TERM
 
 # Runs a section of "Name|Success label|command" steps; numbering is derived,
 # so adding or removing lines is enough. Commands split with (z), so quote
@@ -256,65 +253,17 @@ run_section() {
   done
 }
 
-# Runs a step with its output going to logFile. On a terminal, shows a live
-# preview of the log below the header and erases it once the step ends, leaving
-# the cursor right after the header.
+# Prints the step header and runs the step with its output going to logFile.
 run_step() {
-  local header=$1 logFile=$2 exitCode=0
+  local header=$1 logFile=$2
   shift 2
-  : >"$logFile"
-  if [[ ! -t 1 ]]; then
-    print -rn -- "$header"
-    "$@" >"$logFile" 2>&1 || exitCode=$?
-    return "$exitCode"
-  fi
-  printf '\e[?25l\e[?7l'
-  previewHeader=$header
-  draw_preview "$header" "$logFile" &
-  rendererPid=$!
-  "$@" >"$logFile" 2>&1 || exitCode=$?
-  stop_preview
-  return "$exitCode"
-}
-
-# Redraws the step header with its elapsed time and the last log lines, then
-# moves the cursor back to the header row. Autowrap is off while it runs, so
-# long lines are clipped instead of wrapping and breaking the line count.
-draw_preview() {
-  setopt localoptions no_err_exit no_pipe_fail
-  local header=$1 logFile=$2 started=$SECONDS frame line
-  local -a lines size=(${="$(stty size </dev/tty 2>/dev/null)"})
-  local rows=${size[1]:-0} cols=${size[2]:-0} count=$previewLines
-  (( cols >= 20 )) || cols=80
-  (( rows < 3 )) || (( count = rows - 2 < count ? rows - 2 : count ))
-  trap 'exit 0' TERM
-  while kill -0 $$ 2>/dev/null; do
-    lines=(${(f)"$(tail -n "$count" "$logFile" 2>/dev/null \
-      | sed -e $'s/.*\r//' -e $'s/\e\\[[0-9;?]*[A-Za-z]//g')"})
-    frame=$'\r\e[J'"$header$(duration "$((SECONDS - started))")"
-    for line in "${lines[@]}"; do
-      frame+=$'\n\e[2m    │ '"${line[1,cols-8]}"$'\e[0m'
-    done
-    (( ${#lines} )) && frame+=$'\e['"${#lines}A"
-    print -rn -- "$frame"
-    sleep 0.25
-  done
-}
-
-# Stops the running preview (if any), erases it and restores the terminal,
-# leaving the cursor right after the step header.
-stop_preview() {
-  [[ -n "$rendererPid" ]] || return 0
-  kill "$rendererPid" 2>/dev/null || true
-  wait "$rendererPid" 2>/dev/null || true
-  rendererPid=
-  printf '\r\e[J\e[?7h\e[?25h%s' "$previewHeader"
+  print -rn -- "$header"
+  "$@" >"$logFile" 2>&1
 }
 
 # Exit trap: on failure or interrupt, ends the output with a summary line.
 finish() {
   local exitCode=$? outcome=Failed
-  stop_preview
   (( exitCode )) || return 0
   (( exitCode == 130 )) && outcome=Interrupted
   printf '\n❌ %s at %s (%s).\n' "$outcome" "${currentStep:-startup}" \
