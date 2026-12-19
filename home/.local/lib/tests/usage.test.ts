@@ -3,14 +3,16 @@ import { test } from 'node:test';
 import {
   budgetsLine,
   colors,
+  type Limit,
+  type Line,
   limitsLine,
   percentColor,
   timeLeft,
-} from '../usage.mjs';
+} from '../usage.ts';
 
 const now = Date.UTC(2026, 11, 19);
-const inSeconds = (seconds) => now / 1000 + seconds;
-const plain = (line) => line.map(({ text }) => text).join('');
+const inSeconds = (seconds: number) => now / 1000 + seconds;
+const plain = (line: Line) => line.map(({ text }) => text).join('');
 
 test('timeLeft shows days and hours, hours and minutes, or minutes', () => {
   assert.equal(timeLeft(inSeconds(3 * 86400 + 4 * 3600 + 59), now), '3d4h');
@@ -26,13 +28,13 @@ test('percentColor turns yellow at 70% and red at 90%', () => {
 });
 
 test('limitsLine shows each limit with its time left', () => {
-  const limits = [
+  const limits: Limit[] = [
     { label: '5h', percent: 34, resetsAt: inSeconds(2 * 3600 + 600) },
     { label: 'wk', percent: 91, resetsAt: null },
   ];
   const line = limitsLine(limits, { now });
   assert.equal(plain(line), '5h:34% (2h10m) · wk:91%');
-  assert.equal(line.at(-1).color, colors.blocked);
+  assert.equal(line.at(-1)?.color, colors.blocked);
   assert.equal(
     plain(limitsLine(limits, { now, style: 'left' })),
     '5h 66% left (2h10m) · wk 9% left',
@@ -48,14 +50,20 @@ test('budgetsLine leaves out providers without credentials', () => {
   const line = budgetsLine([
     {
       name: 'GoCode',
-      status: 'ok',
+      status: 'ok' as const,
       text: '$366.49:46%',
       amount: '$366.49',
       percent: 46,
     },
-    { name: 'Other', status: 'off', text: 'off' },
-    { name: 'Grok Build', status: 'unavailable', text: 'E401' },
-    { name: 'Spare', status: 'ok', text: '$5:—', amount: '$5', percent: null },
+    { name: 'Other', status: 'off' as const, text: 'off' },
+    { name: 'Grok Build', status: 'unavailable' as const, text: 'E401' },
+    {
+      name: 'Spare',
+      status: 'ok' as const,
+      text: '$5:—',
+      amount: '$5',
+      percent: null,
+    },
   ]);
   assert.equal(
     plain(line),
@@ -68,10 +76,10 @@ test('budgetsLine leaves out providers without credentials', () => {
     bold: true,
   });
   assert.equal(
-    line.find(({ text }) => text === 'Grok Build E401').color,
+    line.find(({ text }) => text === 'Grok Build E401')?.color,
     colors.dim,
   );
-  assert.equal(line.at(-1).color, colors.dim);
+  assert.equal(line.at(-1)?.color, colors.dim);
   assert.deepEqual(
     budgetsLine([{ name: 'Other', status: 'off', text: 'off' }]),
     [],

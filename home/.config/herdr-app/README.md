@@ -16,7 +16,7 @@ closing running work. See [`confirm-close`](mods/confirm-close/README.md).
 
 Herdr's own mods can't be changed, so the buttons need the `main-custom`
 layout. `make install` builds it from the installed Herdr's `main` layout
-([`generators/herdr-app`](../../../generators/herdr-app/main-custom.mjs)). Its
+([`generators/herdr-app`](../../../generators/herdr-app/main-custom.ts)). Its
 `sheet-tabs-guarded` and `sheet-pane-guarded` mods are Herdr's tab bar and pane
 header with `tab.close` and `pane.close` sent to `confirm-close`. Run
 `make install` after a Herdr update to pick up its UI changes. If Herdr changes
@@ -41,7 +41,7 @@ herdr-app do layout.switch --name main-custom
 ```
 
 For a custom `$HERDR_APP_HOME`, copy this directory's contents there and build
-the layout with `node generators/herdr-app/main-custom.mjs "$HERDR_APP_HOME" "$HERDR_APP_HOME"`.
+the layout with `node generators/herdr-app/main-custom.ts "$HERDR_APP_HOME" "$HERDR_APP_HOME"`.
 
 In the Agents sidebar, open the sort menu next to **Agents** and choose
 **Grouped by space**. Herdr remembers the layout and grouping.
@@ -72,5 +72,5 @@ herdr-app status
 The layout generator has tests (they don't touch a real Herdr App):
 
 ```sh
-node --experimental-vm-modules --test generators/herdr-app/tests/main-custom.test.mjs
+node --experimental-vm-modules --test generators/herdr-app/tests/main-custom.test.ts
 ```

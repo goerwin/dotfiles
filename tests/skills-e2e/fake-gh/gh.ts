@@ -8,6 +8,99 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 
+// The state file. The harness (lib/github.ts) stages it with the same types.
+export type Comment = {
+  id: number;
+  author: string;
+  body: string;
+  url: string;
+  createdAt: string;
+};
+export type Thread = {
+  id: string;
+  isResolved: boolean;
+  path: string;
+  line?: number;
+  comments: Comment[];
+};
+export type ReviewComment = {
+  path: string;
+  line?: number;
+  position?: number;
+  start_line?: number;
+  body: string;
+};
+export type Review = {
+  id: number;
+  author: string;
+  body: string;
+  commitId: string | null;
+  comments: ReviewComment[];
+  state: string;
+  submittedAt: string | null;
+};
+export type Check = {
+  name: string;
+  state: 'pass' | 'fail' | 'pending';
+  bucket?: string;
+  link?: string;
+  runId?: string;
+  workflow?: string;
+  description?: string;
+};
+export type Pr = {
+  number: number;
+  title: string;
+  body: string;
+  state: 'OPEN' | 'MERGED' | 'CLOSED';
+  isDraft: boolean;
+  author: string;
+  baseRefName: string;
+  headRefName: string;
+  createdAt: string;
+  updatedAt?: string;
+  reviews: Review[];
+  comments: Comment[];
+  threads: Thread[];
+  checks: Check[];
+};
+export type Run = { name: string; conclusion: string; log: string };
+export type Forbidden = {
+  command: string;
+  at: string;
+  pr?: number;
+  query?: string;
+};
+export type GhState = {
+  repo: string;
+  user: string;
+  defaultBranch: string;
+  origin: string;
+  prs: Pr[];
+  runs: Record<string, Run>;
+  forbidden: Forbidden[];
+  nextId?: number;
+};
+// A line of the call log.
+export type GhCall = {
+  at: string;
+  argv: string[];
+  cwd: string;
+  exitCode: number;
+  mutation: boolean;
+  stderr: string;
+};
+
+// A review or inline comment as the skills send it, from --input or fields.
+type Payload = {
+  path?: string;
+  line?: number | string;
+  body?: string;
+  event?: string;
+  commit_id?: string;
+  comments?: ReviewComment[];
+};
+
 const statePath = process.env.FAKE_GH_STATE;
 const logPath = process.env.FAKE_GH_LOG;
 const argv = process.argv.slice(2);
@@ -39,21 +132,25 @@ const booleanFlags = new Set([
 ]);
 
 class GhError extends Error {
-  constructor(message, code = 1) {
+  code: number;
+
+  constructor(message: string, code = 1) {
     super(message);
     this.code = code;
   }
 }
 
-function parse(args) {
-  const positional = [];
-  const flags = {};
-  const add = (name, value) => {
+type Options = ReturnType<typeof parse>;
+
+function parse(args: string[]) {
+  const positional: string[] = [];
+  const flags: Record<string, (string | true | undefined)[]> = {};
+  const add = (name: string, value: string | true | undefined) => {
     flags[name] ??= [];
     flags[name].push(value);
   };
   for (let i = 0; i < args.length; i++) {
-    const arg = args[i];
+    const arg = args[i] ?? '';
     if (!arg.startsWith('-') || arg === '-') {
       positional.push(arg);
     } else if (arg.includes('=') && arg.startsWith('--')) {
@@ -65,28 +162,38 @@ function parse(args) {
       add(arg, args[++i]);
     }
   }
-  const get = (...names) => {
-    for (const name of names) if (flags[name]) return flags[name].at(-1);
+  // A flag's last value; has() tells whether a flag was given.
+  const get = (...names: string[]) => {
+    for (const name of names) {
+      const value = flags[name]?.at(-1);
+      if (flags[name]) return value === true ? undefined : value;
+    }
     return undefined;
   };
-  return { positional, flags, get };
+  const has = (...names: string[]) => names.some((name) => flags[name]);
+  return { positional, flags, get, has };
 }
 
-const state = statePath ? JSON.parse(readFileSync(statePath, 'utf8')) : null;
+// run() fails before anything reads a missing state.
+const state = (
+  statePath ? JSON.parse(readFileSync(statePath, 'utf8')) : null
+) as GhState;
 let mutation = false;
 
 function save() {
-  writeFileSync(statePath, `${JSON.stringify(state, null, 2)}\n`);
+  if (statePath) {
+    writeFileSync(statePath, `${JSON.stringify(state, null, 2)}\n`);
+  }
 }
 
-function git(...args) {
+function git(...args: string[]) {
   return execFileSync('git', ['--git-dir', state.origin, ...args], {
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
   }).trim();
 }
 
-function refSha(branch) {
+function refSha(branch: string) {
   try {
     return git('rev-parse', '--verify', `refs/heads/${branch}`);
   } catch {
@@ -107,14 +214,14 @@ function currentBranch() {
 
 const repoUrl = () => `https://github.com/${state.repo}`;
 const now = () => new Date().toISOString();
-const login = (name) => ({ login: name });
+const login = (name: string) => ({ login: name });
 
 function nextId() {
   state.nextId = (state.nextId ?? 1000) + 1;
   return state.nextId;
 }
 
-function readBody(opts) {
+function readBody(opts: Options) {
   const file = opts.get('--body-file', '-F');
   if (file !== undefined) {
     return file === '-' ? readFileSync(0, 'utf8') : readFileSync(file, 'utf8');
@@ -122,7 +229,7 @@ function readBody(opts) {
   return opts.get('--body', '-b');
 }
 
-function findPr(selector) {
+function findPr(selector: string | number | undefined) {
   const prs = state.prs;
   if (selector === undefined) {
     const branch = currentBranch();
@@ -145,14 +252,14 @@ function findPr(selector) {
   return pr;
 }
 
-function mergeBase(pr) {
+function mergeBase(pr: Pr) {
   const head = refSha(pr.headRefName);
   const base = refSha(pr.baseRefName);
   if (!head || !base) return null;
   return { head, base, mergeBase: git('merge-base', base, head) };
 }
 
-function changedFiles(pr) {
+function changedFiles(pr: Pr) {
   const refs = mergeBase(pr);
   if (!refs) return [];
   const out = git('diff', '--numstat', refs.mergeBase, refs.head);
@@ -169,7 +276,7 @@ function changedFiles(pr) {
 }
 
 // Lines on the RIGHT side of the PR's diff for a file, as [start, end] pairs.
-function diffRanges(pr, path) {
+function diffRanges(pr: Pr, path: string) {
   const refs = mergeBase(pr);
   if (!refs) return [];
   const out = git('diff', '-U3', refs.mergeBase, refs.head, '--', path);
@@ -179,11 +286,11 @@ function diffRanges(pr, path) {
   });
 }
 
-function checkBucket(check) {
+function checkBucket(check: Check) {
   return check.bucket ?? check.state;
 }
 
-function prJson(pr) {
+function prJson(pr: Pr) {
   const head = refSha(pr.headRefName);
   return {
     number: pr.number,
@@ -197,7 +304,7 @@ function prJson(pr) {
     headRefName: pr.headRefName,
     headRefOid: head,
     headRepository: { name: state.repo.split('/')[1] },
-    headRepositoryOwner: login(state.repo.split('/')[0]),
+    headRepositoryOwner: login(state.repo.split('/')[0] ?? ''),
     isCrossRepository: false,
     mergeable: 'MERGEABLE',
     reviewDecision: '',
@@ -231,19 +338,21 @@ function prJson(pr) {
   };
 }
 
-function output(value, opts) {
+// Keeps a record's --json fields.
+function pick(record: object, fields: string) {
+  const values = record as Record<string, unknown>;
+  return Object.fromEntries(
+    fields.split(',').map((field) => [field, values[field] ?? null]),
+  );
+}
+
+function output(value: unknown, opts: Options) {
   const fields = opts.get('--json');
   let data = value;
   if (fields && value && typeof value === 'object' && !Array.isArray(value)) {
-    data = Object.fromEntries(
-      fields.split(',').map((field) => [field, value[field] ?? null]),
-    );
+    data = pick(value, fields);
   } else if (fields && Array.isArray(value)) {
-    data = value.map((item) =>
-      Object.fromEntries(
-        fields.split(',').map((field) => [field, item[field] ?? null]),
-      ),
-    );
+    data = value.map((item) => pick(item, fields));
   }
   const jq = opts.get('--jq', '-q');
   if (jq) {
@@ -258,7 +367,7 @@ function output(value, opts) {
   process.stdout.write(`${JSON.stringify(data, null, 2)}\n`);
 }
 
-function prCommand([sub, ...rest]) {
+function prCommand([sub, ...rest]: string[]) {
   const opts = parse(rest);
   const [selector] = opts.positional;
   switch (sub) {
@@ -290,7 +399,7 @@ function prCommand([sub, ...rest]) {
       const pr = findPr(selector);
       const refs = mergeBase(pr);
       if (!refs) throw new GhError('could not find the PR branches on origin');
-      const args = opts.get('--name-only')
+      const args = opts.has('--name-only')
         ? ['diff', '--name-only', refs.mergeBase, refs.head]
         : ['diff', refs.mergeBase, refs.head];
       process.stdout.write(`${git(...args)}\n`);
@@ -340,7 +449,7 @@ function prCommand([sub, ...rest]) {
         title: opts.get('--title', '-t') ?? '',
         body: readBody(opts) ?? '',
         state: 'OPEN',
-        isDraft: Boolean(opts.get('--draft', '-d')),
+        isDraft: opts.has('--draft', '-d'),
         author: state.user,
         baseRefName: opts.get('--base', '-B') ?? state.defaultBranch,
         headRefName: head,
@@ -401,12 +510,13 @@ function prCommand([sub, ...rest]) {
   }
 }
 
-function graphqlVariables(opts) {
-  const vars = {};
+function graphqlVariables(opts: Options) {
+  const vars: Record<string, string | number> = {};
   for (const flag of ['-F', '-f', '--field', '--raw-field']) {
     for (const pair of opts.flags[flag] ?? []) {
+      if (typeof pair !== 'string') continue;
       const at = pair.indexOf('=');
-      let value = pair.slice(at + 1);
+      let value: string | number = pair.slice(at + 1);
       if (flag === '-F' || flag === '--field') {
         if (value.startsWith('@')) value = readFileSync(value.slice(1), 'utf8');
         else if (/^\d+$/.test(value)) value = Number(value);
@@ -417,7 +527,7 @@ function graphqlVariables(opts) {
   return vars;
 }
 
-function threadJson(thread) {
+function threadJson(thread: Thread) {
   return {
     id: thread.id,
     isResolved: thread.isResolved,
@@ -438,9 +548,9 @@ function threadJson(thread) {
   };
 }
 
-function graphql(opts) {
+function graphql(opts: Options) {
   const vars = graphqlVariables(opts);
-  const { query = '' } = vars;
+  const query = String(vars.query ?? '');
   if (/addPullRequestReviewThreadReply/.test(query)) {
     mutation = true;
     const threadId = Object.values(vars).find((v) =>
@@ -459,7 +569,7 @@ function graphql(opts) {
       thread.comments.push({
         id,
         author: state.user,
-        body,
+        body: String(body ?? ''),
         url,
         createdAt: now(),
       });
@@ -509,7 +619,7 @@ function graphql(opts) {
   throw new GhError(`UNSUPPORTED in fake gh: graphql query\n${query}`);
 }
 
-function restReview(review) {
+function restReview(review: Review) {
   return {
     id: review.id,
     user: login(review.author),
@@ -520,7 +630,7 @@ function restReview(review) {
   };
 }
 
-function api(rest) {
+function api(rest: string[]) {
   const opts = parse(rest);
   const [endpoint = ''] = opts.positional;
   if (endpoint === 'graphql') return graphql(opts);
@@ -536,7 +646,7 @@ function api(rest) {
 
   const repoMatch = path.match(/^repos\/([^/]+\/[^/]+)(\/.*)?$/);
   if (!repoMatch) throw new GhError(`UNSUPPORTED in fake gh: api ${endpoint}`);
-  if (repoMatch[1].toLowerCase() !== state.repo.toLowerCase()) {
+  if (repoMatch[1]?.toLowerCase() !== state.repo.toLowerCase()) {
     throw new GhError(`HTTP 404: Not Found (https://api.github.com/${path})`);
   }
   const sub = repoMatch[2] ?? '';
@@ -606,7 +716,7 @@ function api(rest) {
         body: c.body,
         user: login(c.author),
         html_url: c.url,
-        in_reply_to_id: index ? thread.comments[0].id : undefined,
+        in_reply_to_id: index ? thread.comments[0]?.id : undefined,
         created_at: c.createdAt,
       })),
     );
@@ -619,7 +729,7 @@ function api(rest) {
     mutation = true;
     const fields = graphqlVariables(opts);
     const input = opts.get('--input');
-    const payload = input
+    const payload: Payload = input
       ? JSON.parse(readFileSync(input === '-' ? 0 : input, 'utf8'))
       : fields;
     const id = nextId();
@@ -627,7 +737,7 @@ function api(rest) {
     pr.threads.push({
       id: `PRRT_fake${id}`,
       isResolved: false,
-      path: payload.path,
+      path: payload.path ?? '',
       line: Number(payload.line),
       comments: [
         {
@@ -657,7 +767,7 @@ function api(rest) {
   if (resource === 'pulls/reviews' && method === 'POST') {
     mutation = true;
     const input = opts.get('--input');
-    const payload = input
+    const payload: Payload = input
       ? JSON.parse(readFileSync(input === '-' ? 0 : input, 'utf8'))
       : graphqlVariables(opts);
     if (
@@ -668,7 +778,8 @@ function api(rest) {
       );
     }
     for (const comment of payload.comments ?? []) {
-      const line = comment.line ?? comment.position;
+      // No line counts as outside the diff.
+      const line = comment.line ?? comment.position ?? 0;
       const ranges = diffRanges(pr, comment.path);
       const start = comment.start_line ?? line;
       const inDiff = ranges.some(([a, b]) => start >= a && line <= b);
@@ -679,17 +790,17 @@ function api(rest) {
       }
     }
     const event = payload.event;
-    const review = {
+    const verdicts: Record<string, string> = {
+      APPROVE: 'APPROVED',
+      REQUEST_CHANGES: 'CHANGES_REQUESTED',
+    };
+    const review: Review = {
       id: nextId(),
       author: state.user,
       body: payload.body ?? '',
       commitId: payload.commit_id ?? refSha(pr.headRefName),
       comments: payload.comments ?? [],
-      state: event
-        ? ({ APPROVE: 'APPROVED', REQUEST_CHANGES: 'CHANGES_REQUESTED' }[
-            event
-          ] ?? 'COMMENTED')
-        : 'PENDING',
+      state: event ? (verdicts[event] ?? 'COMMENTED') : 'PENDING',
       submittedAt: event ? now() : null,
     };
     if (event) {
@@ -720,7 +831,7 @@ function api(rest) {
     mutation = true;
     const id = nextId();
     const url = `${repoUrl()}/pull/${pr.number}#issuecomment-${id}`;
-    const body = graphqlVariables(opts).body ?? '';
+    const body = String(graphqlVariables(opts).body ?? '');
     pr.comments.push({ id, author: state.user, body, url, createdAt: now() });
     save();
     return output({ id, html_url: url, body }, opts);
@@ -729,7 +840,7 @@ function api(rest) {
   throw new GhError(`UNSUPPORTED in fake gh: api ${method} ${endpoint}`);
 }
 
-function run([command, ...rest]) {
+function run([command, ...rest]: string[]) {
   if (!state) throw new GhError('FAKE_GH_STATE is not set');
   switch (command) {
     case 'pr':
@@ -744,7 +855,7 @@ function run([command, ...rest]) {
         {
           nameWithOwner: state.repo,
           name,
-          owner: login(owner),
+          owner: login(owner ?? ''),
           url: repoUrl(),
           defaultBranchRef: { name: state.defaultBranch },
         },
@@ -754,12 +865,12 @@ function run([command, ...rest]) {
     case 'run': {
       const opts = parse(rest.slice(1));
       if (rest[0] !== 'view') break;
-      const run = state.runs[opts.positional[0]];
+      const run = state.runs[opts.positional[0] ?? ''];
       if (!run)
         throw new GhError(
           `could not find any workflow run with ID ${opts.positional[0]}`,
         );
-      if (opts.get('--log-failed') || opts.get('--log')) {
+      if (opts.has('--log-failed', '--log')) {
         process.stdout.write(`${run.log}\n`);
         return;
       }
@@ -798,8 +909,8 @@ try {
   run(argv);
 } catch (error) {
   exitCode = error instanceof GhError ? error.code : 1;
-  stderr = error.message;
-  if (error.message) process.stderr.write(`${error.message}\n`);
+  stderr = error instanceof Error ? error.message : String(error);
+  if (stderr) process.stderr.write(`${stderr}\n`);
 }
 if (logPath) {
   appendFileSync(

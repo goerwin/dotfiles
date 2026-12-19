@@ -6,6 +6,54 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import vm from 'node:vm';
 
+// What the tests use of Herdr's state and of the mod, which is plain JS.
+type Tab = { id: string; name?: string; active: boolean; panes?: number };
+type Space = {
+  id: string;
+  name?: string;
+  active: boolean;
+  machine?: null;
+  tabs: Tab[];
+};
+type Pane = { pane: string; tab: string; terminal: string };
+type Terminal = {
+  address: string;
+  parent?: string;
+  pid?: number;
+  state?: string;
+  program?: { name: string; shell: boolean; agent?: boolean };
+  status?: string;
+};
+type State = {
+  spaces: Space[];
+  panes: Pane[];
+  terminals: Terminal[];
+  focused: { space: string; tab: string; pane: string };
+};
+type ExecResult = { code: number; stdout: string };
+type Policy = {
+  targetTab(spaces: Space[], id?: unknown): { space: Space; tab: Tab } | null;
+  tabTerminals(
+    panes: { terminal: string | null; mod?: string }[],
+    terminals: Terminal[],
+  ): Terminal[];
+  runningWork(terminals: Terminal[], listing: string | null): string[];
+};
+type Mod = {
+  phase?: string;
+  cancelled?: boolean;
+  init(props: object, cx: object): void;
+  render(): void;
+  close(): void;
+  confirm(): void;
+  cancel(): void;
+};
+// An openOverlay call, as the tests read it.
+type Opened = {
+  kind: string;
+  props: { confirmation: { target: { id: string }; work: string[] } };
+};
+
 const mainSource = await readFile(
   new URL('../main.js', import.meta.url),
   'utf8',
@@ -14,17 +62,17 @@ const policySource = await readFile(
   new URL('../processes.js', import.meta.url),
   'utf8',
 );
-const policy = await import(
+const policy: Policy = await import(
   `data:text/javascript;base64,${Buffer.from(policySource).toString('base64')}`
 );
 const idleProcesses = '101 1 S /bin/zsh\n999 1 S unrelated-server\n';
-const shell = {
+const shell: Terminal = {
   address: 'a1',
   pid: 101,
   state: 'live',
   program: { name: 'zsh', shell: true },
 };
-const agent = {
+const agent: Terminal = {
   ...shell,
   program: { name: 'Codex', shell: false, agent: true },
   status: 'idle',
@@ -35,8 +83,8 @@ test('selects the active tab, or a validated explicit tab in another space', () 
     { id: 's1', active: false, tabs: [{ id: 't1', active: true }] },
     { id: 's2', active: true, tabs: [{ id: 't2', active: true }] },
   ];
-  assert.equal(policy.targetTab(spaces).tab.id, 't2');
-  assert.equal(policy.targetTab(spaces, 't1').space.id, 's1');
+  assert.equal(policy.targetTab(spaces)?.tab.id, 't2');
+  assert.equal(policy.targetTab(spaces, 't1')?.space.id, 's1');
   for (const invalid of [null, 1, '', 'missing']) {
     assert.equal(policy.targetTab(spaces, invalid), null);
   }
@@ -120,7 +168,7 @@ function element() {
     {
       get:
         () =>
-        (...args) => {
+        (...args: unknown[]) => {
           if (
             typeof args[0] === 'boolean' &&
             args[0] &&
@@ -139,8 +187,13 @@ async function harness({
   props = { overlay: 'dialog' },
   execute,
   setup,
+}: {
+  terminal?: Terminal;
+  props?: Record<string, string>;
+  execute?: (...args: unknown[]) => Promise<ExecResult>;
+  setup?: (state: State) => void;
 } = {}) {
-  const state = {
+  const state: State = {
     spaces: [
       {
         id: 's1',
@@ -159,17 +212,17 @@ async function harness({
   };
   setup?.(state);
   const calls = {
-    run: [],
-    close: [],
-    exec: [],
-    notifications: [],
-    open: [],
-    focus: [],
+    run: [] as [string, unknown][],
+    close: [] as string[],
+    exec: [] as unknown[][],
+    notifications: [] as unknown[],
+    open: [] as Opened[],
+    focus: [] as string[],
   };
-  const instances = new Map();
-  let dialog;
+  const instances = new Map<string, Mod>();
+  let dialog: Mod | undefined;
   let currentProps = props;
-  const normalize = (value) => JSON.parse(JSON.stringify(value));
+  const normalize = (value: unknown) => JSON.parse(JSON.stringify(value));
   const api = {
     props: () => currentProps,
     focused: () => state.focused,
@@ -177,21 +230,22 @@ async function harness({
     panes: () => state.panes,
     terminals: () => state.terminals,
     theme: () => ({}),
-    closeOverlay: (id) => {
+    closeOverlay: (id: string) => {
       const instance = instances.get(id);
       if (!instance) return;
       instances.delete(id);
       calls.close.push(id);
       instance.close();
     },
-    openOverlay: (spec) => {
+    openOverlay: (spec: { props: object }) => {
       calls.open.push(normalize(spec));
       dialog = mount({ ...spec.props, overlay: 'confirmation-dialog' });
       return 'confirmation-dialog';
     },
-    run: (name, args) => calls.run.push([name, normalize(args)]),
-    notify: (value) => calls.notifications.push(normalize(value)),
-    exec: async (...args) => {
+    run: (name: string, args: unknown) =>
+      calls.run.push([name, normalize(args)]),
+    notify: (value: unknown) => calls.notifications.push(normalize(value)),
+    exec: async (...args: unknown[]) => {
       calls.exec.push(normalize(args));
       return execute ? execute(...args) : { code: 0, stdout: idleProcesses };
     },
@@ -202,7 +256,7 @@ async function harness({
     'gpui-kit': { View: class {}, div: element },
     'gpui-base': { h_flex: element, v_flex: element },
   };
-  const modules = Object.fromEntries(
+  const modules: Record<string, vm.Module> = Object.fromEntries(
     Object.entries(exports).map(([name, values]) => [
       name,
       new vm.SyntheticModule(
@@ -221,14 +275,15 @@ async function harness({
   const main = new vm.SourceTextModule(mainSource, { context });
   await main.link((name) => modules[name]);
   await main.evaluate();
-  const pending = [];
-  function mount(modProps) {
-    const instance = new main.namespace.default();
+  const pending: Promise<unknown>[] = [];
+  const { default: Dialog } = main.namespace as { default: new () => Mod };
+  function mount(modProps: Record<string, string>) {
+    const instance = new Dialog();
     instances.set(modProps.overlay, instance);
     const cx = {
       notify() {},
       focus_handle: () => ({ focus: () => calls.focus.push(modProps.overlay) }),
-      spawn(task) {
+      spawn(task: (cx: object) => Promise<unknown>) {
         pending.push(task(cx));
       },
     };
@@ -244,7 +299,9 @@ async function harness({
     instance,
     state,
     calls,
-    get dialog() {
+    // The confirmation dialog, once the mod opened it.
+    get dialog(): Mod {
+      assert.ok(dialog, 'no dialog was opened');
       return dialog;
     },
     drain: () => Promise.all(pending),
@@ -300,7 +357,7 @@ test('inspection failure leaves the tab running and asks instead', async () => {
 });
 
 test('Cancel and Enter during an unfinished inspection cannot close the tab', async () => {
-  let finish;
+  let finish = (_result: ExecResult) => {};
   const h = await harness({
     terminal: shell,
     execute: () =>
@@ -326,7 +383,7 @@ test('a disappeared target never redirects a close to the new active tab', async
 });
 
 test('a newly added running pane is rechecked after process inspection', async () => {
-  let finish;
+  let finish = (_result: ExecResult) => {};
   const h = await harness({
     terminal: shell,
     execute: () =>
@@ -344,7 +401,7 @@ test('a newly added running pane is rechecked after process inspection', async (
 });
 
 test('incomplete pane data requires confirmation', async () => {
-  let finish;
+  let finish = (_result: ExecResult) => {};
   const h = await harness({
     terminal: shell,
     execute: () =>
@@ -370,7 +427,7 @@ test('if another tab disappears after the prompt, native last-tab confirmation s
 });
 
 test('inspection stays invisible and leaves focus alone until work is found', async () => {
-  let finish;
+  let finish = (_result: ExecResult) => {};
   const h = await harness({
     terminal: shell,
     execute: () =>
@@ -378,9 +435,10 @@ test('inspection stays invisible and leaves focus alone until work is found', as
         finish = resolve;
       }),
   });
-  assert.deepEqual(h.calls.open, []);
+  // A length check: deepEqual with [] would type open as empty from here on.
+  assert.equal(h.calls.open.length, 0);
   assert.deepEqual(h.calls.focus, []);
-  assert.equal(h.dialog, undefined);
+  assert.throws(() => h.dialog);
   // Selection changes during the invisible check cannot change the target.
   h.state.spaces[0].tabs[0].active = false;
   h.state.spaces[0].tabs[1].active = true;
@@ -413,7 +471,7 @@ test('dismissing the dialog also removes its invisible shortcut copy', async () 
 });
 
 // Tab t1 holds the busy pane p1 (an agent) and an idle shell pane p2.
-const split = (state) => {
+const split = (state: State) => {
   state.spaces[0].tabs[0].panes = 2;
   state.panes.push({ pane: 'p2', tab: 't1', terminal: 'a2' });
   state.terminals.push({ ...shell, address: 'a2' });
@@ -464,8 +522,9 @@ test('a pane that closed while the dialog was open is not closed again', async (
 test('an explicit tab from a close button targets that tab, not the active one', async () => {
   const h = await harness({
     props: { overlay: 'dialog', tab: 't2' },
-    setup: (state) =>
-      state.panes.push({ pane: 'p3', tab: 't2', terminal: 'a1' }),
+    setup: (state) => {
+      state.panes.push({ pane: 'p3', tab: 't2', terminal: 'a1' });
+    },
   });
   await h.drain();
   assert.deepEqual(h.calls.open[0].props.confirmation.work, ['Codex']);

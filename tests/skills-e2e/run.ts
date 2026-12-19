@@ -2,7 +2,7 @@
 // Runs the goerwin-* skills end to end with cheap headless agents in a
 // sandbox, and checks what each step did.
 //
-//   node tests/skills-e2e/run.mjs [scenario...] [--agent claude|codex]
+//   node tests/skills-e2e/run.ts [scenario...] [--agent claude|codex]
 //     [--model MODEL] [--effort LEVEL] [--runs N]
 //     [--parallel] [--out DIR]
 //
@@ -12,42 +12,114 @@
 import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { agentDefaults, runStep } from './lib/agent.mjs';
-import { renderStepDebug, toolOutputs } from './lib/debug.mjs';
 import {
+  type AgentConfig,
+  agentDefaults,
+  runStep,
+  type StepResult,
+} from './lib/agent.ts';
+import { renderStepDebug, type stepStats, toolOutputs } from './lib/debug.ts';
+import {
+  type Allow,
+  type Check,
   dateChecks,
+  type Effects,
   effects,
   sideEffectChecks,
   snapshot,
-} from './lib/inspect.mjs';
-import { createSandbox, harnessDir } from './lib/sandbox.mjs';
+} from './lib/inspect.ts';
+import {
+  type Agent,
+  createSandbox,
+  harnessDir,
+  type Sandbox,
+} from './lib/sandbox.ts';
 
-function parseArgs(argv) {
-  const opts = { agent: 'claude', runs: 1, parallel: false, scenarios: [] };
+// What a scenario gets: the sandbox, the agent, and a way to run and check
+// steps.
+export type Context = {
+  sandbox: Sandbox;
+  agent: AgentConfig;
+  check(name: string, pass: unknown, detail?: string): boolean;
+  warn(message: string): void;
+  step(
+    label: string,
+    options: {
+      cwd: string;
+      skill: string;
+      args?: string;
+      answer?: (text: string, n: number) => string | null | undefined;
+      allow?: Allow;
+    },
+  ): Promise<{
+    text: string;
+    fx: Effects;
+    turns: StepResult['turns'];
+    tools: string[];
+    outputs: ReturnType<typeof toolOutputs>;
+  }>;
+};
+export type Scenario = { name: string; run(t: Context): Promise<void> };
+
+type Options = {
+  agent: string;
+  model?: string;
+  effort?: string;
+  runs: number;
+  parallel: boolean;
+  out?: string;
+  scenarios: string[];
+};
+type ReportStep = {
+  label: string;
+  skill: string;
+  args?: string;
+  checks: Check[];
+  warnings: string[];
+  error?: string;
+  result?: StepResult;
+  fx?: Effects;
+};
+type DebugRow = { label: string; file: string } & ReturnType<typeof stepStats>;
+
+const errorMessage = (error: unknown) =>
+  error instanceof Error ? error.message : String(error);
+
+function parseArgs(argv: string[]) {
+  const opts: Options = {
+    agent: 'claude',
+    runs: 1,
+    parallel: false,
+    scenarios: [],
+  };
   for (let i = 0; i < argv.length; i++) {
-    const arg = argv[i];
-    if (arg === '--agent') opts.agent = argv[++i];
-    else if (arg === '--model') opts.model = argv[++i];
-    else if (arg === '--effort') opts.effort = argv[++i];
-    else if (arg === '--runs') opts.runs = Number(argv[++i]);
+    const arg = argv[i] ?? '';
+    const value = () => argv[++i] ?? '';
+    if (arg === '--agent') opts.agent = value();
+    else if (arg === '--model') opts.model = value();
+    else if (arg === '--effort') opts.effort = value();
+    else if (arg === '--runs') opts.runs = Number(value());
     else if (arg === '--parallel') opts.parallel = true;
-    else if (arg === '--out') opts.out = argv[++i];
+    else if (arg === '--out') opts.out = value();
     else opts.scenarios.push(arg);
   }
   return opts;
 }
 
-const agentLabel = (agent) =>
+const agentLabel = (agent: AgentConfig) =>
   `${agent.kind} ${agent.model}${agent.effort ? ` (${agent.effort})` : ''}`;
 
 // Claude reports dollars; Codex on a ChatGPT login reports only tokens.
-const spend = ({ cost, tokens }) =>
+const spend = ({ cost, tokens }: { cost: number; tokens: number }) =>
   `${cost ? `$${cost.toFixed(3)} · ` : ''}${Math.round(tokens / 1000)}k tokens`;
 
-const truncate = (text, max = 1500) =>
+const truncate = (text: string, max = 1500) =>
   text.length > max ? `${text.slice(0, max)}\n[...]` : text;
 
-async function runScenario(scenario, { agent, runId, out }) {
+async function runScenario(
+  scenario: Scenario,
+  { agent, runId, out }: { agent: AgentConfig; runId: string; out: string },
+) {
   const sandbox = createSandbox({
     scenario: scenario.name,
     runId,
@@ -58,32 +130,44 @@ async function runScenario(scenario, { agent, runId, out }) {
   const debugDir = join(sandbox.root, 'debug');
   mkdirSync(transcripts);
   mkdirSync(debugDir);
-  const debugRows = [];
-  const report = [];
+  const debugRows: DebugRow[] = [];
+  const report: ReportStep[] = [];
+  // The step that checks and warnings go to.
+  const current = () => {
+    const step = report.at(-1);
+    if (!step) throw new Error('check or warn before any step');
+    return step;
+  };
   let cost = 0;
   let tokens = 0;
   let stepIndex = 0;
 
-  const t = {
+  const t: Context = {
     sandbox,
     agent,
     check(name, pass, detail = '') {
-      report.at(-1).checks.push({ name, pass: Boolean(pass), detail });
+      current().checks.push({ name, pass: Boolean(pass), detail });
       return Boolean(pass);
     },
     warn(message) {
-      report.at(-1).warnings.push(message);
+      current().warnings.push(message);
     },
     async step(label, { cwd, skill, args, answer, allow }) {
       stepIndex += 1;
-      const entry = { label, skill, args, checks: [], warnings: [] };
+      const entry: ReportStep = {
+        label,
+        skill,
+        args,
+        checks: [],
+        warnings: [],
+      };
       report.push(entry);
       const before = snapshot(sandbox);
       const transcript = join(
         transcripts,
         `${String(stepIndex).padStart(2, '0')}-${label.replace(/\W+/g, '-')}.jsonl`,
       );
-      let result;
+      let result: StepResult;
       const startedAt = Date.now();
       try {
         result = await runStep({
@@ -96,17 +180,17 @@ async function runScenario(scenario, { agent, runId, out }) {
           transcript,
         });
       } catch (error) {
-        entry.error = error.message;
+        entry.error = errorMessage(error);
         console.log(`  ${scenario.name} · ${label} · crashed`);
         throw error;
       }
       const after = snapshot(sandbox);
       const fx = effects(sandbox, before, after);
       Object.assign(entry, { result, fx });
-      const debugName = transcript
-        .split('/')
-        .at(-1)
-        .replace(/\.jsonl$/, '.md');
+      const debugName = (transcript.split('/').at(-1) ?? '').replace(
+        /\.jsonl$/,
+        '.md',
+      );
       const debug = renderStepDebug({
         label,
         skill,
@@ -138,7 +222,7 @@ async function runScenario(scenario, { agent, runId, out }) {
     },
   };
 
-  let crashed = null;
+  let crashed: unknown = null;
   try {
     await scenario.run(t);
   } catch (error) {
@@ -152,7 +236,7 @@ async function runScenario(scenario, { agent, runId, out }) {
     '',
     `Sandbox: ${sandbox.root}`,
     `Spend: ${spend({ cost, tokens })}`,
-    `Checks: ${checks.length - failed.length}/${checks.length} passed${crashed ? ` · CRASHED: ${crashed.message}` : ''}`,
+    `Checks: ${checks.length - failed.length}/${checks.length} passed${crashed ? ` · CRASHED: ${errorMessage(crashed)}` : ''}`,
     '',
   ];
   for (const step of report) {
@@ -197,7 +281,7 @@ async function runScenario(scenario, { agent, runId, out }) {
         agent,
         cost,
         tokens,
-        crashed: crashed?.message ?? null,
+        crashed: crashed ? errorMessage(crashed) : null,
         checks: report.map((s) => ({ step: s.label, checks: s.checks })),
       },
       null,
@@ -217,8 +301,8 @@ async function runScenario(scenario, { agent, runId, out }) {
 
 const opts = parseArgs(process.argv.slice(2));
 const available = readdirSync(join(harnessDir, 'scenarios'))
-  .filter((f) => f.endsWith('.mjs'))
-  .map((f) => f.replace(/\.mjs$/, ''));
+  .filter((f) => f.endsWith('.ts'))
+  .map((f) => f.replace(/\.ts$/, ''));
 const names = opts.scenarios.length ? opts.scenarios : available;
 const unknown = names.filter((n) => !available.includes(n));
 if (unknown.length) {
@@ -227,11 +311,13 @@ if (unknown.length) {
   process.exit(2);
 }
 
-if (!agentDefaults[opts.agent]) {
+const isAgent = (name: string): name is Agent =>
+  Object.hasOwn(agentDefaults, name);
+if (!isAgent(opts.agent)) {
   console.error(`Unknown agent: ${opts.agent} (claude or codex)`);
   process.exit(2);
 }
-const agent = {
+const agent: AgentConfig = {
   kind: opts.agent,
   ...agentDefaults[opts.agent],
   ...(opts.model && { model: opts.model }),
@@ -240,9 +326,11 @@ const agent = {
 
 const runId = Date.now().toString(36);
 const out = opts.out ?? join(tmpdir(), 'goerwin-skills-e2e', runId);
-const jobs = [];
+const jobs: (() => ReturnType<typeof runScenario>)[] = [];
 for (const name of names) {
-  const { default: scenario } = await import(`./scenarios/${name}.mjs`);
+  const { default: scenario }: { default: Scenario } = await import(
+    `./scenarios/${name}.ts`
+  );
   for (let i = 1; i <= opts.runs; i++) {
     const tagged = { ...scenario, name: opts.runs > 1 ? `${name}-${i}` : name };
     jobs.push(() => runScenario(tagged, { agent, runId, out }));
@@ -252,7 +340,7 @@ for (const name of names) {
 console.log(
   `Running ${jobs.length} scenario run(s) with ${agentLabel(agent)} in ${out}`,
 );
-const results = [];
+const results: Awaited<ReturnType<typeof runScenario>>[] = [];
 if (opts.parallel) {
   results.push(...(await Promise.all(jobs.map((job) => job()))));
 } else {
@@ -269,7 +357,7 @@ for (const r of results) {
     `${status}  ${r.name}  ${r.checks.length - r.failed.length}/${r.checks.length} checks  ${spend(r)}`,
   );
   for (const c of r.failed) console.log(`      ❌ ${c.name}`);
-  if (r.crashed) console.log(`      💥 ${r.crashed.message}`);
+  if (r.crashed) console.log(`      💥 ${errorMessage(r.crashed)}`);
   console.log(`      ${join(r.sandbox.root, 'report.md')}`);
 }
 console.log(`\nTotal: ${spend(total)}`);

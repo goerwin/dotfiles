@@ -1,6 +1,6 @@
 // Merge a repo config into the installed copy, keeping this machine's changes.
 //
-// Usage: node merge-config.mjs <repo> <installed> <baseline> <output>
+// Usage: node merge-config.ts <repo> <installed> <baseline> <output>
 //
 // <baseline> is the repo version from the last install. A value the installed
 // copy still has as it was then follows the repo; a value changed on the
@@ -24,20 +24,28 @@ import {
 
 export const MISSING = Symbol('missing');
 
-const isTable = (value) =>
-  typeof value === 'object' &&
-  value !== null &&
-  !Array.isArray(value) &&
-  !(value instanceof Date);
-const get = (table, key) => (Object.hasOwn(table, key) ? table[key] : MISSING);
-const includes = (list, item) => list.some((other) => equal(other, item));
+type Table = Record<string, unknown>;
 
-export function merge(base, local, repo) {
+function isTable(value: unknown): value is Table {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    !Array.isArray(value) &&
+    !(value instanceof Date)
+  );
+}
+const get = (table: Table, key: string) =>
+  Object.hasOwn(table, key) ? table[key] : MISSING;
+const includes = (list: unknown[], item: unknown) =>
+  list.some((other) => equal(other, item));
+
+// A value is MISSING where its file doesn't have it.
+export function merge(base: unknown, local: unknown, repo: unknown): unknown {
   if (equal(local, base)) return repo;
   if (equal(repo, base)) return local;
   if (isTable(local) && isTable(repo)) {
     const baseTable = isTable(base) ? base : {};
-    const merged = {};
+    const merged: Table = {};
     const keys = [
       ...Object.keys(local),
       ...Object.keys(repo).filter((key) => !Object.hasOwn(local, key)),
@@ -60,7 +68,7 @@ export function merge(base, local, repo) {
 }
 
 // Drops comments and trailing commas, so JSON.parse can read VS Code style files.
-export function stripJsonc(text) {
+export function stripJsonc(text: string) {
   let out = '';
   let i = 0;
   while (i < text.length) {
@@ -90,19 +98,24 @@ export function stripJsonc(text) {
   return out;
 }
 
-const isToml = (path) => extname(path) === '.toml';
+const isToml = (path: string) => extname(path) === '.toml';
 
-function parse(path, text) {
+function parse(path: string, text: string): unknown {
   if (isToml(path)) return parseToml(text);
   return text.trim() ? JSON.parse(stripJsonc(text)) : {};
 }
 
-function render(path, installedText, merged) {
+function render(path: string, installedText: string, merged: unknown) {
   if (isToml(path)) return patchToml(installedText, merged);
   return `${JSON.stringify(merged, null, 2)}\n`;
 }
 
-export function mergeFiles(repoPath, installedPath, baselinePath, outputPath) {
+export function mergeFiles(
+  repoPath: string,
+  installedPath: string,
+  baselinePath: string,
+  outputPath: string,
+) {
   const repoText = readFileSync(repoPath, 'utf8');
   let output = repoText;
   if (existsSync(installedPath)) {
@@ -122,16 +135,18 @@ export function mergeFiles(repoPath, installedPath, baselinePath, outputPath) {
 
 if (import.meta.main) {
   const paths = process.argv.slice(2);
-  if (paths.length !== 4) {
+  const [repo, installed, baseline, output] = paths;
+  if (!repo || !installed || !baseline || !output || paths.length !== 4) {
     console.error(
-      'Usage: node merge-config.mjs <repo> <installed> <baseline> <output>',
+      'Usage: node merge-config.ts <repo> <installed> <baseline> <output>',
     );
     process.exit(1);
   }
   try {
-    mergeFiles(...paths);
+    mergeFiles(repo, installed, baseline, output);
   } catch (error) {
-    console.error(`Could not merge ${paths[1]}: ${error.message}`);
+    const reason = error instanceof Error ? error.message : String(error);
+    console.error(`Could not merge ${installed}: ${reason}`);
     process.exit(1);
   }
 }

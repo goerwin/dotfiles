@@ -3,10 +3,53 @@
 // where the effort went (time, tool calls, failures, repeats).
 
 import { readFileSync } from 'node:fs';
+import type { Turn } from './agent.ts';
+import type { Agent } from './sandbox.ts';
+
+// A transcript line, Claude's or Codex's, as far as this reads it.
+type Block = {
+  type: string;
+  id?: string;
+  text?: string;
+  thinking?: string;
+  name?: string;
+  input?: Record<string, string | undefined>;
+  tool_use_id?: string;
+  content?: string | Block[];
+  is_error?: boolean;
+};
+type Event = {
+  type: string;
+  subtype?: string;
+  message?: { content?: Block[] };
+  result?: string;
+  duration_ms?: number;
+  item?: {
+    type: string;
+    text?: string;
+    phase?: string;
+    command?: string;
+    aggregated_output?: string;
+    exit_code?: number;
+    changes?: { kind: string; path: string }[];
+  };
+};
+// A timeline entry. Tool entries get their output once it arrives.
+type Entry = {
+  type: 'turn' | 'thinking' | 'say' | 'tool' | 'reply';
+  text?: string;
+  kind?: 'command' | 'tool';
+  output?: string;
+  failed?: boolean;
+  exitCode?: number;
+  reads?: string[];
+  phase?: string;
+  ms?: number;
+};
 
 const outputLines = 30;
 
-function clip(text, lines = outputLines) {
+function clip(text: string | undefined, lines = outputLines) {
   const all = String(text ?? '')
     .trimEnd()
     .split('\n');
@@ -14,7 +57,7 @@ function clip(text, lines = outputLines) {
   return `${all.slice(0, lines).join('\n')}\n[... ${all.length - lines} more lines]`;
 }
 
-function readEvents(path) {
+function readEvents(path: string): Event[] {
   return readFileSync(path, 'utf8')
     .split('\n')
     .filter(Boolean)
@@ -27,26 +70,27 @@ function readEvents(path) {
     });
 }
 
-function claudeResultText(content) {
+function claudeResultText(content: Block['content']) {
   if (typeof content === 'string') return content;
   return (content ?? [])
     .map((block) => (block.type === 'text' ? block.text : `[${block.type}]`))
     .join('\n');
 }
 
-function describeClaudeTool(block) {
+function describeClaudeTool(block: Block): Entry {
   const input = block.input ?? {};
-  if (block.name === 'Bash') return { kind: 'command', text: input.command };
+  if (block.name === 'Bash') {
+    return { type: 'tool', kind: 'command', text: input.command };
+  }
   const target = input.file_path ?? input.path ?? input.pattern ?? '';
   const text = `${block.name} ${target}`.trim();
   const reads = block.name === 'Read' ? [target] : [];
-  return { kind: 'tool', text, reads };
+  return { type: 'tool', kind: 'tool', text, reads };
 }
 
-// Entries: { type: 'turn' | 'thinking' | 'say' | 'tool' | 'reply', ... }
-function claudeTimeline(events) {
-  const entries = [];
-  const tools = new Map();
+function claudeTimeline(events: Event[]) {
+  const entries: Entry[] = [];
+  const tools = new Map<string | undefined, Entry>();
   for (const event of events) {
     if (event.type === 'system' && event.subtype === 'init') {
       entries.push({ type: 'turn' });
@@ -54,10 +98,10 @@ function claudeTimeline(events) {
       for (const block of event.message?.content ?? []) {
         if (block.type === 'thinking' && block.thinking?.trim()) {
           entries.push({ type: 'thinking', text: block.thinking });
-        } else if (block.type === 'text' && block.text.trim()) {
+        } else if (block.type === 'text' && block.text?.trim()) {
           entries.push({ type: 'say', text: block.text });
         } else if (block.type === 'tool_use') {
-          const entry = { type: 'tool', ...describeClaudeTool(block) };
+          const entry = describeClaudeTool(block);
           tools.set(block.id, entry);
           entries.push(entry);
         }
@@ -81,18 +125,16 @@ function claudeTimeline(events) {
   return entries;
 }
 
-function codexTimeline(events) {
-  const entries = [];
-  let last = null;
+function codexTimeline(events: Event[]) {
+  const entries: Entry[] = [];
   for (const event of events) {
     if (event.type === 'turn.started') entries.push({ type: 'turn' });
-    if (event.type !== 'item.completed') continue;
     const item = event.item;
+    if (event.type !== 'item.completed' || !item) continue;
     if (item.type === 'reasoning' && item.text?.trim()) {
       entries.push({ type: 'thinking', text: item.text });
     } else if (item.type === 'agent_message') {
-      last = { type: 'say', text: item.text, phase: item.phase };
-      entries.push(last);
+      entries.push({ type: 'say', text: item.text, phase: item.phase });
     } else if (item.type === 'command_execution') {
       entries.push({
         type: 'tool',
@@ -123,18 +165,18 @@ function codexTimeline(events) {
 
 // Files a command reads, roughly: cat/sed/head/tail arguments that look like
 // paths.
-function readsOf(entry) {
+function readsOf(entry: Entry) {
   if (entry.reads) return entry.reads;
   if (entry.kind !== 'command') return [];
   return [
     ...String(entry.text).matchAll(
       /\b(?:cat|sed -n '[^']*'|head(?: -n? ?\d+)?|tail(?: -n? ?\d+)?)\s+("?[\w~./$-]+\.\w+"?)/g,
     ),
-  ].map((m) => m[1].replaceAll('"', ''));
+  ].map((m) => (m[1] ?? '').replaceAll('"', ''));
 }
 
 // What each tool call returned: what actually reached the agent.
-export function toolOutputs(transcript, agentKind) {
+export function toolOutputs(transcript: string, agentKind: Agent) {
   const events = readEvents(transcript);
   const entries =
     agentKind === 'codex' ? codexTimeline(events) : claudeTimeline(events);
@@ -143,10 +185,10 @@ export function toolOutputs(transcript, agentKind) {
     .map((e) => ({ call: e.text, output: e.output ?? '' }));
 }
 
-export function stepStats(entries, turns) {
+export function stepStats(entries: Entry[], turns: Turn[]) {
   const tools = entries.filter((e) => e.type === 'tool');
-  const counts = (list) => {
-    const map = new Map();
+  const counts = (list: (string | undefined)[]) => {
+    const map = new Map<string | undefined, number>();
     for (const item of list) map.set(item, (map.get(item) ?? 0) + 1);
     return [...map].filter(([, n]) => n > 1).sort((a, b) => b[1] - a[1]);
   };
@@ -170,6 +212,13 @@ export function renderStepDebug({
   agentKind,
   transcript,
   turns,
+}: {
+  label: string;
+  skill: string;
+  args?: string;
+  agentKind: Agent;
+  transcript: string;
+  turns: Turn[];
 }) {
   const events = readEvents(transcript);
   const entries =
@@ -208,9 +257,9 @@ export function renderStepDebug({
         '',
       );
     } else if (entry.type === 'thinking') {
-      lines.push(`💭 _${entry.text.trim().replace(/\n+/g, ' ')}_`, '');
+      lines.push(`💭 _${(entry.text ?? '').trim().replace(/\n+/g, ' ')}_`, '');
     } else if (entry.type === 'say') {
-      lines.push(`💬 ${entry.text.trim()}`, '');
+      lines.push(`💬 ${(entry.text ?? '').trim()}`, '');
     } else if (entry.type === 'tool') {
       const mark = entry.failed ? '❌' : '🔧';
       const exit = entry.exitCode ? ` (exit ${entry.exitCode})` : '';
@@ -222,7 +271,7 @@ export function renderStepDebug({
       }
       lines.push('');
     } else if (entry.type === 'reply') {
-      lines.push('### Reply', '', entry.text.trim(), '');
+      lines.push('### Reply', '', (entry.text ?? '').trim(), '');
     }
   }
   return { markdown: lines.join('\n'), stats };

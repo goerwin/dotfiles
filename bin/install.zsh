@@ -30,20 +30,19 @@ if ! command -v brew &>/dev/null; then
 fi
 
 homeDir=$(cd "$HOME" && pwd -P)
-# fnm's default Node, which follows `fnm default`. Installed files run it
-# through {{NODE}}, since GUI apps don't have Node on their PATH.
+manifestDir="$homeDir/.local/state/dotfiles"
+baselineDir="$manifestDir/baselines"
 nodePath="$homeDir/.local/share/fnm/aliases/default/bin/node"
+
 if [[ ! -x "$nodePath" ]]; then
   print -ru2 -- "fnm's default Node isn't at $nodePath."
   print -ru2 -- "Install fnm and Node, then run: fnm default <version>"
   exit 1
 fi
-manifestDir="$homeDir/.local/state/dotfiles"
-baselineDir="$manifestDir/baselines"
 
 # Files of home/ and editors/ merged into the installed copy instead of
 # replacing it. Values changed on this machine since the last install are kept;
-# the rest follow the repo (bin/merge-config.mjs). The agent settings have to
+# the rest follow the repo (bin/merge-config.ts). The agent settings have to
 # stay: the repo has only some of their keys, and the apps keep the rest
 # (login, model, caches) in the same file.
 mergedConfigs=(
@@ -131,7 +130,7 @@ merge_staged() {
     [[ -f "$stage/$file" ]] || continue
     mkdir -p "${baseline:h}"
     cp "$stage/$file" "$baseline"
-    node bin/merge-config.mjs "$baseline" "$installed" "$baselineDir/$name/$file" "$stage/$file"
+    node bin/merge-config.ts "$baseline" "$installed" "$baselineDir/$name/$file" "$stage/$file"
     if [[ -f "$installed" ]]; then chmod "$(stat -f %Lp "$installed")" "$stage/$file"; fi
   done
 }
@@ -156,7 +155,7 @@ pnpm exec tsc --noCheck --module commonjs --target es2022 --allowImportingTsExte
   generators/hammerspoon/main.ts || exit 1
 cp generators/hammerspoon/init.js build/home/.config/Hammerspoon2/
 # Built from the installed Herdr App, so its updates reach the custom layout.
-node generators/herdr-app/main-custom.mjs "$homeDir/.config/herdr-app" \
+node generators/herdr-app/main-custom.ts "$homeDir/.config/herdr-app" \
   build/home/.config/herdr-app
 
 fill_placeholders build/home

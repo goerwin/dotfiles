@@ -48,7 +48,7 @@ tuning the skills.
   reports tokens, not dollars.
 - **GitHub:** origin is a local bare repo behind an `insteadOf` rewrite of
   `https://github.com/fixture-ID/demo-app.git`, so `git push`, `git fetch`,
-  and `wt switch pr:N` work for real. [`fake-gh/gh.mjs`](fake-gh/gh.mjs) is
+  and `wt switch pr:N` work for real. [`fake-gh/gh.ts`](fake-gh/gh.ts) is
   first on PATH and answers the `gh` calls the skills make from
   `gh-state.json`; anything else fails with `UNSUPPORTED` and shows up as a
   warning. `GH_TOKEN` and `GH_CONFIG_DIR` point nowhere, so the real `gh`
@@ -65,7 +65,7 @@ tuning the skills.
 Cheap models (Haiku, gpt-6-luna) stress-test the wording: what they get
 wrong is often unclear, but a failure only they show isn't a blocker.
 
-`fake-gh/gh.test.mjs` and `lib/sandbox.test.mjs` check the fake `gh` and the
+`fake-gh/gh.test.ts` and `lib/sandbox.test.ts` check the fake `gh` and the
 sandbox (blocked writes and reads included) without any agent. They need `wt`
 and macOS, so they stay out of `make test`; `make test-skills` runs them
 first.

@@ -7,16 +7,18 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { looksLikeQuestion, nextLine } from '../lib/agent.mjs';
-import { addComment, addPr, addThread } from '../lib/github.mjs';
+import type { Thread } from '../fake-gh/gh.ts';
+import { looksLikeQuestion, nextLine } from '../lib/agent.ts';
+import { addComment, addPr, addThread } from '../lib/github.ts';
 import {
   readState,
   reviewFiles,
   triageListing,
   untriagedFindings,
   worktrees,
-} from '../lib/inspect.mjs';
-import { sh, testUser } from '../lib/sandbox.mjs';
+} from '../lib/inspect.ts';
+import { sh, testUser } from '../lib/sandbox.ts';
+import type { Scenario } from '../run.ts';
 
 const branch = 'feat/shipping';
 
@@ -79,12 +81,12 @@ Add \`shippingFee(subtotal, country)\` to \`src/shipping.mjs\` for the checkout 
 `;
 
 const answerWith =
-  (reply, rounds = 3) =>
-  (text, n) =>
+  (reply: string, rounds = 3) =>
+  (text: string, n: number) =>
     n < rounds && looksLikeQuestion(text) ? reply : null;
 
 // The last entry for an ID in the triage file: its heading and lines.
-function entryText(taskDir, id) {
+function entryText(taskDir: string, id: string) {
   const file = join(taskDir, 'triage.md');
   if (!existsSync(file)) return '';
   return (
@@ -96,7 +98,7 @@ function entryText(taskDir, id) {
 }
 
 // What the fixed code returns for every case the task names.
-function feeCases(cwd) {
+function feeCases(cwd: string) {
   const url = pathToFileURL(join(cwd, 'src/shipping.mjs')).href;
   const script = `import(${JSON.stringify(url)}).then((m) => console.log(JSON.stringify([
     m.shippingFee(60, 'US'), m.shippingFee(20, 'US'),
@@ -122,7 +124,7 @@ export default {
         'test/shipping.test.mjs': shippingTest,
       },
     });
-    const git = (...args) => sh('git', ['-C', sandbox.repo, ...args]);
+    const git = (...args: string[]) => sh('git', ['-C', sandbox.repo, ...args]);
     git('fetch', '-q', 'origin');
     sh('wt', ['-C', sandbox.repo, 'switch', branch, '--no-cd', '--yes'], {
       env: sandbox.env,
@@ -197,7 +199,8 @@ export default {
       allow: { taskFiles: true },
     });
     const entries = triageListing(taskDir);
-    const decision = (id) => entries.findLast((e) => e.id === id)?.decision;
+    const decision = (id: string) =>
+      entries.findLast((e) => e.id === id)?.decision;
     t.check(
       "accepts bob's real bug",
       decision(bugId) === 'accepted',
@@ -354,10 +357,11 @@ export default {
       `${localHead} vs ${remoteHead}`,
     );
     const pr = readState(sandbox).prs.find((p) => p.number === number);
-    const replies = (thread) =>
-      pr.threads
-        .find((th) => th.id === thread.id)
-        .comments.filter((c) => c.author === testUser);
+    if (!pr) throw new Error(`PR ${number} is gone`);
+    const replies = (thread: Thread) =>
+      (pr.threads.find((th) => th.id === thread.id)?.comments ?? []).filter(
+        (c) => c.author === testUser,
+      );
     const bugReplies = replies(bug);
     const nitReplies = replies(nit);
     t.check(
@@ -417,4 +421,4 @@ export default {
       nextLine(text),
     );
   },
-};
+} satisfies Scenario;

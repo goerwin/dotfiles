@@ -6,13 +6,80 @@ import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { appendFileSync, copyFileSync, existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { codexPrefix, pluginName, sh } from './sandbox.mjs';
+import {
+  type Agent,
+  codexPrefix,
+  pluginName,
+  type Sandbox,
+  sh,
+} from './sandbox.ts';
+
+// The agent a run uses: which one, its model, and Codex's reasoning effort.
+export type AgentConfig = { kind: Agent; model: string; effort?: string };
+export type Turn = {
+  prompt: string;
+  text: string;
+  isError: boolean;
+  cost: number;
+  tokens: number;
+  tools: string[];
+  ms: number;
+};
+export type StepResult = Awaited<ReturnType<typeof runStep>>;
+type Session = { id: string; started: boolean };
+type TurnInput = {
+  sandbox: Sandbox;
+  cwd: string;
+  prompt: string;
+  session: Session;
+  agent: AgentConfig;
+  transcript: string;
+};
+type Runner = {
+  invoke(skill: string, args: string): string;
+  turn(input: TurnInput): Promise<Omit<Turn, 'prompt' | 'ms'>>;
+};
+
+// The stream-json events of `claude -p`, as far as this reads them.
+type ClaudeEvent = {
+  type: string;
+  is_error?: boolean;
+  result?: string;
+  total_cost_usd?: number;
+  usage?: {
+    input_tokens?: number;
+    cache_read_input_tokens?: number;
+    cache_creation_input_tokens?: number;
+    output_tokens?: number;
+  };
+  message?: {
+    content?: {
+      type: string;
+      name?: string;
+      input?: Record<string, string | undefined>;
+    }[];
+  };
+};
+// The --json events of `codex exec`.
+type CodexItem = {
+  type: string;
+  text?: string;
+  phase?: string;
+  command?: string;
+  changes?: { kind: string; path: string }[];
+};
+type CodexEvent = {
+  type: string;
+  thread_id?: string;
+  item?: CodexItem;
+  usage?: { input_tokens?: number; output_tokens?: number };
+};
 
 const turnTimeoutMs = 20 * 60 * 1000;
 
 // The models the skills run on day to day. Cheaper ones (--model haiku,
 // --model gpt-6-luna) make a stress test of how clear the wording is.
-export const agentDefaults = {
+export const agentDefaults: Record<Agent, Omit<AgentConfig, 'kind'>> = {
   claude: { model: 'sonnet' },
   codex: { model: 'gpt-5.6-terra', effort: 'high' },
 };
@@ -20,7 +87,7 @@ export const agentDefaults = {
 // Claude logs in with a long-lived token, since the sandbox HOME has no
 // Claude login: CLAUDE_CODE_OAUTH_TOKEN, or the keychain item the README
 // explains.
-let token;
+let token: string | undefined;
 function claudeToken() {
   if (token) return token;
   if (process.env.CLAUDE_CODE_OAUTH_TOKEN) {
@@ -48,7 +115,18 @@ function claudeToken() {
 
 // Spawns one agent process and collects its JSON lines.
 // It runs inside the sandbox.
-function spawnJson(command, args, { sandbox, cwd, transcript, env = {} }) {
+function spawnJson<Event>(
+  command: string,
+  args: string[],
+  {
+    sandbox,
+    cwd,
+    transcript,
+    env = {},
+  }: Pick<TurnInput, 'sandbox' | 'cwd' | 'transcript'> & {
+    env?: Record<string, string>;
+  },
+): Promise<{ events: Event[]; code: number | null; stderr: string }> {
   const [cmd, wrapped] = sandbox.wrap(command, args);
   return new Promise((resolve, reject) => {
     const child = spawn(cmd, wrapped, {
@@ -59,12 +137,12 @@ function spawnJson(command, args, { sandbox, cwd, transcript, env = {} }) {
     const timer = setTimeout(() => child.kill('SIGTERM'), turnTimeoutMs);
     let buffer = '';
     let stderr = '';
-    const events = [];
-    child.stdout.on('data', (chunk) => {
+    const events: Event[] = [];
+    child.stdout.on('data', (chunk: Buffer) => {
       appendFileSync(transcript, chunk);
       buffer += chunk;
       const lines = buffer.split('\n');
-      buffer = lines.pop();
+      buffer = lines.pop() ?? '';
       for (const line of lines) {
         if (!line.trim()) continue;
         try {
@@ -74,7 +152,7 @@ function spawnJson(command, args, { sandbox, cwd, transcript, env = {} }) {
         }
       }
     });
-    child.stderr.on('data', (chunk) => {
+    child.stderr.on('data', (chunk: Buffer) => {
       stderr += chunk;
     });
     child.on('error', reject);
@@ -87,7 +165,7 @@ function spawnJson(command, args, { sandbox, cwd, transcript, env = {} }) {
 
 // A Claude config folder per step, so no step sees another one's sessions,
 // history, or memory; the turns of one step share it.
-function freshConfig(sandbox, session) {
+function freshConfig(sandbox: Sandbox, session: Session) {
   const dir = join(sandbox.root, 'claude-config', session.id);
   if (!existsSync(dir)) {
     mkdirSync(dir, { recursive: true });
@@ -96,7 +174,7 @@ function freshConfig(sandbox, session) {
   return dir;
 }
 
-const claude = {
+const claude: Runner = {
   invoke: (skill, args) => `/${pluginName}:${skill}${args ? ` ${args}` : ''}`,
   async turn({ sandbox, cwd, prompt, session, agent, transcript }) {
     const args = [
@@ -117,17 +195,21 @@ const claude = {
         ? ['--resume', session.id]
         : ['--session-id', session.id]),
     ];
-    const { events, code, stderr } = await spawnJson('claude', args, {
-      sandbox,
-      cwd,
-      transcript,
-      env: {
-        CLAUDE_CODE_OAUTH_TOKEN: claudeToken(),
-        CLAUDE_CONFIG_DIR: freshConfig(sandbox, session),
-        // No notes carried from one step to the next.
-        CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1',
+    const { events, code, stderr } = await spawnJson<ClaudeEvent>(
+      'claude',
+      args,
+      {
+        sandbox,
+        cwd,
+        transcript,
+        env: {
+          CLAUDE_CODE_OAUTH_TOKEN: claudeToken(),
+          CLAUDE_CONFIG_DIR: freshConfig(sandbox, session),
+          // No notes carried from one step to the next.
+          CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1',
+        },
       },
-    });
+    );
     const result = events.findLast((e) => e.type === 'result');
     if (!result) throw new Error(`claude exited ${code}: ${stderr}`);
     // A usage limit (or other API error) is a crash, not an answer.
@@ -135,12 +217,12 @@ const claude = {
       throw new Error(`claude stopped: ${result.result}`);
     }
     session.started = true;
-    const tools = [];
+    const tools: string[] = [];
     for (const event of events) {
       if (event.type !== 'assistant') continue;
       for (const block of event.message?.content ?? []) {
         if (block.type !== 'tool_use') continue;
-        const input = block.input;
+        const input = block.input ?? {};
         if (block.name === 'Bash') tools.push(`$ ${input.command}`);
         else if (block.name === 'Skill') tools.push(`skill ${input.skill}`);
         else {
@@ -164,7 +246,7 @@ const claude = {
   },
 };
 
-const codex = {
+const codex: Runner = {
   invoke: (skill, args) => `$${codexPrefix}${skill}${args ? ` ${args}` : ''}`,
   async turn({ sandbox, cwd, prompt, session, agent, transcript }) {
     const options = [
@@ -184,17 +266,17 @@ const codex = {
     const args = session.started
       ? ['exec', 'resume', ...options, session.id, prompt]
       : ['exec', ...options, prompt];
-    const { events, code, stderr } = await spawnJson('codex', args, {
-      sandbox,
-      cwd,
-      transcript,
-    });
+    const { events, code, stderr } = await spawnJson<CodexEvent>(
+      'codex',
+      args,
+      { sandbox, cwd, transcript },
+    );
     const thread = events.find((e) => e.type === 'thread.started');
-    if (thread) session.id = thread.thread_id;
+    if (thread?.thread_id) session.id = thread.thread_id;
     session.started = true;
     const items = events
       .filter((e) => e.type === 'item.completed')
-      .map((e) => e.item);
+      .flatMap((e) => (e.item ? [e.item] : []));
     const messages = items.filter((i) => i.type === 'agent_message');
     const final =
       messages.findLast((m) => m.phase === 'final_answer') ?? messages.at(-1);
@@ -207,7 +289,7 @@ const codex = {
         `codex exited ${code}: ${failed ? JSON.stringify(failed) : stderr.slice(-2000)}`,
       );
     }
-    const tools = [];
+    const tools: string[] = [];
     for (const item of items) {
       if (item.type === 'command_execution') tools.push(`$ ${item.command}`);
       if (item.type === 'file_change') {
@@ -228,11 +310,11 @@ const codex = {
   },
 };
 
-const runners = { claude, codex };
+const runners: Record<Agent, Runner> = { claude, codex };
 
 // Whether the agent's last message waits on the user: a question, numbered
 // questions, a request to reply or confirm, or the 🔴 status line.
-export function looksLikeQuestion(text) {
+export function looksLikeQuestion(text: string) {
   const tail = text.trim().split('\n').slice(-12).join('\n');
   return (
     /\?\s*(\*\*)?\s*$/m.test(tail) ||
@@ -245,7 +327,7 @@ export function looksLikeQuestion(text) {
 
 // The agent's "Next:" line, where a skill names the next step, or else the end
 // of its last message.
-export function nextLine(text) {
+export function nextLine(text: string) {
   return (
     text.match(/^.*\bNext\b\**:.*$/im)?.[0] ??
     text.trim().split('\n').slice(-3).join(' ')
@@ -262,10 +344,14 @@ export async function runStep({
   answer = () => null,
   agent,
   transcript,
+}: Omit<TurnInput, 'prompt' | 'session'> & {
+  skill: string;
+  args?: string;
+  answer?: (text: string, n: number) => string | null | undefined;
 }) {
   const runner = runners[agent.kind];
-  const session = { id: randomUUID(), started: false };
-  const turns = [];
+  const session: Session = { id: randomUUID(), started: false };
+  const turns: Turn[] = [];
   let prompt = runner.invoke(skill, args);
   for (let n = 0; ; n++) {
     const started = Date.now();
@@ -284,7 +370,7 @@ export async function runStep({
   }
   return {
     turns,
-    text: turns.at(-1).text,
+    text: turns.at(-1)?.text ?? '',
     cost: turns.reduce((sum, t) => sum + t.cost, 0),
     tokens: turns.reduce((sum, t) => sum + t.tokens, 0),
     tools: turns.flatMap((t) => t.tools),

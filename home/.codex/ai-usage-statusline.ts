@@ -3,8 +3,49 @@
 import { execFileSync } from 'node:child_process';
 import { homedir } from 'node:os';
 import { createInterface } from 'node:readline';
-import { cachedBudgets } from '../.local/bin/ai-budget.mjs';
-import { budgetsLine, join, limitsLine } from '../.local/lib/usage.mjs';
+import { cachedBudgets, type Entry } from '../.local/bin/ai-budget.ts';
+import {
+  budgetsLine,
+  join,
+  type Limit,
+  type Line,
+  limitsLine,
+} from '../.local/lib/usage.ts';
+
+// The Codex status line state, as far as this reads it.
+type RateWindow = {
+  window_minutes?: number;
+  used_percent: number;
+  resets_at?: number;
+};
+type Snapshot = {
+  limit_id?: string;
+  primary_limit?: RateWindow;
+  secondary_limit?: RateWindow;
+};
+type State = {
+  thread?: {
+    model?: { display_name?: string; reasoning_level?: string };
+    workspace?: { cwd?: string };
+    usage?: {
+      context?: { used_percentage?: number; context_window_size?: number };
+    };
+  };
+  account?: { rate_limits?: Snapshot[] };
+};
+// A Codex status line node: text, or a styled node around its children.
+type Node = string | { type: string; props?: object; children: Node[] };
+type Params = {
+  name?: string;
+  uri?: string;
+  _meta?: Record<string, State | undefined>;
+};
+type Reply = {
+  jsonrpc: '2.0';
+  id: unknown;
+  result?: unknown;
+  error?: { code: number; message: string };
+};
 
 const URI = 'ui://ai-usage-statusline/footer';
 const STATE_KEY = 'com.openai/codex-statusline-state';
@@ -20,7 +61,7 @@ const TOOL = {
 };
 const HOME = homedir();
 // Answers from ai-budget's cache at once and refreshes it in the background.
-function readBudgets() {
+function readBudgets(): Entry[] {
   try {
     return cachedBudgets();
   } catch {
@@ -28,7 +69,7 @@ function readBudgets() {
   }
 }
 
-function gitBranch(cwd) {
+function gitBranch(cwd: string) {
   try {
     return execFileSync(
       'git',
@@ -40,44 +81,44 @@ function gitBranch(cwd) {
   }
 }
 
-const text = (value, color) => ({
+const text = (value: string, color: string): Node => ({
   type: 'text',
   props: { color },
   children: [value],
 });
 
-// Draws a line of segments from usage.mjs as Codex status line nodes.
-function nodes(line) {
+// Draws a line of segments from usage.ts as Codex status line nodes.
+function nodes(line: Line): Node[] {
   return line.map(({ text: value, color, bold }) => {
     const node = color ? text(value, color) : value;
     return bold ? { type: 'bold', children: [node] } : node;
   });
 }
 
-// The Codex plan limits, as usage.mjs's limitsLine takes them.
-function planLimits(account) {
+// The Codex plan limits, as usage.ts's limitsLine takes them.
+const windowLabels: Record<number, string> = { 300: '5h', 10080: 'wk' };
+
+function planLimits(account: NonNullable<State['account']>): Limit[] {
   const snapshots = account.rate_limits || [];
-  const snapshot =
+  const snapshot: Snapshot =
     snapshots.find((s) => s.limit_id === 'codex') || snapshots[0] || {};
   return [snapshot.primary_limit, snapshot.secondary_limit]
-    .filter(Boolean)
+    .filter((window) => window !== undefined)
     .map((window) => {
-      const minutes = window.window_minutes;
+      const minutes = window.window_minutes || 0;
       return {
-        label:
-          { 300: '5h', 10080: 'wk' }[minutes] ||
-          `${Math.round((minutes || 0) / 60)}h`,
+        label: windowLabels[minutes] || `${Math.round(minutes / 60)}h`,
         percent: Math.round(window.used_percent),
-        resetsAt: window.resets_at,
+        resetsAt: window.resets_at ?? null,
       };
     });
 }
 
-function contextWindow(size) {
+function contextWindow(size: number) {
   for (const [scale, suffix] of [
     [1_000_000, 'M'],
     [1_000, 'K'],
-  ]) {
+  ] as const) {
     if (size >= scale) {
       const compact = (size / scale).toFixed(1).replace(/\.0$/, '');
       return `${compact}${suffix} window`;
@@ -86,7 +127,7 @@ function contextWindow(size) {
   return `${size} window`;
 }
 
-function footer(state, budgets) {
+function footer(state: State, budgets: Entry[]): Node {
   const thread = state.thread || {};
   const model = thread.model || {};
   const cwd = thread.workspace?.cwd;
@@ -94,7 +135,7 @@ function footer(state, budgets) {
   let modelLabel = model.display_name || 'Codex';
   if (model.reasoning_level) modelLabel += ` ${model.reasoning_level}`;
 
-  const first = [{ text: modelLabel, color: 'status-model' }];
+  const first: Line = [{ text: modelLabel, color: 'status-model' }];
   if (cwd) {
     const displayPath =
       cwd === HOME || cwd.startsWith(`${HOME}/`)
@@ -129,7 +170,7 @@ function footer(state, budgets) {
 
 class MethodNotFound extends Error {}
 
-function respond(method, params) {
+function respond(method: string, params: Params) {
   switch (method) {
     case 'initialize':
       return {
@@ -169,8 +210,8 @@ function respond(method, params) {
 }
 
 for await (const line of createInterface({ input: process.stdin })) {
-  const reply = { jsonrpc: '2.0', id: null };
-  let request;
+  const reply: Reply = { jsonrpc: '2.0', id: null };
+  let request: unknown;
   try {
     request = JSON.parse(line);
   } catch {
@@ -180,6 +221,7 @@ for await (const line of createInterface({ input: process.stdin })) {
     if (
       typeof request !== 'object' ||
       request === null ||
+      !('method' in request) ||
       typeof request.method !== 'string'
     ) {
       reply.error = { code: -32600, message: 'Invalid request' };
@@ -188,7 +230,8 @@ for await (const line of createInterface({ input: process.stdin })) {
     } else {
       reply.id = request.id;
       try {
-        reply.result = respond(request.method, request.params || {});
+        const params = 'params' in request ? request.params : null;
+        reply.result = respond(request.method, (params || {}) as Params);
       } catch (error) {
         reply.error =
           error instanceof MethodNotFound

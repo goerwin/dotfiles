@@ -24,7 +24,7 @@ nested=${DOTFILES_NESTED:-}
 [[ -n "$nested" ]] || print -r -- "◆ Skills Installer"
 echo "\n🧠 Installing agent skills"
 
-node lib/build-skills.mjs
+node lib/build-skills.ts
 mkdir -p "$skillsInstallHome/.agents/skills" "$skillsInstallHome/.claude/skills" "$skillsInstallHome/.codex/skills"
 for source in ./build/skills/*(/N); do
   [[ -f "$source/SKILL.md" ]] || continue

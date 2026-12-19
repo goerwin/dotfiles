@@ -3,7 +3,7 @@
  *  layout: its tab and pane close buttons ask before closing running work, and
  *  it shows AI budget use in the sidebar. `make install` writes it to build/home.
  *
- *  Usage: node generators/herdr-app/main-custom.mjs <herdr home> <output dir>
+ *  Usage: node generators/herdr-app/main-custom.ts <herdr home> <output dir>
  */
 
 import { execFileSync } from 'node:child_process';
@@ -18,6 +18,14 @@ import {
 } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+// A node of a Herdr layout, as far as this reads it.
+type LayoutNode = {
+  id?: string;
+  mod?: string;
+  children?: LayoutNode[];
+  [key: string]: unknown;
+};
 
 const guardSource = join(dirname(fileURLToPath(import.meta.url)), 'guard.js');
 // Herdr's mods that get guarded, and the close command each one runs.
@@ -35,20 +43,27 @@ const budgetBlock = {
   content: { mod: 'ai-budget' },
 };
 
-function changed(what) {
+function changed(what: string) {
   return new Error(
     `Herdr App's ${what} changed, so the close buttons can't be guarded. Update generators/herdr-app.`,
   );
 }
 
-function guardMod(herdrHome, outputDir, { name, closes }) {
+function guardMod(
+  herdrHome: string,
+  outputDir: string,
+  { name, closes }: (typeof guardedMods)[number],
+) {
   const target = join(outputDir, 'mods', `${name}-guarded`);
   rmSync(target, { recursive: true, force: true });
   cpSync(join(herdrHome, 'mods', name), target, { recursive: true });
   cpSync(guardSource, join(target, 'guard.js'));
 
   let code = '';
-  for (const file of readdirSync(target, { recursive: true })) {
+  for (const file of readdirSync(target, {
+    recursive: true,
+    encoding: 'utf8',
+  })) {
     if (!file.endsWith('.js') || file === 'guard.js') continue;
     const path = join(target, file);
     const guard = relative(dirname(path), join(target, 'guard.js'));
@@ -76,7 +91,7 @@ function herdrVersion() {
   }
 }
 
-function findNode(node, id) {
+function findNode(node: LayoutNode, id: string): LayoutNode | null {
   if (node.id === id) return node;
   for (const child of node.children ?? []) {
     const found = findNode(child, id);
@@ -85,29 +100,29 @@ function findNode(node, id) {
   return null;
 }
 
-function guardLayout(herdrHome, outputDir) {
-  const layout = JSON.parse(
+function guardLayout(herdrHome: string, outputDir: string) {
+  const layout: LayoutNode = JSON.parse(
     readFileSync(join(herdrHome, 'layouts/main.json'), 'utf8'),
   );
-  const replaced = new Set();
-  (function visit(value) {
+  const replaced = new Set<string | undefined>();
+  (function visit(value: unknown) {
     if (!value || typeof value !== 'object') return;
-    if (guardedMods.some(({ name }) => name === value.mod)) {
-      replaced.add(value.mod);
-      value.mod = `${value.mod}-guarded`;
+    const node = value as LayoutNode;
+    if (guardedMods.some(({ name }) => name === node.mod)) {
+      replaced.add(node.mod);
+      node.mod = `${node.mod}-guarded`;
     }
-    Object.values(value).forEach(visit);
+    Object.values(node).forEach(visit);
   })(layout);
   for (const { name } of guardedMods)
     if (!replaced.has(name)) throw changed(`main layout (no ${name})`);
 
-  const sidebar = findNode(layout, 'sidebar');
-  const footer = sidebar?.children?.findIndex(
-    (node) => node.id === 'sidebar-footer',
-  );
-  if (footer === undefined || footer === -1)
+  const sidebar = findNode(layout, 'sidebar')?.children;
+  const footer =
+    sidebar?.findIndex((node) => node.id === 'sidebar-footer') ?? -1;
+  if (!sidebar || footer === -1)
     throw changed('main layout (no sidebar-footer)');
-  sidebar.children.splice(footer, 0, budgetBlock);
+  sidebar.splice(footer, 0, budgetBlock);
 
   layout.title = 'Herdr custom';
   layout.cloned_from = { name: 'main', version: herdrVersion() };
@@ -120,7 +135,7 @@ function guardLayout(herdrHome, outputDir) {
 
 const [herdrHome, outputDir] = process.argv.slice(2);
 if (!herdrHome || !outputDir) {
-  console.error('Usage: main-custom.mjs <herdr home> <output dir>');
+  console.error('Usage: main-custom.ts <herdr home> <output dir>');
   process.exit(1);
 }
 if (!existsSync(join(herdrHome, 'layouts/main.json'))) {

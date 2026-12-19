@@ -18,7 +18,7 @@ const xCells = axisCells(screen, 'x', 16);
 const yCells = axisCells(screen, 'y', 16);
 
 test('getGrid spreads leftover pixels over the middle cells', () => {
-  const cases = [
+  const cases: [Parameters<typeof getGrid>[0], ReturnType<typeof getGrid>][] = [
     [
       { sizeW: 27, sizeH: 26, hDivisions: 5, vDivisions: 5 },
       {

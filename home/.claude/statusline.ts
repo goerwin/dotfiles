@@ -8,22 +8,48 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join as joinPath } from 'node:path';
-import { cachedBudgets } from '../.local/bin/ai-budget.mjs';
-import { budgetsLine, colors, join, limitsLine } from '../.local/lib/usage.mjs';
+import { cachedBudgets, type Entry } from '../.local/bin/ai-budget.ts';
+import {
+  budgetsLine,
+  colors,
+  join,
+  type Limit,
+  type Line,
+  limitsLine,
+} from '../.local/lib/usage.ts';
+
+// What Claude Code sends on stdin, as far as this reads it.
+type Context = { used_percentage?: number; context_window_size?: number };
+type Window = { used_percentage?: number; resets_at?: number };
+type RateLimits = { five_hour?: Window; seven_day?: Window };
+type Input = {
+  workspace?: { current_dir?: string };
+  cwd?: string;
+  model?: { display_name?: string };
+  effort?: { level?: string };
+  context_window?: Context;
+  rate_limits?: RateLimits;
+};
 
 // The terminal's own colors for the first line.
-const ansiColors = { blue: 34, magenta: 35, cyan: 36, yellow: 33, green: 32 };
+const ansiColors: Record<string, number> = {
+  blue: 34,
+  magenta: 35,
+  cyan: 36,
+  yellow: 33,
+  green: 32,
+};
 
-function ansi(line) {
+function ansi(line: Line) {
   return line
     .map(({ text, color, bold }) => {
-      const codes = bold ? [1] : [];
+      const codes: (number | string)[] = bold ? [1] : [];
       if (color?.startsWith('#')) {
         const [r, g, b] = [1, 3, 5].map((i) =>
           Number.parseInt(color.slice(i, i + 2), 16),
         );
         codes.push(`38;2;${r};${g};${b}`);
-      } else if (ansiColors[color]) {
+      } else if (color && ansiColors[color]) {
         codes.push(ansiColors[color]);
       }
       return codes.length ? `\x1b[${codes.join(';')}m${text}\x1b[0m` : text;
@@ -34,7 +60,7 @@ function ansi(line) {
 // Context use, like "12% (300K)". used_percentage counts against the
 // auto-compact window when it's smaller than the model's, so that window is
 // shown as the size.
-export function contextLabel(context = {}, compactWindow) {
+export function contextLabel(context: Context = {}, compactWindow?: string) {
   const used = context.used_percentage;
   if (used == null) return '';
   let size = context.context_window_size;
@@ -55,8 +81,11 @@ export function contextLabel(context = {}, compactWindow) {
 // newest wins: a later reset, or the higher % within the same window (usage
 // only grows until it resets). That keeps an idle session's old numbers from
 // overwriting a busier session's.
-export function newestLimits(cached = {}, live = {}) {
-  const newest = (a, b) => {
+export function newestLimits(
+  cached: RateLimits = {},
+  live: RateLimits = {},
+): RateLimits {
+  const newest = (a?: Window, b?: Window) => {
     if (a == null) return b;
     if (b == null) return a;
     if ((b.resets_at ?? 0) !== (a.resets_at ?? 0)) {
@@ -64,8 +93,8 @@ export function newestLimits(cached = {}, live = {}) {
     }
     return (b.used_percentage ?? 0) >= (a.used_percentage ?? 0) ? b : a;
   };
-  const merged = {};
-  for (const window of ['five_hour', 'seven_day']) {
+  const merged: RateLimits = {};
+  for (const window of ['five_hour', 'seven_day'] as const) {
     const value = newest(cached[window], live[window]);
     if (value != null) merged[window] = value;
   }
@@ -73,12 +102,12 @@ export function newestLimits(cached = {}, live = {}) {
 }
 
 // The 5-hour and weekly limits to show. A window whose reset has passed is 0%.
-export function planLimits(limits, now = Date.now()) {
-  const shown = [];
+export function planLimits(limits: RateLimits, now = Date.now()) {
+  const shown: Limit[] = [];
   for (const [label, window] of [
     ['5h', limits.five_hour],
     ['wk', limits.seven_day],
-  ]) {
+  ] as const) {
     if (window?.used_percentage == null) continue;
     const reset = window.resets_at;
     shown.push(
@@ -87,7 +116,7 @@ export function planLimits(limits, now = Date.now()) {
         : {
             label,
             percent: Math.round(window.used_percentage),
-            resetsAt: reset,
+            resetsAt: reset ?? null,
           },
     );
   }
@@ -106,12 +135,24 @@ export function render({
   budgets = [],
   now = Date.now(),
   style,
+}: {
+  cwd: string;
+  home: string;
+  branch: string;
+  model?: string;
+  effort?: string | null;
+  context: string;
+  limits?: Limit[];
+  liveLimits?: boolean;
+  budgets?: Entry[];
+  now?: number;
+  style?: string;
 }) {
   const path =
     home && (cwd === home || cwd.startsWith(`${home}/`))
       ? `~${cwd.slice(home.length)}`
       : cwd;
-  const first = [{ text: path, color: 'blue' }];
+  const first: Line = [{ text: path, color: 'blue' }];
   if (branch) first.push({ text: `(${branch})`, color: 'magenta' });
   if (model) first.push({ text: model, color: 'cyan' });
   if (effort) first.push({ text: `(${effort})`, color: 'green' });
@@ -136,8 +177,8 @@ export function render({
 
 // The branch, or the commit when detached. Skips git's optional locks, so it
 // never waits on another git command.
-function gitBranch(cwd) {
-  const git = (...args) =>
+function gitBranch(cwd: string) {
+  const git = (...args: string[]) =>
     execFileSync('git', ['-C', cwd, ...args], {
       encoding: 'utf8',
       env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' },
@@ -155,7 +196,7 @@ function gitBranch(cwd) {
   }
 }
 
-function readJson(path) {
+function readJson(path: string): unknown {
   try {
     return JSON.parse(readFileSync(path, 'utf8'));
   } catch {
@@ -164,12 +205,12 @@ function readJson(path) {
 }
 
 // Merges the live limits into the shared cache and returns them.
-function cachedLimits(live, env) {
+function cachedLimits(live: RateLimits | undefined, env: NodeJS.ProcessEnv) {
   const file = joinPath(
     env.XDG_CACHE_HOME || joinPath(homedir(), '.cache'),
     'claude-statusline/rate-limits.json',
   );
-  const cached = readJson(file) ?? {};
+  const cached = (readJson(file) ?? {}) as RateLimits;
   const merged = newestLimits(cached, live ?? {});
   if (JSON.stringify(merged) !== JSON.stringify(cached)) {
     try {
@@ -185,7 +226,7 @@ function cachedLimits(live, env) {
 
 async function main() {
   const env = process.env;
-  let input = {};
+  let input: Input = {};
   try {
     let text = '';
     for await (const chunk of process.stdin) text += chunk;
@@ -200,10 +241,14 @@ async function main() {
   const effort =
     input.effort?.level ??
     (claude
-      ? readJson(joinPath(home, '.claude/settings.json'))?.effortLevel
+      ? (
+          readJson(joinPath(home, '.claude/settings.json')) as {
+            effortLevel?: string;
+          } | null
+        )?.effortLevel
       : null);
   const live = input.rate_limits;
-  let budgets = [];
+  let budgets: Entry[] = [];
   try {
     budgets = cachedBudgets();
   } catch {

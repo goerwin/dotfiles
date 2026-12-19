@@ -9,7 +9,7 @@ uses the individual team usage limit. GoCode uses the existing local
 `GOCODE_API_KEY` and `GOCODE_BASE_URL`. A provider without credentials exits
 with code 78.
 
-`ai-budget` is a small launcher for [`ai-budget.mjs`](ai-budget.mjs), which it
+`ai-budget` is a small launcher for [`ai-budget.ts`](ai-budget.ts), which it
 runs with fnm's default Node, since GUI apps don't have Node on their PATH.
 Credentials missing from the environment are read from an interactive zsh, for
 apps opened from the Dock. Its tests are in [`tests/`](tests) (`make test`).
@@ -34,10 +34,10 @@ export CURSOR_SESSION='…'
 ```
 
 [Herdr](../../.config/herdr-app/README.md#ai-usage) runs `ai-budget`, and the
-Claude Code and Codex status lines import `ai-budget.mjs`, so they share one
+Claude Code and Codex status lines import `ai-budget.ts`, so they share one
 cache and query each provider at most once a minute. Codex and Claude Code show
 `GoCode $366.49:46% • Grok Build $201:40%`, drawn by the same code
-([`~/.local/lib/usage.mjs`](../lib/usage.mjs)), along with the plan limits; Herdr
+([`~/.local/lib/usage.ts`](../lib/usage.ts)), along with the plan limits; Herdr
 shows one row per provider in its sidebar:
 
 - **Codex:** `make install` enables the experimental **Custom status line**

@@ -7,7 +7,7 @@ import { existsSync, realpathSync, rmSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
-import { createSandbox } from './sandbox.mjs';
+import { createSandbox, type Sandbox } from './sandbox.ts';
 
 const realHome = realpathSync(homedir());
 const outRoot = join(tmpdir(), 'goerwin-skills-e2e-sandbox-test');
@@ -16,12 +16,12 @@ const probes = [
   join(realHome, 'sandbox-probe.txt'),
   join(realpathSync(tmpdir()), 'sandbox-probe.txt'),
   join(realpathSync(tmpdir()), 'goerwin-skills-e2e', 'sandbox-probe.txt'),
-  `/private/tmp/claude-${process.getuid()}/sandbox-probe.txt`,
+  `/private/tmp/claude-${process.getuid?.()}/sandbox-probe.txt`,
 ];
-let sandbox;
+let sandbox: Sandbox;
 
 // Runs a shell command inside the sandbox, from the demo repo.
-function inside(script) {
+function inside(script: string) {
   const [cmd, args] = sandbox.wrap('/bin/zsh', ['-lc', script]);
   const result = spawnSync(cmd, args, {
     cwd: sandbox.repo,

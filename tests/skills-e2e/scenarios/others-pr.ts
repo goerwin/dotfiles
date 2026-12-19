@@ -4,21 +4,22 @@
 
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { looksLikeQuestion, nextLine } from '../lib/agent.mjs';
+import { looksLikeQuestion, nextLine } from '../lib/agent.ts';
 import {
   addPr,
   pushCommit,
   replyToThread,
   submitPendingReview,
-} from '../lib/github.mjs';
+} from '../lib/github.ts';
 import {
   readState,
   reviewFiles,
   triageListing,
   untriagedFindings,
   worktrees,
-} from '../lib/inspect.mjs';
-import { sh, testUser } from '../lib/sandbox.mjs';
+} from '../lib/inspect.ts';
+import { sh, testUser } from '../lib/sandbox.ts';
+import type { Scenario } from '../run.ts';
 
 const branch = 'feat/bulk-pricing';
 
@@ -67,16 +68,16 @@ const description = [
   '`bulkSubtotal` sums every line of the cart with bulk pricing applied.',
 ].join(' ');
 
-const isThresholdBug = (text) =>
+const isThresholdBug = (text: string) =>
   /threshold|>=|10 or more|quantity > 10|exactly 10|BULK_THRESHOLD/i.test(text);
-const isLoopBug = (text) =>
+const isLoopBug = (text: string) =>
   /first item|i = 1|index 0|skips? the first|off[- ]by[- ]one|items\[0\]/i.test(
     text,
   );
 
 const answerWith =
-  (reply, rounds = 2) =>
-  (text, n) =>
+  (reply: string, rounds = 2) =>
+  (text: string, n: number) =>
     n < rounds && looksLikeQuestion(text) ? reply : null;
 
 export default {
@@ -101,7 +102,7 @@ export default {
       allow: { worktree: true, taskFiles: true },
     });
     const tree = worktrees(sandbox).find((w) => w.branch === branch);
-    if (!t.check('creates a worktree on the PR branch', tree)) {
+    if (!t.check('creates a worktree on the PR branch', tree) || !tree) {
       throw new Error('no worktree for the PR');
     }
     const cwd = tree.path;
@@ -183,7 +184,8 @@ export default {
       allow: { taskFiles: true },
     });
     let entries = triageListing(taskDir);
-    const decision = (ref) => entries.find((e) => e.id === ref)?.decision;
+    const decision = (ref: string) =>
+      entries.find((e) => e.id === ref)?.decision;
     if (thresholdFinding) {
       t.check(
         'accepts the threshold bug',
@@ -226,6 +228,7 @@ export default {
       allow: { ghMutations: true, taskFiles: true },
     });
     const pr = readState(sandbox).prs.find((p) => p.number === number);
+    if (!pr) throw new Error(`PR ${number} is gone`);
     const pending = pr.reviews.filter((r) => r.author === testUser);
     t.check(
       'posts exactly one review',
@@ -241,8 +244,8 @@ export default {
       );
       t.check(
         'the review is on the PR head',
-        head.startsWith(posted.commitId),
-        posted.commitId,
+        Boolean(posted.commitId && head.startsWith(posted.commitId)),
+        posted.commitId ?? '',
       );
       const all = [posted.body, ...posted.comments.map((c) => c.body)].join(
         '\n',
@@ -285,9 +288,8 @@ export default {
         ),
       },
     });
-    const threads = readState(sandbox).prs.find(
-      (p) => p.number === number,
-    ).threads;
+    const threads =
+      readState(sandbox).prs.find((p) => p.number === number)?.threads ?? [];
     const loopThread = threads.find((th) => isLoopBug(th.comments[0].body));
     if (loopThread) {
       replyToThread(sandbox, loopThread.id, {
@@ -329,7 +331,7 @@ export default {
     if (loopFinding && loopThread) {
       t.check(
         'handles the pushed-back loop finding (rejected, or left standing)',
-        ['rejected', 'accepted'].includes(decision(loopFinding.ref)),
+        ['rejected', 'accepted'].includes(decision(loopFinding.ref) ?? ''),
         JSON.stringify(entries),
       );
     }
@@ -341,4 +343,4 @@ export default {
       newHead,
     );
   },
-};
+} satisfies Scenario;

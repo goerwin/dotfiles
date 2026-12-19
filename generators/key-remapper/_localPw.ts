@@ -3,7 +3,6 @@
  *  `make install` writes it to build/home and reads LOCAL_PW from the repo's .env.
  */
 
-// @ts-expect-error - process.env is not defined in the type definitions
 const LOCAL_PW: string | undefined = process.env.LOCAL_PW;
 
 function getKeyEventsFromLetter(letter: string) {

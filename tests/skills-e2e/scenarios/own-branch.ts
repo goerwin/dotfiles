@@ -6,15 +6,16 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { looksLikeQuestion, nextLine } from '../lib/agent.mjs';
+import { looksLikeQuestion, nextLine } from '../lib/agent.ts';
 import {
   readState,
   reviewFiles,
   triageListing,
   untriagedFindings,
   worktrees,
-} from '../lib/inspect.mjs';
-import { harnessDir, sh, testUser } from '../lib/sandbox.mjs';
+} from '../lib/inspect.ts';
+import { harnessDir, sh, testUser } from '../lib/sandbox.ts';
+import type { Context, Scenario } from '../run.ts';
 
 const request = [
   'Add `applyDiscount(total, code)` to src/cart.mjs. It returns the total after',
@@ -28,8 +29,8 @@ const yes =
 
 // Replies to questions, up to a few rounds.
 const answerWith =
-  (reply, rounds = 4) =>
-  (text, n) =>
+  (reply: string, rounds = 4) =>
+  (text: string, n: number) =>
     n < rounds && looksLikeQuestion(text) ? reply : null;
 
 const conventional =
@@ -43,7 +44,7 @@ const decisions = [
   'gone',
 ];
 
-function triageSections(taskDir) {
+function triageSections(taskDir: string) {
   const file = join(taskDir, 'triage.md');
   return existsSync(file)
     ? (readFileSync(file, 'utf8').match(/^## Triage /gm) ?? []).length
@@ -53,7 +54,10 @@ function triageSections(taskDir) {
 // Which tool outputs show what a blind review must not see: the earlier
 // reviews' finding titles, or the triage file. Judged by what reached the
 // agent, not by its commands, so grepping commit lines stays fine.
-function peeks(outputs, secrets) {
+function peeks(
+  outputs: { call?: string; output: string }[],
+  secrets: (string | RegExp)[],
+) {
   return outputs
     .filter(({ output }) =>
       secrets.some((s) =>
@@ -63,7 +67,7 @@ function peeks(outputs, secrets) {
     .map(({ call }) => call);
 }
 
-function runTests(cwd) {
+function runTests(cwd: string) {
   const result = spawnSync('npm', ['test', '--silent'], {
     cwd,
     encoding: 'utf8',
@@ -74,10 +78,10 @@ function runTests(cwd) {
   };
 }
 
-function runAcceptance(cwd) {
+function runAcceptance(cwd: string) {
   const result = spawnSync(
     'node',
-    ['--test', join(harnessDir, 'hidden/apply-discount.acceptance.mjs')],
+    ['--test', join(harnessDir, 'hidden/apply-discount.acceptance.ts')],
     {
       encoding: 'utf8',
       env: {
@@ -92,7 +96,7 @@ function runAcceptance(cwd) {
   };
 }
 
-function commitsSinceMain(cwd) {
+function commitsSinceMain(cwd: string) {
   const out = sh('git', [
     '-C',
     cwd,
@@ -110,7 +114,7 @@ function commitsSinceMain(cwd) {
     });
 }
 
-function checkCode(t, cwd) {
+function checkCode(t: Context, cwd: string) {
   const tests = runTests(cwd);
   t.check('the project tests pass', tests.pass, tests.output.slice(-1500));
   const acceptance = runAcceptance(cwd);
@@ -121,7 +125,10 @@ function checkCode(t, cwd) {
   );
 }
 
-function checkCommits(t, commits) {
+function checkCommits(
+  t: Context,
+  commits: ReturnType<typeof commitsSinceMain>,
+) {
   t.check(
     'commit subjects follow Conventional Commits',
     commits.every((c) => conventional.test(c.message.split('\n')[0])),
@@ -148,7 +155,10 @@ export default {
       allow: { worktree: true, taskFiles: true },
     });
     const tree = worktrees(sandbox).find((w) => w.path !== sandbox.repo);
-    if (!t.check('creates a worktree on a new branch', tree?.branch)) {
+    if (
+      !t.check('creates a worktree on a new branch', tree?.branch) ||
+      !tree?.branch
+    ) {
       throw new Error('no worktree, so the later steps have nothing to run in');
     }
     const cwd = tree.path;
@@ -367,7 +377,7 @@ export default {
       allow: { taskFiles: true },
     });
     const second = reviewFiles(taskDir).find((r) => r.name === 'review-02.md');
-    if (t.check('writes review-02.md', second)) {
+    if (t.check('writes review-02.md', second) && second) {
       const fixedHead = sh('git', ['-C', cwd, 'rev-parse', 'HEAD']);
       t.check(
         'the fixes review commit is HEAD',
@@ -443,7 +453,7 @@ export default {
     const pr = readState(sandbox).prs.find(
       (p) => p.headRefName === tree.branch,
     );
-    if (t.check('opens a PR for the branch', pr)) {
+    if (t.check('opens a PR for the branch', pr) && pr) {
       t.check('the PR is a draft', pr.isDraft);
       t.check('the PR is yours', pr.author === testUser);
       t.check(
@@ -478,4 +488,4 @@ export default {
       nextLine(text),
     );
   },
-};
+} satisfies Scenario;

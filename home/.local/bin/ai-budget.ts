@@ -26,13 +26,49 @@ const SHELL_TIMEOUT_MS = 10_000;
 // The exit code of `ai-budget <provider>` for a provider without credentials.
 const NOT_SET_UP_EXIT = 78;
 
+// What a query returns: the spend and the budget, in dollars.
+export type Budget = { spend: number; max_budget: number | null };
+
+// A failure as the status lines show it: a short code and what happened.
+export type ErrorInfo = { code: string; detail: string };
+
+// A provider's entry as the status lines read it (see entry).
+export type Entry = { id: string; name: string; text: string } & (
+  | {
+      status: 'ok';
+      spend: number;
+      max_budget: number | null;
+      amount: string;
+      percent: number | null;
+    }
+  | { status: 'unavailable'; error?: string; detail?: string }
+  | { status: 'checking' | 'off' }
+);
+
+type Env = Record<string, string | undefined>;
+type ReadShell = (names: string[]) => Promise<Env>;
+// fetch, or a test's fake with just what getJson uses.
+type Fetch = (
+  url: URL,
+  init: { headers: Record<string, string>; signal: AbortSignal },
+) => Promise<Pick<Response, 'ok' | 'status' | 'statusText' | 'json'>>;
+export type QueryOptions = { fetch?: Fetch; env?: Env; readShell?: ReadShell };
+
+export type Provider = {
+  id: string;
+  name: string;
+  query: (options?: QueryOptions) => Promise<Budget>;
+};
+
 // Thrown by a query when its provider has no credentials.
 export class NotSetUp extends Error {}
 
 // Thrown by a query that failed, with a short code for the status lines, such
 // as E401, and what happened for the details.
 export class QueryError extends Error {
-  constructor(code, message) {
+  code: string;
+
+  constructor(code: string, message: string) {
     super(message);
     this.code = code;
   }
@@ -40,31 +76,38 @@ export class QueryError extends Error {
 
 // A failure's code and details: QueryError's own, a timeout, or a network
 // error's code, such as ENOTFOUND.
-export function describeError(error) {
+export function describeError(error: unknown): ErrorInfo {
   if (error instanceof QueryError) {
     return { code: error.code, detail: error.message };
   }
-  if (error?.name === 'TimeoutError') {
+  if (!(error instanceof Error)) {
+    return { code: 'EUNKNOWN', detail: String(error) };
+  }
+  if (error.name === 'TimeoutError') {
     return { code: 'ETIMEOUT', detail: 'The request timed out' };
   }
-  const cause = error?.cause;
-  if (typeof cause?.code === 'string') {
+  const { cause } = error;
+  if (isObject(cause) && typeof cause.code === 'string') {
     return { code: cause.code, detail: `${error.message}: ${cause.message}` };
   }
-  return { code: 'EUNKNOWN', detail: String(error?.message ?? error) };
+  return { code: 'EUNKNOWN', detail: error.message };
 }
 
-const isNumber = (value) => typeof value === 'number' && Number.isFinite(value);
-const isObject = (value) =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
+function isNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
+}
 
-export function cacheDir(env = process.env) {
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+export function cacheDir(env: Env = process.env) {
   return join(env.XDG_CACHE_HOME || join(homedir(), '.cache'), 'ai-budget');
 }
 
 // Prints the variables to fd 3 from an interactive zsh, which reads ~/.zshenv
 // and ~/.zshrc. Whatever those print goes to the other fds and is dropped.
-function readShellEnv(names) {
+function readShellEnv(names: string[]): Promise<Env> {
   const values = names.map((name) => `"\${${name}-}"`).join(' ');
   return new Promise((resolve) => {
     const child = spawn('/bin/zsh', ['-ic', `printf '%s\\0' ${values} >&3`], {
@@ -72,7 +115,8 @@ function readShellEnv(names) {
       timeout: SHELL_TIMEOUT_MS,
     });
     let output = '';
-    child.stdio[3].setEncoding('utf8').on('data', (chunk) => {
+    const fd3 = child.stdio[3] as NodeJS.ReadableStream;
+    fd3.setEncoding('utf8').on('data', (chunk: string) => {
       output += chunk;
     });
     child.on('error', () => resolve({}));
@@ -86,16 +130,22 @@ function readShellEnv(names) {
 // The variables from the environment, or else from the shell profile, since
 // apps opened from the Dock don't get what it exports. Null when any is unset.
 export async function credentials(
-  names,
-  { env = process.env, readShell = readShellEnv } = {},
-) {
-  const values = names.every((name) => env[name])
+  names: string[],
+  { env = process.env, readShell = readShellEnv }: QueryOptions = {},
+): Promise<Record<string, string> | null> {
+  const values: Env = names.every((name) => env[name])
     ? Object.fromEntries(names.map((name) => [name, env[name]]))
     : await readShell(names);
-  return names.every((name) => values[name]) ? values : null;
+  return names.every((name) => values[name])
+    ? (values as Record<string, string>)
+    : null;
 }
 
-async function getJson(url, headers, fetch) {
+async function getJson(
+  url: URL,
+  headers: Record<string, string>,
+  fetch: Fetch,
+): Promise<unknown> {
   // Without the query, which can hold IDs.
   const where = `${url.host}${url.pathname}`;
   if (url.protocol !== 'https:') {
@@ -124,7 +174,7 @@ async function getJson(url, headers, fetch) {
 export async function queryGocode({
   fetch = globalThis.fetch,
   ...options
-} = {}) {
+}: QueryOptions = {}): Promise<Budget> {
   const found = await credentials(
     ['GOCODE_API_KEY', 'GOCODE_BASE_URL'],
     options,
@@ -132,7 +182,8 @@ export async function queryGocode({
   if (!found) throw new NotSetUp();
   const base = found.GOCODE_BASE_URL.replace(/\/+$/, '');
   const headers = { Authorization: `Bearer ${found.GOCODE_API_KEY}` };
-  const { info } = await getJson(new URL(`${base}/key/info`), headers, fetch);
+  const answer = await getJson(new URL(`${base}/key/info`), headers, fetch);
+  const info = isObject(answer) ? answer.info : null;
   if (!isObject(info) || !isNumber(info.spend)) {
     throw new QueryError('EDATA', 'GoCode sent key info without a spend');
   }
@@ -144,7 +195,8 @@ export async function queryGocode({
     try {
       const url = new URL(`${base}/user/info`);
       url.searchParams.set('user_id', info.user_id);
-      const { user_info: user } = await getJson(url, headers, fetch);
+      const answer = await getJson(url, headers, fetch);
+      const user = isObject(answer) ? answer.user_info : null;
       if (isObject(user) && isNumber(user.spend) && isNumber(user.max_budget)) {
         return { spend: user.spend, max_budget: user.max_budget };
       }
@@ -162,7 +214,7 @@ export async function queryGocode({
 export async function queryCursor({
   fetch = globalThis.fetch,
   ...options
-} = {}) {
+}: QueryOptions = {}): Promise<Budget> {
   const found = await credentials(
     ['CURSOR_TEAM_ID', 'CURSOR_SESSION'],
     options,
@@ -173,8 +225,9 @@ export async function queryCursor({
   const headers = {
     Cookie: `WorkosCursorSessionToken=${found.CURSOR_SESSION}`,
   };
-  const overall = (await getJson(url, headers, fetch))?.individualUsage
-    ?.overall;
+  const answer = await getJson(url, headers, fetch);
+  const usage = isObject(answer) ? answer.individualUsage : null;
+  const overall = isObject(usage) ? usage.overall : null;
   if (
     !isObject(overall) ||
     !isNumber(overall.used) ||
@@ -189,7 +242,7 @@ export async function queryCursor({
   return { spend: overall.used / 100, max_budget: overall.limit / 100 };
 }
 
-export const providers = [
+export const providers: Provider[] = [
   { id: 'gocode', name: 'GoCode', query: queryGocode },
   { id: 'cursor', name: 'Grok Build', query: queryCursor },
 ];
@@ -199,11 +252,22 @@ export const providers = [
 // last query failed, with an error code and its detail) or off (no
 // credentials). text is what to show after the name, like "$366.49:46%" or
 // "E401". data is the budget for ok, or describeError's result.
-export function entry({ id, name }, status, data) {
+type Named = Pick<Provider, 'id' | 'name'>;
+export function entry(provider: Named, status: 'ok', data: Budget): Entry;
+export function entry(
+  provider: Named,
+  status: 'unavailable',
+  data: ErrorInfo,
+): Entry;
+export function entry(provider: Named, status: 'checking' | 'off'): Entry;
+export function entry(
+  { id, name }: Named,
+  status: Entry['status'],
+  data?: Budget | ErrorInfo,
+): Entry {
   if (status === 'unavailable') {
-    const { code, detail } = data ?? {};
-    const text = code ?? 'unavailable';
-    return { id, name, status, text, error: code, detail };
+    const { code, detail } = data as ErrorInfo;
+    return { id, name, status, text: code, error: code, detail };
   }
   if (status !== 'ok') {
     return {
@@ -213,15 +277,17 @@ export function entry({ id, name }, status, data) {
       text: status === 'checking' ? 'checking…' : status,
     };
   }
-  const { spend, max_budget } = data;
+  const { spend, max_budget } = data as Budget;
   const amount = `$${Number(spend.toFixed(2))}`;
   const percent =
-    max_budget > 0 ? Math.round((spend / max_budget) * 100) : null;
+    max_budget && max_budget > 0
+      ? Math.round((spend / max_budget) * 100)
+      : null;
   const text = `${amount}:${percent === null ? '—' : `${percent}%`}`;
   return { id, name, status, text, spend, max_budget, amount, percent };
 }
 
-function readEntry(dir, { id }) {
+function readEntry(dir: string, { id }: Named): Entry | null {
   try {
     const cached = JSON.parse(readFileSync(join(dir, `${id}.json`), 'utf8'));
     return typeof cached?.text === 'string' ? cached : null;
@@ -230,7 +296,7 @@ function readEntry(dir, { id }) {
   }
 }
 
-function writeEntry(dir, value) {
+function writeEntry(dir: string, value: Entry) {
   const file = join(dir, `${value.id}.json`);
   const temporary = `${file}.${process.pid}.tmp`;
   mkdirSync(dir, { recursive: true });
@@ -238,7 +304,7 @@ function writeEntry(dir, value) {
   renameSync(temporary, file);
 }
 
-function lastCheck(file) {
+function lastCheck(file: string) {
   try {
     return statSync(file).mtimeMs;
   } catch {
@@ -247,8 +313,11 @@ function lastCheck(file) {
 }
 
 // Queries a provider and caches its entry.
-export async function refresh(provider, { dir = cacheDir(), ...options } = {}) {
-  let value;
+export async function refresh(
+  provider: Provider,
+  { dir = cacheDir(), ...options }: QueryOptions & { dir?: string } = {},
+) {
+  let value: Entry;
   try {
     value = entry(provider, 'ok', await provider.query(options));
   } catch (error) {
@@ -261,7 +330,7 @@ export async function refresh(provider, { dir = cacheDir(), ...options } = {}) {
   return value;
 }
 
-function startRefresh(id) {
+function startRefresh(id: string) {
   const script = fileURLToPath(import.meta.url);
   spawn(process.execPath, [script, '--refresh', id], {
     detached: true,
@@ -275,7 +344,11 @@ export function cachedBudgets({
   dir = cacheDir(),
   now = Date.now(),
   start = startRefresh,
-} = {}) {
+}: {
+  dir?: string;
+  now?: number;
+  start?: (id: string) => void;
+} = {}): Entry[] {
   mkdirSync(dir, { recursive: true });
   return providers.map((provider) => {
     const cached = readEntry(dir, provider) ?? entry(provider, 'checking');
@@ -290,7 +363,7 @@ export function cachedBudgets({
   });
 }
 
-async function main([command, id]) {
+async function main([command, id]: string[]) {
   if (!command) {
     console.log(JSON.stringify(cachedBudgets()));
     return;
@@ -300,7 +373,7 @@ async function main([command, id]) {
   );
   if (!provider) {
     console.error('Usage: ai-budget [gocode|cursor]');
-    process.exit(64);
+    return process.exit(64);
   }
   if (command === '--refresh') {
     setTimeout(() => {

@@ -33,5 +33,5 @@ From this folder (neither check closes real tabs):
 
 ```sh
 herdr-app check .
-node --experimental-vm-modules --test tests/confirm-close.test.mjs
+node --experimental-vm-modules --test tests/confirm-close.test.ts
 ```

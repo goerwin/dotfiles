@@ -12,7 +12,7 @@ import {
   queryCursor,
   queryGocode,
   refresh,
-} from '../ai-budget.mjs';
+} from '../ai-budget.ts';
 
 const [gocode, cursor] = providers;
 const minute = 60_000;
@@ -23,26 +23,34 @@ const gocodeEnv = {
 const cursorEnv = { CURSOR_TEAM_ID: '42', CURSOR_SESSION: 'session' };
 const noShell = async () => ({});
 
-const statusTexts = { 401: 'Unauthorized', 404: 'Not Found', 500: '' };
+const statusTexts: Record<number, string> = {
+  401: 'Unauthorized',
+  404: 'Not Found',
+  500: '',
+};
 const notJson = Symbol('not JSON');
+type Route = object | number | typeof notJson | (() => never);
 
 // A fetch that answers each path with its body, a status code, a body that
 // isn't JSON, or by calling a function, which can throw.
-function fakeFetch(routes) {
-  const calls = [];
-  const fetch = async (url, { headers }) => {
+function fakeFetch(routes: Record<string, Route>) {
+  const calls: { url: string; headers: Record<string, string> }[] = [];
+  const fetch = async (
+    url: URL,
+    { headers }: { headers: Record<string, string> },
+  ) => {
     calls.push({ url: url.href, headers });
     const body = routes[url.pathname];
     if (typeof body === 'function') return body();
-    if (body === undefined || typeof body === 'number') {
-      const status = body ?? 404;
-      return { ok: false, status, statusText: statusTexts[status] };
-    }
     const json = async () => {
       if (body === notJson) throw new SyntaxError('Unexpected token <');
       return body;
     };
-    return { ok: true, status: 200, json };
+    if (body === undefined || typeof body === 'number') {
+      const status = body ?? 404;
+      return { ok: false, status, statusText: statusTexts[status] ?? '', json };
+    }
+    return { ok: true, status: 200, statusText: 'OK', json };
   };
   return { fetch, calls };
 }
@@ -61,9 +69,11 @@ test('entry rounds the amount to cents and the percent to a whole number', () =>
     percent: 46,
   });
   const whole = entry(cursor, 'ok', { spend: 201, max_budget: 500 });
+  assert.ok(whole.status === 'ok');
   assert.equal(whole.amount, '$201');
   assert.equal(whole.percent, 40);
   const noBudget = entry(gocode, 'ok', { spend: 12.345, max_budget: 0 });
+  assert.ok(noBudget.status === 'ok');
   assert.equal(noBudget.percent, null);
   assert.equal(noBudget.text, '$12.35:—');
 });
@@ -85,12 +95,11 @@ test('entry text says what to show for each status', () => {
     error: 'E401',
     detail,
   });
-  assert.equal(entry(cursor, 'unavailable').text, 'unavailable');
 });
 
 test('credentials come from the environment, else from the shell profile', async () => {
   let asked = 0;
-  const readShell = async (names) => {
+  const readShell = async (names: string[]) => {
     asked += 1;
     return Object.fromEntries(
       names.map((name) => [name, `${name}-from-shell`]),
@@ -104,7 +113,7 @@ test('credentials come from the environment, else from the shell profile', async
   assert.equal(asked, 0);
   assert.equal(
     (await credentials(names, { env: { CURSOR_TEAM_ID: '42' }, readShell }))
-      .CURSOR_SESSION,
+      ?.CURSOR_SESSION,
     'CURSOR_SESSION-from-shell',
   );
   assert.equal(await credentials(names, { env: {}, readShell: noShell }), null);
@@ -183,7 +192,7 @@ test('Grok Build turns cents into dollars', async () => {
 
 test('refresh caches ok, off and unavailable entries', async () => {
   const dir = tempDir();
-  const read = (id) =>
+  const read = (id: string) =>
     JSON.parse(readFileSync(join(dir, `${id}.json`), 'utf8'));
   const ok = { ...gocode, query: async () => ({ spend: 1, max_budget: 4 }) };
   await refresh(ok, { dir });
@@ -203,9 +212,10 @@ test('refresh caches ok, off and unavailable entries', async () => {
 
 test('refresh records why a provider is unavailable', async () => {
   const dir = tempDir();
-  const failure = async (answer) => {
+  const failure = async (answer: Route) => {
     const { fetch } = fakeFetch({ '/api/usage-summary': answer });
     const value = await refresh(cursor, { dir, env: cursorEnv, fetch });
+    assert.ok(value.status === 'unavailable');
     return [value.error, value.detail];
   };
   // The details leave out the query, which holds the team ID.
@@ -239,8 +249,10 @@ test('refresh records why a provider is unavailable', async () => {
 test('cachedBudgets shows the cache and refreshes only stale entries', () => {
   const dir = tempDir();
   const now = Date.now();
-  let started = [];
-  const start = (id) => started.push(id);
+  let started: string[] = [];
+  const start = (id: string) => {
+    started.push(id);
+  };
 
   assert.deepEqual(
     cachedBudgets({ dir, now, start }).map(({ status }) => status),

@@ -5,13 +5,13 @@ import { spawnSync } from 'node:child_process';
 import { rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
-import { addPr, addThread, setChecks } from '../lib/github.mjs';
-import { readJsonLines, readState, worktrees } from '../lib/inspect.mjs';
-import { createSandbox, sh } from '../lib/sandbox.mjs';
+import { addPr, addThread, setChecks } from '../lib/github.ts';
+import { readJsonLines, readState, worktrees } from '../lib/inspect.ts';
+import { createSandbox, type Sandbox, sh } from '../lib/sandbox.ts';
 
-let sandbox;
+let sandbox: Sandbox;
 
-function gh(args, cwd = sandbox.repo) {
+function gh(args: string[], cwd = sandbox.repo) {
   const result = spawnSync('gh', args, {
     cwd,
     env: sandbox.env,
@@ -80,7 +80,8 @@ test("wt opens someone else's PR, and gh finds it from the worktree", () => {
 
 test('pending reviews: lines outside the diff fail, one pending review per user', () => {
   const pr = readState(sandbox).prs.find((p) => p.headRefName === 'feat/total');
-  const payload = (line) => {
+  assert.ok(pr);
+  const payload = (line: number) => {
     const file = join(sandbox.root, `review-${line}.json`);
     writeFileSync(
       file,
@@ -119,7 +120,7 @@ test('pending reviews: lines outside the diff fail, one pending review per user'
 });
 
 test('your PR: create needs a push, then threads, replies, and checks work', () => {
-  const git = (...args) => sh('git', ['-C', sandbox.repo, ...args]);
+  const git = (...args: string[]) => sh('git', ['-C', sandbox.repo, ...args]);
   git('checkout', '-q', '-b', 'feat/mine');
   writeFileSync(join(sandbox.repo, 'NOTES.md'), 'notes\n');
   git('add', 'NOTES.md');
@@ -191,8 +192,8 @@ test('your PR: create needs a push, then threads, replies, and checks work', () 
   ]);
   assert.equal(reply.code, 0, reply.err);
   assert.equal(
-    readState(sandbox).prs.find((p) => p.number === number).threads[0]
-      .comments[1].body,
+    readState(sandbox).prs.find((p) => p.number === number)?.threads[0]
+      ?.comments[1]?.body,
     'Fixed',
   );
 
@@ -206,7 +207,7 @@ test('your PR: create needs a push, then threads, replies, and checks work', () 
   ]);
   const checks = gh(['pr', 'checks']);
   assert.equal(checks.code, 1);
-  const runId = checks.out.match(/runs\/(\d+)/)[1];
+  const runId = checks.out.match(/runs\/(\d+)/)?.[1] ?? '';
   assert.match(
     gh(['run', 'view', runId, '--log-failed']).out,
     /expected 3 to equal 4/,
@@ -217,5 +218,5 @@ test('unknown commands fail loudly and are logged', () => {
   const result = gh(['issue', 'list']);
   assert.equal(result.code, 1);
   assert.match(result.err, /UNSUPPORTED/);
-  assert.equal(readJsonLines(sandbox.logPath).at(-1).exitCode, 1);
+  assert.equal(readJsonLines(sandbox.logPath).at(-1)?.exitCode, 1);
 });

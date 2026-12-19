@@ -1,0 +1,32 @@
+// Type check only (`make lint`): Node runs these .ts files directly by
+// stripping their types, so they use only syntax it can strip (no enums or
+// namespaces) and import each other with the .ts extension.
+{
+  "compilerOptions": {
+    "target": "esnext",
+    "lib": ["esnext"],
+    "module": "nodenext",
+    "strict": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
+    "types": ["node"]
+  },
+  // Globs skip dot folders, so the ones in home/ are named.
+  "include": [
+    "bin",
+    "generators",
+    "home/.claude/**/*.ts",
+    "home/.codex/**/*.ts",
+    "home/.config/**/tests/*.ts",
+    "home/.local/**/*.ts",
+    "lib",
+    "tests"
+  ],
+  // These need the Hammerspoon 2 app's types: generators/hammerspoon has its own config.
+  "exclude": [
+    "generators/hammerspoon/main.ts",
+    "generators/hammerspoon/window-mode.ts"
+  ]
+}

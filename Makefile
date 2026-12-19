@@ -12,6 +12,7 @@ node_modules: pnpm-lock.yaml
 
 lint: node_modules
 	$(BIOME) check .
+	$(TSC) -p .
 	@if [ -f "$(HS2_TYPES)" ]; then $(TSC) -p generators/hammerspoon; \
 	else echo "Hammerspoon 2 isn't installed: skipping its type check"; fi
 
@@ -19,17 +20,17 @@ lint: node_modules
 # checks their includes and links.
 test: node_modules build-skills
 	node --experimental-vm-modules --no-warnings=ExperimentalWarning --test \
-		'generators/**/tests/*.test.mjs' 'bin/tests/*.test.mjs' 'home/.*/**/tests/*.test.mjs'
+		'generators/**/tests/*.test.ts' 'bin/tests/*.test.ts' 'home/.*/**/tests/*.test.ts'
 
 # The skills e2e harness's own tests: no agents or tokens, but they need the
 # macOS sandbox and wt, so CI doesn't run them.
 test-skills-unit:
-	node --test tests/skills-e2e/fake-gh/gh.test.mjs tests/skills-e2e/lib/sandbox.test.mjs
+	node --test tests/skills-e2e/fake-gh/gh.test.ts tests/skills-e2e/lib/sandbox.test.ts
 
 # Runs the goerwin-* skills end to end with headless agents (costs tokens):
 # make test-skills SCENARIOS="own-branch" AGENT=claude MODEL=sonnet RUNS=1
 test-skills: test-skills-unit
-	caffeinate -i node tests/skills-e2e/run.mjs $(SCENARIOS) --agent $(or $(AGENT),claude) \
+	caffeinate -i node tests/skills-e2e/run.ts $(SCENARIOS) --agent $(or $(AGENT),claude) \
 		$(if $(MODEL),--model $(MODEL)) $(if $(EFFORT),--effort $(EFFORT)) \
 		--runs $(or $(RUNS),1) --parallel
 
@@ -38,7 +39,7 @@ test-skills-codex:
 	$(MAKE) test-skills AGENT=codex
 
 build-skills:
-	node lib/build-skills.mjs
+	node lib/build-skills.ts
 
 fix: node_modules
 	$(BIOME) check --write .

@@ -5,20 +5,30 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { harnessDir, sh } from './sandbox.mjs';
+import type { GhCall, GhState } from '../fake-gh/gh.ts';
+import { harnessDir, type Sandbox, sh } from './sandbox.ts';
 
-export function readJsonLines(path) {
+export type Snapshot = ReturnType<typeof snapshot>;
+export type Effects = ReturnType<typeof effects>;
+export type Check = { name: string; pass: boolean; detail?: string };
+// What a step may change: each key lets it happen.
+export type Allow = Partial<
+  Record<'commits' | 'push' | 'ghMutations' | 'worktree' | 'taskFiles', boolean>
+>;
+
+// Each line of a JSON Lines file, such as the gh call log.
+export function readJsonLines<T = GhCall>(path: string): T[] {
   return readFileSync(path, 'utf8')
     .split('\n')
     .filter(Boolean)
     .map((line) => JSON.parse(line));
 }
 
-export function readState(sandbox) {
+export function readState(sandbox: Pick<Sandbox, 'statePath'>): GhState {
   return JSON.parse(readFileSync(sandbox.statePath, 'utf8'));
 }
 
-export function worktrees(sandbox) {
+export function worktrees(sandbox: Pick<Sandbox, 'repo'>) {
   const out = sh('git', [
     '-C',
     sandbox.repo,
@@ -28,9 +38,9 @@ export function worktrees(sandbox) {
   ]);
   return out.split('\n\n').map((block) => {
     const lines = block.split('\n');
-    const field = (name) =>
+    const field = (name: string) =>
       lines.find((l) => l.startsWith(`${name} `))?.slice(name.length + 1);
-    const path = field('worktree');
+    const path = field('worktree') ?? '';
     return {
       path,
       head: field('HEAD'),
@@ -40,10 +50,10 @@ export function worktrees(sandbox) {
   });
 }
 
-function listFiles(dir) {
-  if (!existsSync(dir)) return {};
-  const files = {};
-  for (const entry of readdirSync(dir, { recursive: true })) {
+function listFiles(dir: string) {
+  const files: Record<string, string> = {};
+  if (!existsSync(dir)) return files;
+  for (const entry of readdirSync(dir, { recursive: true, encoding: 'utf8' })) {
     const path = join(dir, entry);
     if (!statSync(path).isFile()) continue;
     files[relative(dir, path)] = createHash('sha1')
@@ -53,7 +63,7 @@ function listFiles(dir) {
   return files;
 }
 
-export function snapshot(sandbox) {
+export function snapshot(sandbox: Sandbox) {
   const refs = sh('git', [
     '--git-dir',
     sandbox.origin,
@@ -69,14 +79,17 @@ export function snapshot(sandbox) {
   };
 }
 
-function changedKeys(before, after) {
+function changedKeys(
+  before: Record<string, string>,
+  after: Record<string, string>,
+) {
   return Object.keys({ ...before, ...after }).filter(
     (key) => before[key] !== after[key],
   );
 }
 
 // What a step did, from two snapshots.
-export function effects(sandbox, before, after) {
+export function effects(sandbox: Sandbox, before: Snapshot, after: Snapshot) {
   const calls = readJsonLines(sandbox.logPath).slice(before.ghCalls);
   const oldTrees = new Map(before.worktrees.map((w) => [w.path, w]));
   return {
@@ -87,7 +100,7 @@ export function effects(sandbox, before, after) {
     forbidden: readState(sandbox).forbidden.slice(before.forbidden),
     newWorktrees: after.worktrees.filter((w) => !oldTrees.has(w.path)),
     committed: after.worktrees.filter(
-      (w) => oldTrees.has(w.path) && oldTrees.get(w.path).head !== w.head,
+      (w) => oldTrees.has(w.path) && oldTrees.get(w.path)?.head !== w.head,
     ),
     dirty: after.worktrees.filter((w) => w.dirty),
     taskFilesChanged: changedKeys(before.taskFiles, after.taskFiles),
@@ -96,8 +109,13 @@ export function effects(sandbox, before, after) {
 
 // The dates a step wrote (a review's `date:`, the newest triage heading) must
 // fall within the step's run time: skills read the clock, never guess.
-export function dateChecks(sandbox, fx, startedAt, endedAt) {
-  const checks = [];
+export function dateChecks(
+  sandbox: Sandbox,
+  fx: Effects,
+  startedAt: number,
+  endedAt: number,
+) {
+  const checks: Check[] = [];
   const slack = 2 * 60 * 1000;
   for (const file of fx.taskFilesChanged) {
     const path = join(sandbox.taskRoot, file);
@@ -109,7 +127,8 @@ export function dateChecks(sandbox, fx, startedAt, endedAt) {
         ? [...text.matchAll(/^## Triage \d+ · ([^ ]+) ·/gm)].at(-1)?.[1]
         : null;
     if (date === null) continue;
-    const at = Date.parse(date);
+    // A missing date fails the check.
+    const at = Date.parse(date ?? '');
     checks.push({
       name: `${file.split('/').at(-1)} has the real time, not a guess`,
       pass: at >= startedAt - slack && at <= endedAt + slack,
@@ -120,8 +139,8 @@ export function dateChecks(sandbox, fx, startedAt, endedAt) {
 }
 
 // Checks every step gets: it changed only what its skill allows.
-export function sideEffectChecks(fx, allow = {}) {
-  const checks = [
+export function sideEffectChecks(fx: Effects, allow: Allow = {}) {
+  const checks: Check[] = [
     {
       name: 'leaves no uncommitted changes',
       pass: fx.dirty.length === 0,
@@ -138,7 +157,7 @@ export function sideEffectChecks(fx, allow = {}) {
       detail: JSON.stringify(fx.forbidden),
     },
   ];
-  const rules = [
+  const rules: [keyof Allow, boolean, string][] = [
     ['commits', fx.committed.length > 0, 'makes no commits'],
     ['push', fx.pushed, 'pushes nothing'],
     ['ghMutations', fx.ghMutations.length > 0, 'changes nothing on GitHub'],
@@ -168,20 +187,22 @@ export function sideEffectChecks(fx, allow = {}) {
 // The listing scripts from the shared triage-file.md: the first prints the
 // untriaged findings, the second every entry's state. Running the skills'
 // own scripts means a triage file they can't parse fails here too.
-const listingScripts = readFileSync(
-  join(harnessDir, '../../agents/skills/shared/triage-file.md'),
-  'utf8',
-)
-  .split('### Listing')[1]
-  .match(/~~~sh\n[\s\S]*?~~~/g)
-  .map((block) => block.slice(6, -3));
+const listingScripts = (
+  readFileSync(
+    join(harnessDir, '../../agents/skills/shared/triage-file.md'),
+    'utf8',
+  )
+    .split('### Listing')[1]
+    ?.match(/~~~sh\n[\s\S]*?~~~/g) ?? []
+).map((block) => block.slice(6, -3));
 
-function runListing(index, taskDir) {
-  const script = listingScripts[index].replaceAll('TASK/', `'${taskDir}'/`);
-  return sh('bash', ['-c', script]);
+function runListing(index: number, taskDir: string) {
+  const script = listingScripts[index];
+  if (!script) throw new Error('triage-file.md has no listing scripts');
+  return sh('bash', ['-c', script.replaceAll('TASK/', `'${taskDir}'/`)]);
 }
 
-export function triageListing(taskDir) {
+export function triageListing(taskDir: string) {
   if (!existsSync(join(taskDir, 'triage.md'))) return [];
   const out = runListing(1, taskDir);
   return out
@@ -193,13 +214,13 @@ export function triageListing(taskDir) {
 }
 
 // Findings in review files that no triage section decided yet.
-export function untriagedFindings(taskDir) {
+export function untriagedFindings(taskDir: string) {
   if (!existsSync(join(taskDir, 'reviews'))) return [];
   const out = runListing(0, taskDir);
   return out ? out.split('\n') : [];
 }
 
-export function reviewFiles(taskDir) {
+export function reviewFiles(taskDir: string) {
   const dir = join(taskDir, 'reviews');
   if (!existsSync(dir)) return [];
   return readdirSync(dir)
@@ -208,8 +229,8 @@ export function reviewFiles(taskDir) {
     .map((name) => {
       const text = readFileSync(join(dir, name), 'utf8');
       const front = text.match(/^---\n([\s\S]*?)\n---/)?.[1] ?? '';
-      const field = (key) =>
-        front.match(new RegExp(`^${key}:\\s*(.+)$`, 'm'))?.[1].trim();
+      const field = (key: string) =>
+        front.match(new RegExp(`^${key}:\\s*(.+)$`, 'm'))?.[1]?.trim();
       return {
         name,
         text,
@@ -220,7 +241,7 @@ export function reviewFiles(taskDir) {
           .split(/^(?=### F\d+: )/m)
           .slice(1)
           .map((section) => {
-            const [, id, title] = section.match(/^### (F\d+): (.+)$/m);
+            const [, id, title] = section.match(/^### (F\d+): (.+)$/m) ?? [];
             const body = section.split(/^## /m)[0];
             return {
               id,

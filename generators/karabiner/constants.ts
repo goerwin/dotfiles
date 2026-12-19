@@ -3,7 +3,6 @@
  * reusable condition arrays, and env-derived values.
  */
 
-// @ts-expect-error - process.env is not defined in the type definitions
 export const LOCAL_PW = process.env.LOCAL_PW;
 
 export const F18_IS_DOWN = 'f18isDown';

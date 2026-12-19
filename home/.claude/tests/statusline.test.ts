@@ -6,11 +6,11 @@ import {
   newestLimits,
   planLimits,
   render,
-} from '../statusline.mjs';
+} from '../statusline.ts';
 
 const now = Date.UTC(2026, 11, 19);
-const inSeconds = (seconds) => now / 1000 + seconds;
-const plain = (text) => stripVTControlCharacters(text);
+const inSeconds = (seconds: number) => now / 1000 + seconds;
+const plain = (text: string) => stripVTControlCharacters(text);
 
 test('contextLabel shows the auto-compact window when it is smaller', () => {
   const context = { used_percentage: 12.4, context_window_size: 1_000_000 };
@@ -71,7 +71,9 @@ test('render puts usage and budgets on their own lines', () => {
         ...base,
         limits: [{ label: '5h', percent: 34, resetsAt: inSeconds(600) }],
         liveLimits: false,
-        budgets: [{ name: 'GoCode', status: 'unavailable', text: 'E401' }],
+        budgets: [
+          { id: 'gocode', name: 'GoCode', status: 'unavailable', text: 'E401' },
+        ],
       }),
     ),
     '~/Projects/app (main) Opus (high) 12% (300K)\n5h:34% (10m) (cached)\nGoCode E401',

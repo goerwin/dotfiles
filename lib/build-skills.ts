@@ -4,7 +4,7 @@
 // `[Include: name.md#heading](../shared/name.md#heading)` with just that
 // heading's section. Links resolve from the including file's folder and
 // anchors use GitHub's heading slugs, so the lines also work as links on
-// GitHub. `node lib/build-skills.mjs DIR` builds into DIR instead of build/.
+// GitHub. `node lib/build-skills.ts DIR` builds into DIR instead of build/.
 
 import {
   mkdirSync,
@@ -28,15 +28,15 @@ const outputDir = join(buildDir, 'skills');
 const agentsFile = join(root, 'agents/AGENTS.md');
 const includePattern = /^\[Include: ([^\]]+)\]\(([^)]+)\)$/gm;
 
-function listFiles(dir) {
+function listFiles(dir: string) {
   return readdirSync(dir, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile() && entry.name !== '.DS_Store')
     .map((entry) => relative(dir, join(entry.parentPath, entry.name)));
 }
 
 // Marks the lines inside fenced code blocks, whose `#` lines aren't headings.
-function fencedLines(lines) {
-  let fence = null;
+function fencedLines(lines: string[]) {
+  let fence: string | null = null;
   return lines.map((line) => {
     const marker = line.match(/^\s*(`{3,}|~{3,})/)?.[1];
     if (!fence) {
@@ -50,7 +50,7 @@ function fencedLines(lines) {
   });
 }
 
-function slug(heading) {
+function slug(heading: string) {
   return heading
     .trim()
     .toLowerCase()
@@ -60,7 +60,7 @@ function slug(heading) {
 
 // Returns the anchored heading's line and everything until the next heading
 // of the same or higher level.
-function section(text, name, anchor) {
+function section(text: string, name: string, anchor: string) {
   const lines = text.split('\n');
   const fenced = fencedLines(lines);
   const start = lines.findIndex(
@@ -68,7 +68,7 @@ function section(text, name, anchor) {
       !fenced[index] && slug(line.match(/^#+ (.*)$/)?.[1] ?? '') === anchor,
   );
   if (start === -1) throw new Error(`${name} has no "#${anchor}" heading`);
-  const level = lines[start].indexOf(' ');
+  const level = (lines[start] ?? '').indexOf(' ');
   const end = lines.findIndex(
     (line, index) =>
       index > start &&
@@ -83,14 +83,16 @@ function section(text, name, anchor) {
 
 // Fails when a `](#anchor)` link points to no heading in the built skill,
 // since a skill may include only part of a shared file.
-function checkLinks(text, skill) {
+function checkLinks(text: string, skill: string) {
   const lines = text.split('\n');
   const fenced = fencedLines(lines);
   const prose = lines.filter((_, index) => !fenced[index]);
   const headings = prose.map((line) => line.match(/^#+ (.*)$/)?.[1]);
-  const anchors = new Set(headings.filter(Boolean).map(slug));
+  const anchors = new Set(
+    headings.filter((heading) => heading !== undefined).map(slug),
+  );
   for (const [, anchor] of prose.join('\n').matchAll(/\]\(#([^)]+)\)/g)) {
-    if (!anchors.has(anchor)) {
+    if (!anchor || !anchors.has(anchor)) {
       throw new Error(`${skill} links to "#${anchor}", which it doesn't have`);
     }
   }
@@ -98,10 +100,10 @@ function checkLinks(text, skill) {
 
 // Puts exactly one blank line around each heading and collapses repeated
 // blank lines, leaving fenced code blocks as they are.
-function tidy(text) {
+function tidy(text: string) {
   const lines = text.split('\n');
   const fenced = fencedLines(lines);
-  const output = [];
+  const output: string[] = [];
   for (const [index, line] of lines.entries()) {
     const heading = !fenced[index] && /^#+ /.test(line);
     if (!fenced[index] && line.trim() === '' && output.at(-1) === '') continue;
@@ -112,9 +114,9 @@ function tidy(text) {
   return `${output.join('\n').trim()}\n`;
 }
 
-function render(text, dir) {
-  return text.replace(includePattern, (_, label, link) => {
-    const [path, anchor] = link.split('#');
+function render(text: string, dir: string) {
+  return text.replace(includePattern, (_, label: string, link: string) => {
+    const [path = '', anchor] = link.split('#');
     const name = basename(path);
     if (label !== (anchor ? `${name}#${anchor}` : name)) {
       throw new Error(`"${label}" doesn't match its link ${link}`);

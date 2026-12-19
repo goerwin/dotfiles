@@ -5,7 +5,10 @@
 // write only in the run's folder and read nothing in the real home but the
 // tools they need.
 
-import { execFileSync } from 'node:child_process';
+import {
+  type ExecFileSyncOptionsWithStringEncoding,
+  execFileSync,
+} from 'node:child_process';
 import {
   chmodSync,
   cpSync,
@@ -28,7 +31,11 @@ export const pluginName = 'gw';
 export const codexPrefix = 'gwtest-';
 export const testUser = 'tester';
 
-export function sh(cmd, args, options = {}) {
+export type Agent = 'claude' | 'codex';
+export type Sandbox = ReturnType<typeof createSandbox>;
+type ShOptions = Omit<ExecFileSyncOptionsWithStringEncoding, 'encoding'>;
+
+export function sh(cmd: string, args: string[], options: ShOptions = {}) {
   return execFileSync(cmd, args, {
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -38,24 +45,24 @@ export function sh(cmd, args, options = {}) {
 
 // Builds the skills once per harness run into a folder of its own, so every
 // sandbox in it tests the same working copy and parallel runs don't race.
-let builtSkills;
+let builtSkills: string | undefined;
 function buildSkills() {
   if (!builtSkills) {
     const dir = mkdtempSync(join(tmpdir(), 'goerwin-skills-build-'));
     process.on('exit', () => rmSync(dir, { recursive: true, force: true }));
-    sh('node', [join(dotfilesDir, 'lib/build-skills.mjs'), dir]);
+    sh('node', [join(dotfilesDir, 'lib/build-skills.ts'), dir]);
     builtSkills = join(dir, 'skills');
   }
   return builtSkills;
 }
 
-const quote = (path) => JSON.stringify(path);
+const quote = (path: string) => JSON.stringify(path);
 
 // Where the tools the agents call are installed, resolved past version
 // manager shims, so PATH can point at them directly and the sandbox can let
 // the agent read them even when they live in the home folder.
-function toolDirs(agent) {
-  const dirs = [];
+function toolDirs(agent: Agent) {
+  const dirs: { bin: string; install: string }[] = [];
   for (const tool of ['node', 'npm', 'git', 'jq', 'wt', agent]) {
     try {
       const real = realpathSync(sh('/usr/bin/which', [tool]));
@@ -71,8 +78,19 @@ function toolDirs(agent) {
 // it, and Codex's own state. Reads: anything outside the real
 // home; inside it only the tools and Codex's state. Listing a folder counts as
 // reading it; seeing that a path exists doesn't.
-function sandboxProfile({ root, realHome, readable, writable }) {
-  const subpaths = (paths) => paths.map((p) => `  (subpath ${quote(p)})`);
+function sandboxProfile({
+  root,
+  realHome,
+  readable,
+  writable,
+}: {
+  root: string;
+  realHome: string;
+  readable: string[];
+  writable: string[];
+}) {
+  const subpaths = (paths: string[]) =>
+    paths.map((p) => `  (subpath ${quote(p)})`);
   // Apple's command line tools (/usr/bin/git and friends) cache their lookup
   // in the system temp folder, and macOS mktemp makes its files there too,
   // whatever TMPDIR says. Only those names are writable, not the folder:
@@ -106,7 +124,17 @@ function sandboxProfile({ root, realHome, readable, writable }) {
   ].join('\n');
 }
 
-export function createSandbox({ scenario, runId, outRoot, agent = 'claude' }) {
+export function createSandbox({
+  scenario,
+  runId,
+  outRoot,
+  agent = 'claude',
+}: {
+  scenario: string;
+  runId: string;
+  outRoot?: string;
+  agent?: Agent;
+}) {
   const id = `${runId}-${scenario}`.toLowerCase();
   const owner = `fixture-${id}`;
   const repoName = 'demo-app';
@@ -135,7 +163,7 @@ export function createSandbox({ scenario, runId, outRoot, agent = 'claude' }) {
   mkdirSync(tmp);
   // The working copy's global rules (agents/AGENTS.md), as they get
   // installed for real: the skills lean on them, such as for no co-authors.
-  // Each Claude step gets them in a config folder of its own (see agent.mjs).
+  // Each Claude step gets them in a config folder of its own (see agent.ts).
   // Codex reads its own from the real CODEX_HOME, the installed copy.
   const globalRules = join(root, 'AGENTS.md');
   cpSync(join(dirname(buildSkills()), 'AGENTS.md'), globalRules);
@@ -159,8 +187,11 @@ export function createSandbox({ scenario, runId, outRoot, agent = 'claude' }) {
   const binDir = join(root, 'bin');
   mkdirSync(binDir);
   // A copy, so the agent needs no access to this repo (or its hidden test).
+  // Node strips types only from .ts files, so `gh` runs the copy through node.
+  cpSync(join(harnessDir, 'fake-gh/gh.ts'), join(binDir, 'gh.ts'));
   const ghScript = join(binDir, 'gh');
-  cpSync(join(harnessDir, 'fake-gh/gh.mjs'), ghScript);
+  // biome-ignore lint/suspicious/noTemplateCurlyInString: shell syntax.
+  writeFileSync(ghScript, '#!/bin/sh\nexec node "${0%/*}/gh.ts" "$@"\n');
   chmodSync(ghScript, 0o755);
 
   const origin = join(root, 'origin.git');
@@ -168,7 +199,7 @@ export function createSandbox({ scenario, runId, outRoot, agent = 'claude' }) {
   const remoteUrl = `https://github.com/${nameWithOwner}.git`;
   sh('git', ['init', '-q', '--bare', '-b', 'main', origin]);
   cpSync(join(harnessDir, 'fixtures/demo-app'), repo, { recursive: true });
-  const git = (...args) => sh('git', ['-C', repo, ...args]);
+  const git = (...args: string[]) => sh('git', ['-C', repo, ...args]);
   git('init', '-q', '-b', 'main');
   for (const [key, value] of [
     ['user.name', 'Tester'],
@@ -208,7 +239,7 @@ export function createSandbox({ scenario, runId, outRoot, agent = 'claude' }) {
   const ghConfigDir = join(root, 'gh-config');
   mkdirSync(ghConfigDir);
 
-  const env = { ...process.env };
+  const env: NodeJS.ProcessEnv = { ...process.env };
   for (const key of ['GITHUB_TOKEN', 'GH_HOST', 'GH_REPO', 'CLAUDECODE']) {
     delete env[key];
   }
@@ -274,7 +305,7 @@ export function createSandbox({ scenario, runId, outRoot, agent = 'claude' }) {
     profile,
     taskRoot,
     // The command line that runs cmd inside the sandbox.
-    wrap: (cmd, args) => [
+    wrap: (cmd: string, args: string[]): [string, string[]] => [
       '/usr/bin/sandbox-exec',
       ['-f', profile, cmd, ...args],
     ],

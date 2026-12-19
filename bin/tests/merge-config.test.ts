@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { MISSING, merge, mergeFiles, stripJsonc } from '../merge-config.mjs';
+import { MISSING, merge, mergeFiles, stripJsonc } from '../merge-config.ts';
 
 test('untouched values follow the repo', () => {
   assert.deepEqual(merge({ a: 1 }, { a: 1 }, { a: 2 }), { a: 2 });
@@ -60,13 +60,23 @@ test('jsonc comments and trailing commas', () => {
   });
 });
 
-function runMerge(name, repo, installed, baseline) {
+function runMerge(
+  name: string,
+  repo: string,
+  installed: string,
+  baseline?: string,
+) {
   const folder = mkdtempSync(join(tmpdir(), 'merge-config-'));
-  const paths = {};
-  for (const kind of ['repo', 'installed', 'baseline', 'out']) {
+  const path = (kind: string) => {
     mkdirSync(join(folder, kind));
-    paths[kind] = join(folder, kind, name);
-  }
+    return join(folder, kind, name);
+  };
+  const paths = {
+    repo: path('repo'),
+    installed: path('installed'),
+    baseline: path('baseline'),
+    out: path('out'),
+  };
   writeFileSync(paths.repo, repo);
   writeFileSync(paths.installed, installed);
   if (baseline !== undefined) writeFileSync(paths.baseline, baseline);

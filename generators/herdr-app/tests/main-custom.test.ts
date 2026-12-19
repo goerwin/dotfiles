@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import test from 'node:test';
 import vm from 'node:vm';
 
-const generator = new URL('../main-custom.mjs', import.meta.url).pathname;
+const generator = new URL('../main-custom.ts', import.meta.url).pathname;
 
 function herdrHome({
   tabs = `import { run } from "herdr";\nexport const close = (id) => run("tab.close", { id });\n`,
@@ -50,7 +50,7 @@ function herdrHome({
   return home;
 }
 
-function generate(home) {
+function generate(home: string) {
   const output = mkdtempSync(join(tmpdir(), 'herdr-output-'));
   const result = spawnSync('node', [generator, home, output], {
     encoding: 'utf8',
@@ -58,12 +58,19 @@ function generate(home) {
   return { ...result, output };
 }
 
-async function loadMod(output, mod) {
-  const calls = { run: [], open: [] };
-  const plain = (value) => JSON.parse(JSON.stringify(value));
+type Opened = { mod: string; props: object };
+// What the guarded mods export, as the tests call it.
+type GuardedMod = {
+  close(id: string): void;
+  split(id: string): void;
+};
+
+async function loadMod(output: string, mod: string) {
+  const calls = { run: [] as unknown[], open: [] as Opened[] };
+  const plain = (value: unknown) => JSON.parse(JSON.stringify(value));
   const herdr = {
-    run: (name, args) => calls.run.push(plain([name, args])),
-    openOverlay: (spec) => calls.open.push(plain(spec)),
+    run: (name: string, args: unknown) => calls.run.push(plain([name, args])),
+    openOverlay: (spec: Opened) => calls.open.push(plain(spec)),
   };
   const context = vm.createContext({});
   const fake = new vm.SyntheticModule(
@@ -75,7 +82,7 @@ async function loadMod(output, mod) {
     { context },
   );
   const folder = join(output, 'mods', mod);
-  const source = (file) =>
+  const source = (file: string) =>
     new vm.SourceTextModule(readFileSync(join(folder, file), 'utf8'), {
       context,
     });
@@ -87,7 +94,7 @@ async function loadMod(output, mod) {
     throw new Error(`unexpected import ${name}`);
   });
   await main.evaluate();
-  return { mod: main.namespace, calls };
+  return { mod: main.namespace as GuardedMod, calls };
 }
 
 test('tab and pane close buttons open confirm-close; other commands still run', async () => {
@@ -113,7 +120,8 @@ test('the layout uses the guarded mods and puts the budget above the sidebar foo
   assert.match(layout, /"mod": "sheet-tabs-guarded"/);
   assert.match(layout, /"mod": "sheet-pane-guarded"/);
   assert.doesNotMatch(layout, /"mod": "sheet-(tabs|pane)"/);
-  const [sidebar, work] = JSON.parse(layout).children.map((node) =>
+  type Node = { id: string; children: Node[] };
+  const [sidebar, work] = (JSON.parse(layout) as Node).children.map((node) =>
     node.children.map((child) => child.id),
   );
   assert.deepEqual(sidebar, ['sidebar-lists', 'ai-budget', 'sidebar-footer']);

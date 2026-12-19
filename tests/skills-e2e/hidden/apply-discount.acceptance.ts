@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-const { applyDiscount } = await import(process.env.CART_MODULE);
+const { applyDiscount } = await import(process.env.CART_MODULE ?? '');
 
 test('SAVE10 takes 10% off', () => {
   assert.equal(applyDiscount(100, 'SAVE10'), 90);
