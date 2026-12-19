@@ -1,5 +1,5 @@
 tap "cameroncooke/axe"
-tap "hammerspoon/tap"
+tap "hammerspoon/tap", trusted: { casks: ["hammerspoon2"] }
 # Native desktop automation CLI for AI agents
 brew "agent-desktop"
 # Improved shell history for zsh, bash, fish and nushell
@@ -64,11 +64,12 @@ cask "claude-code"
 cask "codex"
 # Command-line agent for Cursor
 cask "cursor-cli"
+# Terminal emulator that uses platform-native UI and GPU acceleration
+cask "ghostty"
 # Graphically shows disk usage within a file system
 cask "grandperspective"
 # Write, edit, and chat about your code with AI
 cask "grok-build-app"
-cask "hammerspoon/tap/hammerspoon2"
 # Tool to control external monitor brightness & volume
 cask "monitorcontrol"
 # Terminal-based web browser
