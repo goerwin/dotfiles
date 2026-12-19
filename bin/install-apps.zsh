@@ -4,6 +4,9 @@
 # alfred-args: e.g. mic-muter, financer ios · ios or mac · --no-update · empty = all · help = list apps
 set -euo pipefail
 
+# Every app, in install order. main says how each one installs.
+allApps=(financer daylier mic-muter key-remapper chatter flyder)
+
 # Keeps a step when no platform was requested, or it is the requested one.
 # The third argument is how the app signs, which picks the signing preflight:
 # "local" for the local certificate, or "apple" for apps that need an Apple
@@ -84,7 +87,7 @@ platform_name() {
 
 usage() {
   print -r -- "Usage: install-apps.zsh [--no-update] [app] [ios|mac]"
-  print -r -- "Apps: financer, daylier, mic-muter, key-remapper, chatter, flyder"
+  print -r -- "Apps: ${(j:, :)allApps}"
   print -r -- "Omit the app to install all. ios or mac installs only that platform."
   print -r -- "--no-update skips pulling the app repos, to install local changes."
 }
@@ -107,20 +110,21 @@ for word in ${=*}; do
 done
 requestedApp="${(L)words[*]}"
 
-apps=(financer daylier mic-muter key-remapper chatter flyder)
+apps=("${allApps[@]}")
 if [[ -n "$requestedApp" ]]; then
-  case "${requestedApp//[-_[:space:]]/}" in
-    help|h) usage; exit 0 ;;
-    financer) apps=(financer) ;;
-    daylier) apps=(daylier) ;;
-    micmuter) apps=(mic-muter) ;;
-    keyremapper) apps=(key-remapper) ;;
-    chatter) apps=(chatter) ;;
-    flyder) apps=(flyder) ;;
-    *) print -ru2 -- "Unknown app: ${words[*]}"; usage >&2; exit 1 ;;
-  esac
+  # Dashes, underscores and spaces are optional: "mic muter" is mic-muter.
+  requested=${requestedApp//[-_[:space:]]/}
+  [[ "$requested" == (help|h) ]] && { usage; exit 0; }
+  apps=()
+  for app in "${allApps[@]}"; do
+    [[ "${app//-/}" == "$requested" ]] && apps=("$app")
+  done
+  if (( ! ${#apps} )); then
+    print -ru2 -- "Unknown app: ${words[*]}"
+    usage >&2
+    exit 1
+  fi
 fi
-
 logDir=$(mktemp -d "${TMPDIR:-/tmp}/install-apps.XXXXXX")
 startedAt=$SECONDS
 logIdx=0
