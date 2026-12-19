@@ -137,7 +137,8 @@ node --env-file-if-exists=.env generators/key-remapper/_localPw.ts \
 # Types are checked by `make lint`, against the installed app's.
 pnpm exec tsc --noCheck --module commonjs --target es2022 --allowImportingTsExtensions \
   --rewriteRelativeImportExtensions --outDir build/home/.config/Hammerspoon2 \
-  generators/hammerspoon/init.ts || exit 1
+  generators/hammerspoon/main.ts || exit 1
+cp generators/hammerspoon/init.js build/home/.config/Hammerspoon2/
 # Built from the installed Herdr App, so its updates reach the custom layout.
 node generators/herdr-app/main-custom.mjs "$homeDir/.config/herdr-app" \
   build/home/.config/herdr-app
