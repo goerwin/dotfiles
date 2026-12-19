@@ -1,18 +1,22 @@
-BIOME := npm_config_registry=https://registry.npmjs.org npx @biomejs/biome@2.5.3
-TSC := npm_config_registry=https://registry.npmjs.org npx -y -p typescript@7.0.2 tsc
+# Tool versions live in package.json.
+BIOME := npx --no biome
+TSC := npx --no tsc
 HS2_TYPES := /Applications/Hammerspoon 2.app/Contents/Resources/hammerspoon.d.ts
 UPDATE_FLAG := $(if $(NO_UPDATE),--no-update)
 
 .PHONY: lint fix test test-skills test-skills-codex build-skills install-skills install install-apps save-brew install-brew install-brew-force
 
-lint:
+node_modules: package-lock.json
+	npm ci --no-audit --no-fund
+	@touch node_modules
+
+lint: node_modules
 	$(BIOME) check .
 	@if [ -f "$(HS2_TYPES)" ]; then $(TSC) -p generators/hammerspoon; \
 	else echo "Hammerspoon 2 isn't installed: skipping its type check"; fi
 
-test:
-	node --experimental-vm-modules --no-warnings=ExperimentalWarning --test 'generators/**/tests/*.test.mjs'
-	uv run --quiet --no-project --with tomlkit python3 -m unittest discover -s bin/tests
+test: node_modules
+	node --experimental-vm-modules --no-warnings=ExperimentalWarning --test 'generators/**/tests/*.test.mjs' 'bin/tests/*.test.mjs'
 
 # Runs the goerwin-* skills end to end with headless agents (costs tokens):
 # make test-skills SCENARIOS="own-branch" AGENT=claude MODEL=sonnet RUNS=1
@@ -29,7 +33,7 @@ test-skills-codex:
 build-skills:
 	node lib/build-skills.mjs
 
-fix:
+fix: node_modules
 	$(BIOME) check --write .
 
 install:

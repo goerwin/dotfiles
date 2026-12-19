@@ -35,7 +35,7 @@ baselineDir="$manifestDir/baselines"
 
 # Files of home/ and editors/ merged into the installed copy instead of
 # replacing it. Values changed on this machine since the last install are kept;
-# the rest follow the repo (bin/merge_config.py). {{HOME}} in them becomes the
+# the rest follow the repo (bin/merge-config.mjs). {{HOME}} in them becomes the
 # home folder, for apps that don't expand ~. The agent settings have to
 # stay: the repo has only some of their keys, and the apps keep the rest
 # (login, model, caches) in the same file.
@@ -103,13 +103,10 @@ sync_files() {
 }
 
 # Merges the mergedConfigs of a repo folder into their staged copies, with
-# {{HOME}} filled in and the installed file's permissions. The repo versions wait in build/baselines until
-# save_baselines keeps them for the next install.
+# {{HOME}} filled in and the installed file's permissions. The repo versions
+# wait in build/baselines until save_baselines keeps them for the next install.
 merge_staged() {
   local folder=$1 stage=$2 destination=$3 name=$4 config file installed baseline
-  local -a python=(python3)
-  # tomlkit is only needed for TOML.
-  if command -v uv &>/dev/null; then python=(uv run --quiet --no-project --with tomlkit python3); fi
   for config in ${(M)mergedConfigs:#$folder/*}; do
     file=${config#$folder/}
     installed="$destination/$file"
@@ -118,7 +115,7 @@ merge_staged() {
     sed -i '' "s|{{HOME}}|$homeDir|g" "$stage/$file"
     mkdir -p "${baseline:h}"
     cp "$stage/$file" "$baseline"
-    "${python[@]}" bin/merge_config.py "$baseline" "$installed" "$baselineDir/$name/$file" "$stage/$file"
+    node bin/merge-config.mjs "$baseline" "$installed" "$baselineDir/$name/$file" "$stage/$file"
     if [[ -f "$installed" ]]; then chmod "$(stat -f %Lp "$installed")" "$stage/$file"; fi
   done
 }
@@ -128,6 +125,8 @@ save_baselines() {
 }
 
 rm -rf build/baselines
+# The merge and the Hammerspoon build use packages from package.json.
+npm ci --no-audit --no-fund --loglevel=error
 
 stage_files home build/home
 mkdir -p build/home/.config/karabiner
@@ -135,8 +134,7 @@ node --env-file-if-exists=.env generators/karabiner/_template.ts \
   >build/home/.config/karabiner/karabiner.json
 node --env-file-if-exists=.env generators/key-remapper/_localPw.ts \
   >build/home/keyRemapperMac/rules/_localPw.json
-npm_config_registry=https://registry.npmjs.org npx -y esbuild@0.28.2 \
-  generators/hammerspoon/init.ts --bundle --format=iife --target=es2022 \
+npx --no esbuild generators/hammerspoon/init.ts --bundle --format=iife --target=es2022 \
   --log-level=warning --outfile=build/home/.config/Hammerspoon2/init.js || exit 1
 # Built from the installed Herdr App, so its updates reach the custom layout.
 node generators/herdr-app/main-custom.mjs "$homeDir/.config/herdr-app" \

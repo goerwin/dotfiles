@@ -6,6 +6,4 @@ _localPw.json
 .env
 
 /build/
-
-__pycache__/
-*.pyc
+/node_modules/

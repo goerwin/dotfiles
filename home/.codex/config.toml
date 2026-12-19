@@ -4,7 +4,7 @@ service_tier = "default"
 approval_policy = "on-request"
 sandbox_mode = "workspace-write"
 
-# Task records live outside the worktree.
+# Goerwin-* skills task records live outside the worktree.
 [sandbox_workspace_write]
 writable_roots = ["{{HOME}}/.goerwin"]
 
@@ -40,7 +40,8 @@ submit = "tab"
 server = "ai_usage_statusline"
 tool = "statusline"
 
+# fnm's default Node, since Codex doesn't load the shell that puts node on PATH.
 [mcp_servers.ai_usage_statusline]
-command = "python3"
-args = ["-u", "{{HOME}}/.codex/ai-usage-statusline.py"]
+command = "{{HOME}}/.local/share/fnm/aliases/default/bin/node"
+args = ["{{HOME}}/.codex/ai-usage-statusline.mjs"]
 env_vars = ["GOCODE_API_KEY", "GOCODE_BASE_URL", "CURSOR_TEAM_ID", "CURSOR_SESSION"]
