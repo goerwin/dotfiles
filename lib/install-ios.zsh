@@ -74,9 +74,12 @@ ios_check_device() {
 # expiry. Deleting a profile that is close to expiring makes the next build
 # fetch a new one. Renewing only near expiry stays clear of the free tier's
 # undocumented limits. Mac (.provisionprofile) profiles are left alone.
+# Sets IOS_CACHED_PROFILE_EXPIRATION to the expiry of the newest kept profile
+# for the main app that lists the device, or leaves it empty when none does.
 ios_renew_profiles() {
   local profilesDir="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
-  local renewDays="${IOS_PROFILE_RENEW_DAYS:-3}" settings profile plist appId expiration secondsLeft
+  local renewDays="${IOS_PROFILE_RENEW_DAYS:-3}" settings profile plist appId expiration secondsLeft mainId
+  IOS_CACHED_PROFILE_EXPIRATION=
   settings=$(xcodebuild \
     -project "$IOS_PROJ_PATH" \
     -scheme "$SCHEME" \
@@ -84,6 +87,11 @@ ios_renew_profiles() {
     -sdk iphoneos \
     -showBuildSettings -json 2>/dev/null) || return 1
   local -a bundleIds=("${(@f)$(jq -r '.[].buildSettings.PRODUCT_BUNDLE_IDENTIFIER // empty' <<< "$settings")}")
+  # The main app is the .app target named APP_NAME, else the first .app target.
+  mainId=$(jq -r --arg name "$APP_NAME" '
+    [.[].buildSettings | select(.WRAPPER_EXTENSION == "app")]
+    | ((map(select(.PRODUCT_NAME == $name)) + .)[0].PRODUCT_BUNDLE_IDENTIFIER) // empty
+  ' <<< "$settings")
 
   for profile in "$profilesDir"/*.mobileprovision(N); do
     plist=$(security cms -D -i "$profile" 2>/dev/null) || continue
@@ -96,6 +104,10 @@ ios_renew_profiles() {
       rm -f -- "$profile"
     else
       print -r -- "Profile for ${appId#*.} is valid until $expiration"
+      if [[ "${appId#*.}" == "$mainId" && "$plist" == *"<string>$IOS_DEVICE_UDID</string>"* \
+        && "$expiration" > "$IOS_CACHED_PROFILE_EXPIRATION" ]]; then
+        IOS_CACHED_PROFILE_EXPIRATION=$expiration
+      fi
     fi
   done
 }
@@ -110,31 +122,32 @@ ios_install_app() {
 
   ios_resolve_device || return 1
 
-  # Refresh provisioning and signing before installing. A previous build may
-  # carry an obsolete identity even when current signing credentials are valid.
   echo "\n🔐 Resolving provisioning profile..."
   ios_renew_profiles || return 1
-  xcodebuild \
-    -project "$IOS_PROJ_PATH" \
-    -scheme "$SCHEME" \
-    -configuration "$CONFIGURATION" \
-    -destination "platform=iOS,id=$IOS_DEVICE_UDID" \
-    -derivedDataPath "$DERIVED_DATA_DIR" \
-    -allowProvisioningUpdates \
-    -allowProvisioningDeviceRegistration
 
   local -a buildSettings=()
   local timestamp expiration profilePath
   if [[ -n "${IOS_SET_PROFILE_EXPIRATION:-}" ]]; then
-    profilePath=$(find "$DERIVED_DATA_DIR" \
-      -path "*/Build/Products/$CONFIGURATION-iphoneos/$APP_NAME.app/embedded.mobileprovision" \
-      -print0 | xargs -0 ls -t | head -n 1)
-    expiration=$(
-      security cms -D -i "$profilePath" \
-      | plutil -extract ExpirationDate xml1 -o - - \
-      | xmllint --xpath "string(//date)" - \
-      | sed 's/Z$/.000Z/'
-    )
+    expiration=$IOS_CACHED_PROFILE_EXPIRATION
+    if [[ -z "$expiration" ]]; then
+      # No usable cached profile: build once so Xcode fetches one, then read
+      # the expiry from the profile it embedded.
+      echo "No cached profile for this device; building once to fetch one..."
+      xcodebuild \
+        -project "$IOS_PROJ_PATH" \
+        -scheme "$SCHEME" \
+        -configuration "$CONFIGURATION" \
+        -destination "platform=iOS,id=$IOS_DEVICE_UDID" \
+        -derivedDataPath "$DERIVED_DATA_DIR" \
+        -allowProvisioningUpdates \
+        -allowProvisioningDeviceRegistration \
+        build
+      profilePath=$(find "$DERIVED_DATA_DIR" \
+        -path "*/Build/Products/$CONFIGURATION-iphoneos/$APP_NAME.app/embedded.mobileprovision" \
+        -print0 | xargs -0 ls -t | head -n 1)
+      expiration=$(security cms -D -i "$profilePath" | plutil -extract ExpirationDate raw -o - -)
+    fi
+    expiration=${expiration%Z}.000Z
     timestamp="$(date -u '+%Y-%m-%dT%H:%M:%S.000Z')"
     buildSettings+=(BUILD_TIMESTAMP="$timestamp" PROVISIONING_PROFILE_EXPIRATION_DATE="$expiration")
   fi
@@ -150,6 +163,7 @@ ios_install_app() {
     -destination "platform=iOS,id=$IOS_DEVICE_UDID" \
     -derivedDataPath "$DERIVED_DATA_DIR" \
     -allowProvisioningUpdates \
+    -allowProvisioningDeviceRegistration \
     "${buildSettings[@]}" \
     build
 
