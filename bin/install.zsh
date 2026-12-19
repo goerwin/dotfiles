@@ -31,6 +31,24 @@ fi
 
 homeDir=$(cd "$HOME" && pwd -P)
 manifestDir="$homeDir/.local/state/dotfiles"
+baselineDir="$manifestDir/baselines"
+
+# Files of home/ and editors/ merged into the installed copy instead of
+# replacing it. Values changed on this machine since the last install are kept;
+# the rest follow the repo (bin/merge_config.py). {{HOME}} in them becomes the
+# home folder, for apps that don't expand ~. The agent settings have to
+# stay: the repo has only some of their keys, and the apps keep the rest
+# (login, model, caches) in the same file.
+mergedConfigs=(
+  home/.claude/settings.json
+  home/.codex/config.toml
+  home/.cursor/cli-config.json
+  home/.config/chatter/config.json
+  home/.config/flyder/config.json
+  home/.config/herdr-app/settings.json
+  editors/settings.json
+  editors/keybindings.json
+)
 
 echo "◆ Dotfiles Installer"
 
@@ -84,6 +102,33 @@ sync_files() {
   print -rl -- "${files[@]}" >"$manifest"
 }
 
+# Merges the mergedConfigs of a repo folder into their staged copies, with
+# {{HOME}} filled in and the installed file's permissions. The repo versions wait in build/baselines until
+# save_baselines keeps them for the next install.
+merge_staged() {
+  local folder=$1 stage=$2 destination=$3 name=$4 config file installed baseline
+  local -a python=(python3)
+  # tomlkit is only needed for TOML.
+  if command -v uv &>/dev/null; then python=(uv run --quiet --no-project --with tomlkit python3); fi
+  for config in ${(M)mergedConfigs:#$folder/*}; do
+    file=${config#$folder/}
+    installed="$destination/$file"
+    baseline="build/baselines/$name/$file"
+    [[ -f "$stage/$file" ]] || continue
+    sed -i '' "s|{{HOME}}|$homeDir|g" "$stage/$file"
+    mkdir -p "${baseline:h}"
+    cp "$stage/$file" "$baseline"
+    "${python[@]}" bin/merge_config.py "$baseline" "$installed" "$baselineDir/$name/$file" "$stage/$file"
+    if [[ -f "$installed" ]]; then chmod "$(stat -f %Lp "$installed")" "$stage/$file"; fi
+  done
+}
+
+save_baselines() {
+  if [[ -d build/baselines ]]; then rsync -a build/baselines/ "$baselineDir/"; fi
+}
+
+rm -rf build/baselines
+
 stage_files home build/home
 mkdir -p build/home/.config/karabiner
 node --env-file-if-exists=.env generators/karabiner/_template.ts \
@@ -97,29 +142,9 @@ npm_config_registry=https://registry.npmjs.org npx -y esbuild@0.28.2 \
 node generators/herdr-app/main-custom.mjs "$homeDir/.config/herdr-app" \
   build/home/.config/herdr-app
 
+merge_staged home build/home "$homeDir" home
 sync_files build/home "$homeDir" "$manifestDir/home.txt" || exit 1
-
-if command -v codex &>/dev/null && command -v python3 &>/dev/null; then
-  python3 bin/install-codex-config.py agents/codex-config.toml \
-    "$homeDir/.codex/ai-usage-statusline.py"
-  print -r -- "  ✅ Codex settings"
-fi
-
-# Repo keys win; keys Claude Code saved itself are kept. A leading ~ in
-# additionalDirectories is expanded, since Claude Code doesn't document it.
-claudeSettings="$homeDir/.claude/settings.json"
-claudeSettingsTemp=$(mktemp)
-claudeSettingsRepo=$(jq --arg home "$homeDir" \
-  '.permissions.additionalDirectories |= map(sub("^~"; $home))' \
-  agents/claude-settings.json)
-if [[ -f "$claudeSettings" ]]; then
-  jq -s '.[0] * .[1]' "$claudeSettings" <(print -r -- "$claudeSettingsRepo") >"$claudeSettingsTemp"
-else
-  print -r -- "$claudeSettingsRepo" >"$claudeSettingsTemp"
-fi
-install -m 644 "$claudeSettingsTemp" "$claudeSettings"
-rm -f "$claudeSettingsTemp"
-print -r -- "  ✅ Claude Code settings"
+save_baselines
 
 if command -v hs2 &>/dev/null && pgrep -xq 'Hammerspoon 2'; then
   # Reloading tears down the connection hs2 waits on, so it runs just after the reply.
@@ -139,11 +164,13 @@ if command -v herdr-app &>/dev/null; then
 fi
 
 echo "\n🖥️  Syncing editor settings"
-stage_files editors build/editors
 for editor in Code Cursor; do
   editorDir="$homeDir/Library/Application Support/$editor/User"
   [[ -d "$editorDir" ]] || continue
-  sync_files build/editors "$editorDir" "$manifestDir/${(L)editor}.txt" || exit 1
+  stage_files editors "build/editors/$editor"
+  merge_staged editors "build/editors/$editor" "$editorDir" "${(L)editor}"
+  sync_files "build/editors/$editor" "$editorDir" "$manifestDir/${(L)editor}.txt" || exit 1
+  save_baselines
 done
 
 DOTFILES_NESTED=1 GOERWIN_SKILLS_HOME="$homeDir" zsh bin/install-skills.zsh --no-update

@@ -4,9 +4,9 @@ service_tier = "default"
 approval_policy = "on-request"
 sandbox_mode = "workspace-write"
 
-# Task records live outside the worktree; ~ is expanded on install.
+# Task records live outside the worktree.
 [sandbox_workspace_write]
-writable_roots = ["~/.goerwin"]
+writable_roots = ["{{HOME}}/.goerwin"]
 
 [desktop]
 ambient-suggestions-enabled = false
@@ -22,6 +22,7 @@ analytics_plan_history = true
 hooks = true
 js_repl = false
 prevent_idle_sleep = true
+tui_extensions_statusline = true
 
 [tui]
 notification_condition = "always"
@@ -33,3 +34,13 @@ status_line_use_colors = true
 [tui.keymap.composer]
 queue = "enter"
 submit = "tab"
+
+# Budgets in the status line (home/.local/bin/README.md).
+[tui.status_line_provider]
+server = "ai_usage_statusline"
+tool = "statusline"
+
+[mcp_servers.ai_usage_statusline]
+command = "python3"
+args = ["-u", "{{HOME}}/.codex/ai-usage-statusline.py"]
+env_vars = ["GOCODE_API_KEY", "GOCODE_BASE_URL", "CURSOR_TEAM_ID", "CURSOR_SESSION"]

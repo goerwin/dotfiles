@@ -23,8 +23,8 @@ each run it on their own, at most once a minute. Codex and Claude Code show
 `GoCode $366.49:46% • Grok Build $201:40%`; Herdr shows one row per provider in
 its sidebar:
 
-- **Codex:** `make install` enables the experimental **Custom status line** on
-  Codex CLI installs that have Python 3.11 or later. Restart Codex to see the
+- **Codex:** `make install` enables the experimental **Custom status line**
+  ([`config.toml`](../../.codex/config.toml)). Restart Codex to see the
   budgets below the current thread details.
 - **Claude Code:** the status line shows the budgets on their own row. It
   refreshes them in the background and caches the result in

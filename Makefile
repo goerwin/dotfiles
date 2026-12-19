@@ -12,6 +12,7 @@ lint:
 
 test:
 	node --experimental-vm-modules --no-warnings=ExperimentalWarning --test 'generators/**/tests/*.test.mjs'
+	uv run --quiet --no-project --with tomlkit python3 -m unittest discover -s bin/tests
 
 # Runs the goerwin-* skills end to end with headless agents (costs tokens):
 # make test-skills SCENARIOS="own-branch" AGENT=claude MODEL=sonnet RUNS=1

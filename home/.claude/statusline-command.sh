@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # Claude Code status line - mirrors Starship-style prompt with Claude context
+# Also used by the Grok Build CLI (via ~/.cursor/statusline.sh with STATUSLINE_HOST=cursor),
+# which skips the Claude-only effort fallback and plan limits.
 
 input=$(cat)
+host=${STATUSLINE_HOST:-claude}
 
 cwd=$(echo "$input" | jq -r '.workspace.current_dir // .cwd // ""')
 model=$(echo "$input" | jq -r '.model.display_name // ""')
@@ -15,7 +18,7 @@ if [[ "$compact_window" =~ ^[0-9]+$ ]] && { [ -z "$ctx_size" ] || [ "$compact_wi
 fi
 # Live session effort first; fall back to the saved default
 effort=$(echo "$input" | jq -r '.effort.level // empty')
-if [ -z "$effort" ]; then
+if [ -z "$effort" ] && [ "$host" = claude ]; then
   effort=$(jq -r '.effortLevel // empty' ~/.claude/settings.json 2>/dev/null)
 fi
 
@@ -138,8 +141,10 @@ read_limit() {
     | if .resets_at != null and .resets_at <= $now then "0 "
       else "\(.used_percentage // "") \(.resets_at // "")" end'
 }
-read -r five_pct five_reset < <(read_limit five_hour)
-read -r week_pct week_reset < <(read_limit seven_day)
+if [ "$host" = claude ]; then
+  read -r five_pct five_reset < <(read_limit five_hour)
+  read -r week_pct week_reset < <(read_limit seven_day)
+fi
 
 five_str=$(limit_part 5h "$five_pct" "$five_reset" left)
 week_str=$(limit_part wk "$week_pct" "$week_reset" left)

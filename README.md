@@ -22,12 +22,20 @@ checkout as is (`--no-update` when running a `bin/` script directly).
 | `home/`       | `$HOME`, same paths, minus `README.md`, `tests/`, `.gitignore` |
 | `generators/` | Generated configs added at install (Karabiner, Key Remapper)   |
 | `editors/`    | VS Code and Grok Build `User/` folders                         |
-| `agents/`     | `AGENTS.md` and skills (built, then copied), agent settings    |
+| `agents/`     | `AGENTS.md` and skills (built, then copied)                    |
 | `launchd/`    | `~/Library/LaunchAgents`                                       |
 | `bin/`        | Install scripts, run by `make`                                 |
 | `lib/`        | Shared install and release code, also used by the app repos    |
 
 Install removes files it copied before that the repo no longer has.
+
+Files in `home/` and `editors/` replace the installed copy, unless they're in
+`mergedConfigs` (`bin/install.zsh`). Those are merged instead: values changed
+on the machine since the last install are kept
+([`bin/merge_config.py`](bin/merge_config.py)), and `{{HOME}}` becomes the home
+folder. That's how the Claude Code,
+Codex and Grok Build CLI settings are installed: the repo has only some of
+their keys, and the apps keep the rest (login, model, caches) in the same file.
 
 ## Mac releases
 

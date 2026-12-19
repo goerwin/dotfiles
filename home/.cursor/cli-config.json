@@ -1,0 +1,54 @@
+{
+  "permissions": {
+    "allow": [
+      "Shell(ls)",
+      "Shell(cd)",
+      "Shell(head)",
+      "Shell(git -C)",
+      "Shell(echo)",
+      "Shell(find)",
+      "Shell(cat)",
+      "Shell(python3)",
+      "Shell(grep)",
+      "Shell(command)",
+      "Shell(dirname)",
+      "Shell(readlink)",
+      "Shell(rg)",
+      "Shell(sort)",
+      "Shell(diff)",
+      "Shell(jq)",
+      "Shell(mkdir)",
+      "Shell(cp)",
+      "Shell(git status)",
+      "Shell(sleep)",
+      "Shell(rm)",
+      "Shell(mv)",
+      "Shell(tail)",
+      "Shell(uv run)",
+      "Shell(make)"
+    ],
+    "deny": []
+  },
+  "editor": {
+    "vimMode": false
+  },
+  "display": {
+    "showLineNumbers": false,
+    "showThinkingBlocks": false,
+    "showStatusIndicators": true,
+    "showStatusLineRunningTime": false,
+    "mode": "zen"
+  },
+  "notifications": true,
+  "hints": true,
+  "modelSlashCommands": true,
+  "steering": true,
+  "rewind": true,
+  "statusLine": {
+    "type": "command",
+    "command": "~/.cursor/statusline.sh",
+    "padding": 2
+  },
+  "autoAcceptWebSearch": false,
+  "version": 1
+}

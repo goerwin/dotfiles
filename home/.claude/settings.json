@@ -5,7 +5,7 @@
   },
   "permissions": {
     "defaultMode": "auto",
-    "additionalDirectories": ["~/.goerwin"]
+    "additionalDirectories": ["{{HOME}}/.goerwin"]
   },
   "wheelScrollAccelerationEnabled": false,
   "terminalProgressBarEnabled": true,
