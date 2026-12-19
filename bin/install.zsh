@@ -30,13 +30,20 @@ if ! command -v brew &>/dev/null; then
 fi
 
 homeDir=$(cd "$HOME" && pwd -P)
+# fnm's default Node, which follows `fnm default`. Installed files run it
+# through {{NODE}}, since GUI apps don't have Node on their PATH.
+nodePath="$homeDir/.local/share/fnm/aliases/default/bin/node"
+if [[ ! -x "$nodePath" ]]; then
+  print -ru2 -- "fnm's default Node isn't at $nodePath."
+  print -ru2 -- "Install fnm and Node, then run: fnm default <version>"
+  exit 1
+fi
 manifestDir="$homeDir/.local/state/dotfiles"
 baselineDir="$manifestDir/baselines"
 
 # Files of home/ and editors/ merged into the installed copy instead of
 # replacing it. Values changed on this machine since the last install are kept;
-# the rest follow the repo (bin/merge-config.mjs). {{HOME}} in them becomes the
-# home folder, for apps that don't expand ~. The agent settings have to
+# the rest follow the repo (bin/merge-config.mjs). The agent settings have to
 # stay: the repo has only some of their keys, and the apps keep the rest
 # (login, model, caches) in the same file.
 mergedConfigs=(
@@ -75,6 +82,16 @@ stage_files() {
     | rsync -a --files-from=- "$source/" "$stage/"
 }
 
+# Fills in the placeholders of every staged file that has them: {{HOME}}
+# becomes the home folder, for apps that don't expand ~, and {{NODE}} the
+# Node to run scripts with.
+fill_placeholders() {
+  local stage=$1 file
+  grep -rlIE '\{\{(HOME|NODE)\}\}' "$stage" | while IFS= read -r file; do
+    sed -i '' -e "s|{{HOME}}|$homeDir|g" -e "s|{{NODE}}|$nodePath|g" "$file"
+  done
+}
+
 # Copies a staged folder into destination. Files the previous sync with the
 # same manifest copied but the folder no longer has are removed.
 sync_files() {
@@ -102,8 +119,8 @@ sync_files() {
   print -rl -- "${files[@]}" >"$manifest"
 }
 
-# Merges the mergedConfigs of a repo folder into their staged copies, with
-# {{HOME}} filled in and the installed file's permissions. The repo versions
+# Merges the mergedConfigs of a repo folder into their staged copies, with the
+# installed file's permissions. The repo versions
 # wait in build/baselines until save_baselines keeps them for the next install.
 merge_staged() {
   local folder=$1 stage=$2 destination=$3 name=$4 config file installed baseline
@@ -112,7 +129,6 @@ merge_staged() {
     installed="$destination/$file"
     baseline="build/baselines/$name/$file"
     [[ -f "$stage/$file" ]] || continue
-    sed -i '' "s|{{HOME}}|$homeDir|g" "$stage/$file"
     mkdir -p "${baseline:h}"
     cp "$stage/$file" "$baseline"
     node bin/merge-config.mjs "$baseline" "$installed" "$baselineDir/$name/$file" "$stage/$file"
@@ -143,6 +159,7 @@ cp generators/hammerspoon/init.js build/home/.config/Hammerspoon2/
 node generators/herdr-app/main-custom.mjs "$homeDir/.config/herdr-app" \
   build/home/.config/herdr-app
 
+fill_placeholders build/home
 merge_staged home build/home "$homeDir" home
 sync_files build/home "$homeDir" "$manifestDir/home.txt" || exit 1
 save_baselines
@@ -169,6 +186,7 @@ for editor in Code Cursor; do
   editorDir="$homeDir/Library/Application Support/$editor/User"
   [[ -d "$editorDir" ]] || continue
   stage_files editors "build/editors/$editor"
+  fill_placeholders "build/editors/$editor"
   merge_staged editors "build/editors/$editor" "$editorDir" "${(L)editor}"
   sync_files "build/editors/$editor" "$editorDir" "$manifestDir/${(L)editor}.txt" || exit 1
   save_baselines

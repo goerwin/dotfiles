@@ -32,10 +32,13 @@ Install removes files it copied before that the repo no longer has.
 Files in `home/` and `editors/` replace the installed copy, unless they're in
 `mergedConfigs` (`bin/install.zsh`). Those are merged instead: values changed
 on the machine since the last install are kept
-([`bin/merge-config.mjs`](bin/merge-config.mjs)), and `{{HOME}}` becomes the home
-folder. That's how the Claude Code,
+([`bin/merge-config.mjs`](bin/merge-config.mjs)). That's how the Claude Code,
 Codex and Grok Build CLI settings are installed: the repo has only some of
 their keys, and the apps keep the rest (login, model, caches) in the same file.
+
+In any installed file, `{{HOME}}` becomes the home folder and `{{NODE}}` the
+absolute path of fnm's default Node, for apps that don't expand `~` or don't
+have Node on their PATH. Install stops if fnm has no default Node.
 
 ## Mac releases
 

@@ -42,6 +42,6 @@ tool = "statusline"
 
 # fnm's default Node, since Codex doesn't load the shell that puts node on PATH.
 [mcp_servers.ai_usage_statusline]
-command = "{{HOME}}/.local/share/fnm/aliases/default/bin/node"
+command = "{{NODE}}"
 args = ["{{HOME}}/.codex/ai-usage-statusline.mjs"]
 env_vars = ["GOCODE_API_KEY", "GOCODE_BASE_URL", "CURSOR_TEAM_ID", "CURSOR_SESSION"]

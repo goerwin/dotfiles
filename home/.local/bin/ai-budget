@@ -1,6 +1,4 @@
 #!/bin/zsh -f
-# Runs ai-budget.mjs (see README.md) with fnm's default Node, which GUI apps
-# don't have on PATH.
-node=$HOME/.local/share/fnm/aliases/default/bin/node
-[[ -x $node ]] || node=node
-exec "$node" "${0:A:h}/ai-budget.mjs" "$@"
+# Runs ai-budget.mjs (see README.md) with fnm's Node, whose path install puts
+# below, since GUI apps don't have Node on their PATH.
+exec "{{NODE}}" "${0:A:h}/ai-budget.mjs" "$@"

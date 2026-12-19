@@ -11,7 +11,7 @@
   "terminalProgressBarEnabled": true,
   "statusLine": {
     "type": "command",
-    "command": "bash ~/.claude/statusline-command.sh"
+    "command": "{{NODE}} {{HOME}}/.claude/statusline.mjs"
   },
   "enabledPlugins": {
     "figma@claude-plugins-official": false,
