@@ -101,6 +101,7 @@ alias npmig="npm install -g"
 alias npmug="npm uninstall -g"
 
 # Others
+alias gb="grok-build"
 alias sourcezsh="source ~/.zshrc"
 alias rmrf="rm -rf"
 alias cc="claude"
