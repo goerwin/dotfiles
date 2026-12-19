@@ -185,6 +185,20 @@ defaults write NSGlobalDomain AppleKeyboardUIMode -int 3
 defaults write com.apple.dt.Xcode IDECustomDerivedDataLocation "$homeDir/Library/Developer/Xcode/DerivedData.noindex"
 print -r -- "  ✅ Menu bar spacing, keyboard navigation, Xcode DerivedData"
 
+# Grok Build opens these files. It kept Cursor's bundle ID. Dotfiles such as
+# .zshrc have no extension to macOS, so they can't be set this way.
+grokBuildID=com.todesktop.230313mzl4w4u92
+editorExtensions=(
+  js mjs cjs jsx ts mts cts tsx java swift kt c h cpp hpp rs go py rb lua
+  sh zsh bash fish md mdx txt toml json jsonc json5 yaml yml ini conf env
+  css scss sql graphql
+)
+if swift lib/set-default-app.swift "$grokBuildID" "${editorExtensions[@]}"; then
+  print -r -- "  ✅ Grok Build opens code and text files"
+else
+  print -r -- "  ⚠️  Grok Build couldn't be set for some file types"
+fi
+
 # hidutil settings reset after restarts.
 capsLockHelper="$homeDir/.local/bin/caps-lock-delay-fix"
 capsLockAgent="$homeDir/Library/LaunchAgents/local.dotfiles.caps-lock-delay.plist"
