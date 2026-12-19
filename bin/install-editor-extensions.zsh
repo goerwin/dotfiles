@@ -22,6 +22,7 @@ extensions=(
   "redhat.vscode-xml"
   "redhat.vscode-yaml"
   "sleistner.vscode-fileutils"
+  "tamasfe.even-better-toml"
   "unifiedjs.vscode-mdx"
   "usernamehw.errorlens"
 )
