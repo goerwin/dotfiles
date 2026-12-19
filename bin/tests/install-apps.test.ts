@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import {
   appInstalls,
+  createLogDir,
   type Install,
   isCurrent,
   libVersion,
@@ -181,13 +182,39 @@ test('an iOS install without a profile expiry is not recorded', () => {
   assert.equal(isCurrent(ios, repo, options), false);
 });
 
-test('libVersion is the lib/ tree, or empty with uncommitted lib/ changes', () => {
+test('libVersion follows the committed install files only', () => {
   const { repo } = setup();
+  const files = ['lib/a.zsh', 'lib/b.zsh'];
   mkdirSync(join(repo, 'lib'));
-  writeFileSync(join(repo, 'lib/a.zsh'), 'a\n');
+  for (const name of [...files, 'lib/other.ts']) {
+    writeFileSync(join(repo, name), 'one\n');
+  }
   git(repo, 'add', '.');
   git(repo, 'commit', '-qm', 'lib');
-  assert.equal(libVersion(repo), git(repo, 'rev-parse', 'HEAD:lib'));
-  writeFileSync(join(repo, 'lib/a.zsh'), 'b\n');
-  assert.equal(libVersion(repo), '');
+  const version = libVersion(repo, files);
+  assert.match(version, /^[0-9a-f]{40}$/);
+
+  writeFileSync(join(repo, 'lib/other.ts'), 'two\n');
+  git(repo, 'commit', '-qam', 'other');
+  assert.equal(libVersion(repo, files), version, 'other lib/ files');
+
+  writeFileSync(join(repo, 'lib/b.zsh'), 'two\n');
+  assert.equal(libVersion(repo, files), '', 'uncommitted change');
+  git(repo, 'commit', '-qam', 'b');
+  assert.notEqual(libVersion(repo, files), version, 'committed change');
+});
+
+test('createLogDir names folders by time and keeps the latest runs', () => {
+  const base = mkdtempSync(join(tmpdir(), 'install-apps-logs-'));
+  mkdirSync(join(base, 'other'));
+  const at = (minute: number) => new Date(2026, 11, 19, 4, minute, 5);
+  for (let minute = 1; minute <= 4; minute++) createLogDir(base, at(minute), 3);
+  const second = createLogDir(base, at(4), 3);
+  assert.match(second, /2026-12-19_04-04-05-\w+$/, 'same second gets a suffix');
+  assert.deepEqual(readdirSync(base).sort().slice(0, 3), [
+    '2026-12-19_04-03-05',
+    '2026-12-19_04-04-05',
+    second.split('/').at(-1),
+  ]);
+  assert.ok(readdirSync(base).includes('other'), 'leaves other folders');
 });

@@ -201,3 +201,28 @@ test('stop ends running commands and what they started', async () => {
   assert.equal(failure.code, 143);
   assert.equal(readFileSync(failure.log, 'utf8'), '');
 });
+
+test('a compact section is one line with the count of steps done', async () => {
+  const { runner: r, output } = runner();
+  const events: string[] = [];
+  await r.section(
+    'Pulling',
+    [timed(events, 'a', 'a'), timed(events, 'b', 'b')],
+    2,
+    { compact: true },
+  );
+  assert.equal(output(), '\nPulling ... ✅ 2/2 (0m 00s)\n');
+});
+
+test('a compact section names the steps that failed', async () => {
+  const { runner: r, output } = runner();
+  const events: string[] = [];
+  const failures = await r.section(
+    'Pulling',
+    [timed(events, 'a', 'a'), timed(events, 'b', 'b', 5, 1)],
+    2,
+    { compact: true },
+  );
+  assert.equal(failures.length, 1);
+  assert.equal(output(), '\nPulling ... ❌ 1/2, failed: b\n');
+});

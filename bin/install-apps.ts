@@ -9,19 +9,21 @@
 // use is in lib/ (install-mac.zsh, install-ios.zsh, signing.zsh).
 
 import { execFileSync, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import {
   accessSync,
   constants,
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { homedir, tmpdir } from 'node:os';
+import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { parseArgs } from 'node:util';
+import { parseArgs, styleText } from 'node:util';
 import { duration, Runner, type Step } from '../lib/run-steps.ts';
 
 export type Platform = 'mac' | 'ios';
@@ -226,14 +228,21 @@ function git(repo: string, ...args: string[]): string | undefined {
   }
 }
 
-// The tree id of this repo's committed lib/, which the app installs use, or ''
-// when lib/ has uncommitted changes, so that nothing counts as up to date.
-export function libVersion(dotfiles: string): string {
-  const tree = git(dotfiles, 'rev-parse', 'HEAD:lib');
-  if (!tree || git(dotfiles, 'status', '--porcelain', '--', 'lib') !== '') {
+// The files in this repo that the app installs use.
+export const INSTALL_LIB_FILES = [
+  'lib/install-ios.zsh',
+  'lib/install-mac.zsh',
+  'lib/signing.zsh',
+];
+
+// A hash of the committed install files, or '' when they have uncommitted
+// changes, so that nothing counts as up to date.
+export function libVersion(dotfiles: string, files = INSTALL_LIB_FILES) {
+  const blobs = git(dotfiles, 'ls-tree', 'HEAD', '--', ...files);
+  if (!blobs || git(dotfiles, 'status', '--porcelain', '--', ...files) !== '') {
     return '';
   }
-  return tree;
+  return createHash('sha1').update(blobs).digest('hex');
 }
 
 export type StateOptions = {
@@ -249,7 +258,7 @@ const statePath = (stateDir: string, install: Install) =>
   join(stateDir, `${install.app}-${install.platform}`);
 
 // An install is up to date when its repo, clean, is on the commit it was last
-// installed from, with the same committed lib/. An iOS install also needs its
+// installed from, with the same committed install files from lib/. An iOS install also needs its
 // profile to stay valid for longer than the renewal window, or the app stops
 // opening on the phone.
 export function isCurrent(
@@ -317,6 +326,28 @@ function iosDeviceUdid(dotfiles: string): string {
   }).stdout.trim();
 }
 
+// A new folder for this run's logs in base, named by its start time, keeping
+// only the latest `keep` runs' folders.
+export function createLogDir(base: string, date = new Date(), keep = 10) {
+  const pad = (value: number) => String(value).padStart(2, '0');
+  const day = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  const time = `${pad(date.getHours())}-${pad(date.getMinutes())}-${pad(date.getSeconds())}`;
+  mkdirSync(base, { recursive: true });
+  let dir = join(base, `${day}_${time}`);
+  try {
+    mkdirSync(dir);
+  } catch {
+    dir = mkdtempSync(`${dir}-`);
+  }
+  const runs = readdirSync(base)
+    .filter((name) => /^\d{4}-\d{2}-\d{2}_/.test(name))
+    .sort();
+  for (const name of runs.slice(0, Math.max(0, runs.length - keep))) {
+    rmSync(join(base, name), { recursive: true, force: true });
+  }
+  return dir;
+}
+
 function canWrite(path: string): boolean {
   try {
     accessSync(path, constants.W_OK);
@@ -366,7 +397,8 @@ async function main(): Promise<void> {
   }
 
   const apps = appNames(installs);
-  const logDir = mkdtempSync(join(tmpdir(), 'install-apps.'));
+  const logDir = createLogDir(join(homedir(), 'Library/Logs/install-apps'));
+  const dim = (text: string) => styleText('dim', text);
   const runner = new Runner({ logDir, tty: process.stdout.isTTY });
   const onSignal = () => {
     runner.stop();
@@ -380,12 +412,16 @@ async function main(): Promise<void> {
 
   // Runs a section; on a failure, prints the end of each failed log and
   // returns false.
-  const section = async (title: string, steps: Step[], maxJobs: number) => {
-    const failures = await runner.section(title, steps, maxJobs);
+  const section = async (
+    title: string,
+    steps: Step[],
+    { maxJobs, compact = false }: { maxJobs: number; compact?: boolean },
+  ) => {
+    const failures = await runner.section(title, steps, maxJobs, { compact });
     for (const failure of failures) {
       console.error(`\n❌ ${failure.name}: last 40 log lines`);
       console.error(lastLines(failure.log, 40));
-      console.error(`Full log: ${failure.log}`);
+      console.error(`Full log: ${failure.log.replace(homedir(), '~')}`);
     }
     if (!failures.length) return true;
     const names = failures.map((failure) => failure.name).join(', ');
@@ -394,15 +430,13 @@ async function main(): Promise<void> {
     return false;
   };
 
-  console.log('◆ Apps Installer\n');
-  console.log(
-    options.update
-      ? `Updating repos and installing: ${apps.join(', ')}. Logs: ${logDir}`
-      : `Installing without updating repos: ${apps.join(', ')}. Logs: ${logDir}`,
-  );
-  if (options.force) {
-    console.log('Reinstalling even the apps that are up to date.');
-  }
+  console.log('◆ Apps Installer');
+  console.log(dim(`  ${apps.join(', ')}`));
+  const notes = [
+    !options.update && 'Not updating repos',
+    options.force && 'Reinstalling up-to-date apps',
+  ].filter(Boolean);
+  if (notes.length) console.log(dim(`  ${notes.join(' · ')}`));
 
   // Pull first: whether an app is up to date depends on the pulled commit, and
   // the preflights only check what the apps left to install need.
@@ -414,7 +448,11 @@ async function main(): Promise<void> {
       run: ({ spawn }) =>
         spawn(['git', '-C', join(projects, app), 'pull', '--ff-only']),
     }));
-    if (!(await section('⬇️  Updating repositories', pulls, pulls.length))) {
+    const pulled = await section('⬇️  Updating repositories', pulls, {
+      maxJobs: pulls.length,
+      compact: true,
+    });
+    if (!pulled) {
       return;
     }
   }
@@ -484,7 +522,9 @@ async function main(): Promise<void> {
     });
   }
   if (preflights.length) {
-    if (!(await section('🔍 Preflight checks', preflights, 1))) return;
+    if (!(await section('🔍 Preflight checks', preflights, { maxJobs: 1 }))) {
+      return;
+    }
   }
 
   // Installs run in the background, where a sudo prompt would break the
@@ -524,19 +564,10 @@ async function main(): Promise<void> {
     };
   });
   const jobs = Number(process.env.INSTALL_APPS_JOBS) || 3;
-  if (!(await section('📦 Installing apps', steps, jobs))) return;
+  if (!(await section('📦 Installing apps', steps, { maxJobs: jobs }))) return;
 
-  const installed = pending.map((install) => install.name);
-  const upToDate = installs.length - pending.length;
-  if (!installed.length) {
-    console.log(`\n🎉 Everything is up to date (${took()}).`);
-  } else if (upToDate) {
-    console.log(
-      `\n🎉 Installed ${installed.join(', ')}; ${upToDate} up to date (${took()}).`,
-    );
-  } else {
-    console.log(`\n🎉 Installed ${installed.join(', ')} (${took()}).`);
-  }
+  console.log(`\n🎉 Done in ${took()}`);
+  console.log(dim(`   Logs: ${logDir.replace(homedir(), '~')}`));
 }
 
 if (import.meta.main) await main();

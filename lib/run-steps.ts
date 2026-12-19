@@ -4,7 +4,8 @@
 // to its own log file in logDir.
 //
 // On a terminal the rows update in place, with a timer on running steps.
-// Otherwise (Alfred, a pipe) each row is printed once, when it is final.
+// Otherwise (Alfred, a pipe) each row is printed once, when it is final. A
+// compact section is one line, with the title and how many steps are done.
 
 import { type ChildProcess, spawn } from 'node:child_process';
 import { closeSync, openSync, writeSync } from 'node:fs';
@@ -71,6 +72,30 @@ export function statusText(step: Step, state: StepState, at: number): string {
   }
 }
 
+// A compact section's status: steps done so far, then the result.
+export function compactText(
+  steps: Step[],
+  states: StepState[],
+  seconds: number,
+): string {
+  const done = states.filter(
+    (state) => state.kind === 'skipped' || state.kind === 'done',
+  ).length;
+  const failed = steps.filter((_, i) => {
+    const state = states[i];
+    return state.kind === 'done' && state.code !== 0;
+  });
+  const busy = states.some(
+    (state) => state.kind === 'waiting' || state.kind === 'running',
+  );
+  if (busy) return `🔨 ${done}/${steps.length}`;
+  if (failed.length) {
+    const names = failed.map((step) => step.name).join(', ');
+    return `❌ ${done - failed.length}/${steps.length}, failed: ${names}`;
+  }
+  return `✅ ${done}/${steps.length} (${duration(seconds)})`;
+}
+
 export class Runner {
   readonly logDir: string;
   readonly #write: (text: string) => void;
@@ -114,7 +139,9 @@ export class Runner {
     title: string,
     steps: Step[],
     maxJobs: number,
+    { compact = false }: { compact?: boolean } = {},
   ): Promise<Failure[]> {
+    const started = now();
     const states: StepState[] = steps.map((step) =>
       step.run ? { kind: 'waiting' } : { kind: 'skipped' },
     );
@@ -130,8 +157,14 @@ export class Runner {
 
     const printed = new Set<number>();
     let drawn = false;
-    const render = () => {
+    const render = (final = false) => {
       const at = now();
+      if (compact) {
+        const line = `${title} ... ${compactText(steps, states, at - started)}`;
+        if (this.#tty) this.#write(`\r\x1b[2K${line}${final ? '\n' : ''}`);
+        else if (final) this.#write(`${line}\n`);
+        return;
+      }
       const rows = steps.map((step, i) => {
         const name = `${step.name} ...`.padEnd(width + 4);
         return `  [${i + 1}/${steps.length}] ${name} ${statusText(step, states[i], at)}`;
@@ -154,13 +187,13 @@ export class Runner {
     const runGroup = async (indexes: number[]) => {
       for (const i of indexes) {
         if (failed) return;
-        const started = now();
-        states[i] = { kind: 'running', started };
+        const stepStarted = now();
+        states[i] = { kind: 'running', started: stepStarted };
         this.#running.add(steps[i].name);
         render();
         const code = await this.#runStep(steps[i], logs[i]);
         this.#running.delete(steps[i].name);
-        states[i] = { kind: 'done', code, seconds: now() - started };
+        states[i] = { kind: 'done', code, seconds: now() - stepStarted };
         if (code !== 0) failed = true;
         render();
         if (code !== 0) return;
@@ -171,7 +204,7 @@ export class Runner {
       while (!failed && queue.length) await runGroup(queue.shift() ?? []);
     };
 
-    this.#write(`\n${title}\n`);
+    this.#write(compact ? '\n' : `\n${title}\n`);
     if (this.#tty) this.#write('\x1b[?25l\x1b[?7l');
     render();
     const timer = this.#tty ? setInterval(render, this.#refreshMs) : undefined;
@@ -181,7 +214,7 @@ export class Runner {
       states.forEach((state, i) => {
         if (state.kind === 'waiting') states[i] = { kind: 'not-started' };
       });
-      render();
+      render(true);
     } finally {
       clearInterval(timer);
       this.restoreTerminal();
