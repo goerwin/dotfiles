@@ -3,7 +3,7 @@
 // require() in init.js.
 {
   "compilerOptions": {
-    "target": "es2022",
+    "target": "es2025",
     "module": "preserve",
     "strict": true,
     "noEmit": true,
@@ -11,7 +11,7 @@
     "erasableSyntaxOnly": true,
     "verbatimModuleSyntax": true,
     "types": [],
-    "lib": ["es2022"]
+    "lib": ["es2025"]
   },
   "files": [
     "/Applications/Hammerspoon 2.app/Contents/Resources/hammerspoon.d.ts",
