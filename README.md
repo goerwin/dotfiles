@@ -15,6 +15,10 @@ make install-apps APP=financer PLATFORM=ios # Only that platform (ios or mac)
 These run `git pull --ff-only` first. Add `NO_UPDATE=1` to install the local
 checkout as is (`--no-update` when running a `bin/` script directly).
 
+`install-apps` skips an app when its clean repo is still on the commit it was
+last installed from, and the iOS app's profile isn't near expiry. Add
+`FORCE=1` (`--force`) to reinstall anyway, e.g. after deleting an app by hand.
+
 ## Layout
 
 | Folder        | Ends up in                                                     |

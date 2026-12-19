@@ -15,6 +15,9 @@
 #                     (for apps that show the profile expiry inside the app)
 #   IOS_PROFILE_RENEW_DAYS  default 3; cached profiles with fewer days left
 #                     are renewed (see ios_renew_profiles)
+#   IOS_INSTALL_RESULT_FILE  when set, receives the expiry (epoch seconds) of
+#                     the profile installed on the phone, for dotfiles'
+#                     install-apps.zsh to know when to reinstall
 # The device UDID must come from IOS_DEVICE_UDID in the environment; installs
 # are always tied to the explicitly chosen device.
 #
@@ -176,6 +179,13 @@ ios_install_app() {
   xcrun devicectl device install app \
     --device "$IOS_DEVICE_UDID" \
     "$IOS_APP_PATH"
+
+  if [[ -n "${IOS_INSTALL_RESULT_FILE:-}" ]]; then
+    local installedExpiry
+    installedExpiry=$(security cms -D -i "$IOS_APP_PATH/embedded.mobileprovision" \
+      | plutil -extract ExpirationDate raw -o - -) || return 1
+    date -j -u -f '%Y-%m-%dT%H:%M:%SZ' "$installedExpiry" +%s >"$IOS_INSTALL_RESULT_FILE" || return 1
+  fi
 
   if [[ -n "${timestamp:-}" ]]; then
     echo "\n🕒 Timestamp: $timestamp"

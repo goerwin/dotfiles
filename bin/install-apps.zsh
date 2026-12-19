@@ -1,48 +1,46 @@
 #!/bin/zsh
 # alfred-title: Install Apps
-# alfred-subtitle: Pull and install apps · Tab → an app, ios or mac, and/or --no-update
-# alfred-args: e.g. mic-muter, financer ios · ios or mac · --no-update · empty = all · help = list apps
+# alfred-subtitle: Pull and install changed apps · Tab → an app, ios or mac, --no-update and/or --force
+# alfred-args: e.g. mic-muter, financer ios · ios or mac · --no-update · --force · empty = all · help = list apps
 set -euo pipefail
+zmodload zsh/datetime
 
 # Every app, in install order. main says how each one installs.
 allApps=(financer daylier mic-muter key-remapper chatter flyder)
 
-# Keeps a step when no platform was requested, or it is the requested one.
-# The third argument is how the app signs, which picks the signing preflight:
-# "local" for the local certificate, or "apple" for apps that need an Apple
-# provisioning profile (see lib/signing.zsh).
+# Adds an install when no platform was requested, or it is the requested one.
+# Arguments: platform (mac or ios), how the app signs, step name, command.
+# Signing picks the preflight: "local" for the local certificate, or "apple"
+# for apps that need an Apple provisioning profile (see lib/signing.zsh).
 consider() {
-  local target=$1
-  [[ -z "$platform" || "$platform" == "$target" ]] || return 0
-  appInstalls+=("$2")
-  [[ "$target" == ios ]] && needsIOS=1
-  if [[ "$3" == apple ]]; then needsSigning=1; else needsLocalSigning=1; fi
-  return 0
+  [[ -z "$platform" || "$platform" == "$1" ]] || return 0
+  appInstalls+=("$app|$1|$2|$3|$4")
 }
 
 main() {
-  local app needsIOS=0 needsSigning=0 needsLocalSigning=0
-  local -a updates=() installs=() selected=() appInstalls=() preflights=()
+  local app target sign name command needsIOS=0 needsSigning=0 needsLocalSigning=0
+  local -a updates=() installs=() selected=() appInstalls=() candidates=() preflights=()
+  local -a installed=() upToDate=()
   for app in "${apps[@]}"; do
     appInstalls=()
     case "$app" in
       financer)
-        consider mac "Financer (macOS)|Installed|make -C ${(q)HOME}/Projects/financer/ios install-mac" apple
-        consider ios "Financer (iOS)|Installed|zsh ${(q)HOME}/Projects/financer/ios/install.zsh" apple
+        consider mac apple "Financer (macOS)" "make -C ${(q)HOME}/Projects/financer/ios install-mac"
+        consider ios apple "Financer (iOS)" "zsh ${(q)HOME}/Projects/financer/ios/install.zsh"
         ;;
       daylier)
-        consider mac "Daylier (macOS)|Installed|make -C ${(q)HOME}/Projects/daylier install-mac" apple
-        consider ios "Daylier (iOS)|Installed|make -C ${(q)HOME}/Projects/daylier install" apple
+        consider mac apple "Daylier (macOS)" "make -C ${(q)HOME}/Projects/daylier install-mac"
+        consider ios apple "Daylier (iOS)" "make -C ${(q)HOME}/Projects/daylier install"
         ;;
       mic-muter)
-        consider mac "Mic Muter|Installed|make -C ${(q)HOME}/Projects/mic-muter install" local ;;
+        consider mac local "Mic Muter" "make -C ${(q)HOME}/Projects/mic-muter install" ;;
       key-remapper)
-        consider mac "Key Remapper|Installed|make -C ${(q)HOME}/Projects/key-remapper install" local ;;
+        consider mac local "Key Remapper" "make -C ${(q)HOME}/Projects/key-remapper install" ;;
       chatter)
-        consider mac "Chatter|Installed|make -C ${(q)HOME}/Projects/chatter install" local ;;
+        consider mac local "Chatter" "make -C ${(q)HOME}/Projects/chatter install" ;;
       flyder)
-        consider mac "Flyder|Installed|make -C ${(q)HOME}/Projects/flyder install" local
-        consider ios "Flyder (iOS)|Installed|make -C ${(q)HOME}/Projects/flyder ios-install" apple
+        consider mac local "Flyder" "make -C ${(q)HOME}/Projects/flyder install"
+        consider ios apple "Flyder (iOS)" "make -C ${(q)HOME}/Projects/flyder ios-install"
         ;;
     esac
     if (( ! ${#appInstalls} )); then
@@ -54,7 +52,7 @@ main() {
     fi
     selected+=("$app")
     updates+=("$app|Updated|git -C ${(q)HOME}/Projects/$app pull --ff-only")
-    installs+=("${appInstalls[@]}")
+    candidates+=("${appInstalls[@]}")
   done
   apps=("${selected[@]}")
 
@@ -65,6 +63,26 @@ main() {
   else
     print -r -- "Installing without updating repos: ${(j:, :)apps}. Logs: $logDir"
   fi
+  (( force )) && print -r -- "Reinstalling even the apps that are up to date."
+
+  # Pull first: whether an app is up to date depends on the pulled commit, and
+  # the preflights only check what the apps left to install need.
+  (( update )) && run_section "⬇️  Updating repositories" "${updates[@]}"
+
+  libTree=$(git -C "$dotfilesDir" rev-parse HEAD:lib 2>/dev/null) || libTree=
+  [[ -n "$libTree" && -z "$(git -C "$dotfilesDir" status --porcelain -- lib)" ]] || libTree=
+  for candidate in "${candidates[@]}"; do
+    IFS='|' read -r app target sign name command <<<"$candidate"
+    if install_is_current "$app" "$target"; then
+      installs+=("$name|Up to date|")
+      upToDate+=("$name")
+      continue
+    fi
+    installs+=("$name|Installed|install_step $app $target $command")
+    installed+=("$name")
+    [[ "$target" == ios ]] && needsIOS=1
+    if [[ "$sign" == apple ]]; then needsSigning=1; else needsLocalSigning=1; fi
+  done
 
   if (( needsIOS )); then
     configure_ios
@@ -75,10 +93,52 @@ main() {
   (( needsLocalSigning )) && preflights+=("Local signing certificate|Ready|local_signing_prepare")
   (( ${#preflights} )) && run_section "🔍 Preflight checks" "${preflights[@]}"
 
-  (( update )) && run_section "⬇️  Updating repositories" "${updates[@]}"
   run_section "📦 Installing apps" "${installs[@]}"
 
-  printf '\n🎉 Installed %s (%s).\n' "${(j:, :)apps}" "$(duration "$((SECONDS - startedAt))")"
+  local took=$(duration "$((SECONDS - startedAt))")
+  if (( ! ${#installed} )); then
+    printf '\n🎉 Everything is up to date (%s).\n' "$took"
+  elif (( ${#upToDate} )); then
+    printf '\n🎉 Installed %s; %d up to date (%s).\n' "${(j:, :)installed}" "${#upToDate}" "$took"
+  else
+    printf '\n🎉 Installed %s (%s).\n' "${(j:, :)installed}" "$took"
+  fi
+}
+
+# An install is up to date when its repo, clean, is on the commit it was last
+# installed from, with the same committed lib/ in this repo. An iOS install
+# also needs its profile to stay valid for longer than the renewal window, or
+# the app stops opening on the phone. --force reinstalls anyway.
+install_is_current() {
+  local app=$1 target=$2 repo="$HOME/Projects/$1" stateFile="$stateDir/$1-$2"
+  local commit lib expiry
+  (( ! force )) && [[ -n "$libTree" && -r "$stateFile" ]] || return 1
+  read -r commit lib expiry <"$stateFile" || return 1
+  [[ "$commit" == "$(git -C "$repo" rev-parse HEAD 2>/dev/null)" && "$lib" == "$libTree" ]] || return 1
+  [[ -z "$(git -C "$repo" status --porcelain 2>/dev/null)" ]] || return 1
+  if [[ "$target" == ios ]]; then
+    [[ "$expiry" == <-> ]] || return 1
+    (( expiry - EPOCHSECONDS >= ${IOS_PROFILE_RENEW_DAYS:-3} * 86400 )) || return 1
+  fi
+}
+
+# Runs an install command and, when it succeeds from a clean repo, records what
+# was installed for install_is_current. The iOS installs write the expiry of
+# the profile they put on the phone to IOS_INSTALL_RESULT_FILE.
+install_step() {
+  local app=$1 target=$2 repo="$HOME/Projects/$1" stateFile="$stateDir/$1-$2"
+  local resultFile="$logDir/$1-$2.result" commit expiry=
+  shift 2
+  rm -f -- "$stateFile"
+  IOS_INSTALL_RESULT_FILE=$resultFile "$@" || return
+  [[ -n "$libTree" && -z "$(git -C "$repo" status --porcelain)" ]] || return 0
+  commit=$(git -C "$repo" rev-parse HEAD) || return 0
+  if [[ "$target" == ios ]]; then
+    [[ -r "$resultFile" ]] && expiry=$(<"$resultFile")
+    [[ "$expiry" == <-> ]] || return 0
+  fi
+  mkdir -p -- "$stateDir"
+  print -r -- "$commit $libTree $expiry" >"$stateFile"
 }
 
 platform_name() {
@@ -86,19 +146,22 @@ platform_name() {
 }
 
 usage() {
-  print -r -- "Usage: install-apps.zsh [--no-update] [app] [ios|mac]"
+  print -r -- "Usage: install-apps.zsh [--no-update] [--force] [app] [ios|mac]"
   print -r -- "Apps: ${(j:, :)allApps}"
   print -r -- "Omit the app to install all. ios or mac installs only that platform."
   print -r -- "--no-update skips pulling the app repos, to install local changes."
+  print -r -- "Apps already installed from their current commit are skipped; --force reinstalls them."
 }
 
 # Alfred passes everything as one string, so each flag is matched as a word.
 update=1
+force=0
 platform=
 words=()
 for word in ${=*}; do
   case "${(L)word}" in
     --no-update) update=0 ;;
+    --force) force=1 ;;
     ios|--ios)
       [[ -z "$platform" ]] || { print -ru2 -- "Choose one platform: ios or mac."; exit 1; }
       platform=ios ;;
@@ -129,6 +192,8 @@ logDir=$(mktemp -d "${TMPDIR:-/tmp}/install-apps.XXXXXX")
 startedAt=$SECONDS
 logIdx=0
 dotfilesDir="${0:A:h:h}"
+stateDir="${XDG_STATE_HOME:-$HOME/.local/state}/install-apps"
+libTree=
 previewLines=8
 rendererPid=
 previewHeader=
@@ -166,6 +231,10 @@ run_section() {
   for (( i = 1; i <= total; i++ )); do
     spec="$specs[i]"
     IFS='|' read -r name label command <<<"$spec"
+    if [[ -z "$command" ]]; then
+      printf '  [%d/%d] %s ... ⏭️  %s\n' "$i" "$total" "$name" "$label"
+      continue
+    fi
     currentStep=$name
     logIdx=$((logIdx + 1))
     local logFile="$logDir/$(printf '%02d' "$logIdx")-${name//[^a-zA-Z0-9]/-}.log"

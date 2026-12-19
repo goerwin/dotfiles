@@ -3,6 +3,7 @@ BIOME := pnpm exec biome
 TSC := pnpm exec tsc
 HS2_APP := /Applications/Hammerspoon 2.app
 UPDATE_FLAG := $(if $(NO_UPDATE),--no-update)
+FORCE_FLAG := $(if $(FORCE),--force)
 
 .PHONY: lint fix test test-skills-unit test-skills test-skills-codex build-skills install-skills install install-apps save-brew install-brew install-brew-force
 
@@ -48,7 +49,7 @@ install:
 	zsh bin/install.zsh $(UPDATE_FLAG)
 
 install-apps:
-	@zsh bin/install-apps.zsh $(UPDATE_FLAG) "$(APP)" "$(PLATFORM)"
+	@zsh bin/install-apps.zsh $(UPDATE_FLAG) $(FORCE_FLAG) "$(APP)" "$(PLATFORM)"
 
 save-brew:
 	@./bin/save-brew.zsh
