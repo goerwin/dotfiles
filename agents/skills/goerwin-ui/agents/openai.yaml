@@ -1,0 +1,5 @@
+interface:
+  display_name: "Goerwin UI"
+  short_description: "Show the user web pages and collect their answers"
+policy:
+  allow_implicit_invocation: true

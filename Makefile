@@ -21,7 +21,8 @@ lint: node_modules
 # checks their includes and links.
 test: node_modules build-skills
 	node --experimental-vm-modules --no-warnings=ExperimentalWarning --test \
-		'generators/**/tests/*.test.ts' 'bin/tests/*.test.ts' 'lib/tests/*.test.ts' 'home/.*/**/tests/*.test.ts'
+		'generators/**/tests/*.test.ts' 'bin/tests/*.test.ts' 'lib/tests/*.test.ts' 'home/.*/**/tests/*.test.ts' \
+		'agents/skills/*/tests/*.test.ts'
 
 # The skills e2e harness's own tests: no agents or tokens, but they need the
 # macOS sandbox and wt, so CI doesn't run them.

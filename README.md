@@ -107,7 +107,10 @@ make test-skills      # Run the skills end to end with agents (costs tokens)
 ## Skills
 
 [`agents/skills/`](agents/skills) holds the `goerwin-*` skills for day-to-day
-work. They run only when called by name.
+work. They run only when called by name, except `goerwin-ui`, which agents
+pick on their own to show pages and collect answers. It keeps its sessions in
+`~/.goerwin/ui/`. A skill's `tests/` run with `make test` and aren't
+installed.
 
 A `[Include: name.md](../shared/name.md)` line pulls in
 `agents/skills/shared/name.md`, and `name.md#heading` pulls in only that
