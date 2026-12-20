@@ -47,7 +47,7 @@ export const modeRules = [
     manipulators: [
       {
         type: 'basic',
-        conditions: [{ name: 'f18isDown', type: 'variable_if', value: 1 }],
+        conditions: [{ name: F18_IS_DOWN, type: 'variable_if', value: 1 }],
         from: {
           key_code: 'c',
           modifiers: { mandatory: ['left_option'], optional: ['any'] },

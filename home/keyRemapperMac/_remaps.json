@@ -1,4 +1,4 @@
-// Mirrors .config/karabiner/profile.ts (devices and simple_modifications)
+// Mirrors generators/karabiner/profile.ts (devices and simple_modifications)
 [
   // Keyboard 32:9494
   { "from": "GraveAccent", "to": "GraveAccent", "keyboard": "32:9494" },

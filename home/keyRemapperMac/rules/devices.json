@@ -1,49 +1,6 @@
-// "Device - *" rules (mirrors .config/karabiner/rules/devices.ts)
+// "Device - *" rules (mirrors generators/karabiner/rules/devices.ts)
 // G10 Control (keyboard: productId:vendorId)
 [
-  // Device - G10 Control - Apps (Anki)
-  {
-    "from": [
-      "LeftArrow",
-      "RightArrow",
-      "Back",
-      "DownArrow",
-      "UpArrow",
-      "PlayPause"
-    ],
-    "keyboard": "4133:6421",
-    "app": "net.ankiweb.launcher",
-    "to": ["1", "4", "D", "Tab", "ShiftL+Tab", "R"]
-  },
-
-  // Device - G10 Control - Apps (Vocabuler)
-  {
-    "from": [
-      "Back",
-      "Application",
-      "Enter",
-      "Dictation",
-      "PlayPause",
-      "UpArrow",
-      "RightArrow",
-      "DownArrow",
-      "LeftArrow"
-    ],
-    "keyboard": "4133:6421",
-    "app": "com.google.Chrome.app.eaigkbdbodohacojejngkapnlolpkjck",
-    "to": [
-      "ShiftL+Tab",
-      "Tab",
-      "Space",
-      "Enter",
-      "GraveAccent",
-      "1",
-      "2",
-      "3",
-      "4"
-    ]
-  },
-
   // Device - G10 Control - Apps (Google Chrome)
   {
     "from": ["Enter", "PlayPause"],

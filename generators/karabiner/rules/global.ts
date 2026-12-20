@@ -5,7 +5,7 @@
 
 import { F18_IS_DOWN, LOCAL_PW } from '../constants.ts';
 import {
-  doubleTapToManipupators,
+  doubleTapToManipulators,
   getKarabinerEventFromLetter,
 } from '../helper.ts';
 
@@ -30,8 +30,8 @@ export const globalRules = [
         type: 'basic',
         from: { key_code: 'f18', modifiers: { optional: ['any'] } },
         parameters: { 'basic.to_if_alone_timeout_milliseconds': 300 },
-        to: [{ set_variable: { name: 'f18isDown', value: 1 } }],
-        to_after_key_up: [{ set_variable: { name: 'f18isDown', value: 0 } }],
+        to: [{ set_variable: { name: F18_IS_DOWN, value: 1 } }],
+        to_after_key_up: [{ set_variable: { name: F18_IS_DOWN, value: 0 } }],
         to_if_alone: [{ key_code: 'escape' }],
       },
     ],
@@ -107,7 +107,7 @@ export const globalRules = [
   },
   {
     description: 'Global - Double Fn to Cmd + option + 9 (whisperer)',
-    manipulators: doubleTapToManipupators({
+    manipulators: doubleTapToManipulators({
       type: 'vendor',
       key: 'keyboard_fn',
       globalVar: 'g_whisperer_pressed',
@@ -116,7 +116,7 @@ export const globalRules = [
   },
   {
     description: 'Global - Double Shift to Capslock',
-    manipulators: doubleTapToManipupators({
+    manipulators: doubleTapToManipulators({
       key: 'left_shift',
       to: [{ key_code: 'caps_lock' }],
       globalVar: 'g_shift_pressed',
@@ -134,70 +134,20 @@ export const globalRules = [
         },
         to: [{ key_code: key }],
       })),
-      {
+      ...Object.entries({
+        f1: 'display_brightness_decrement',
+        f2: 'display_brightness_increment',
+        f7: 'rewind',
+        f8: 'play_or_pause',
+        f9: 'fast_forward',
+        f10: 'mute',
+        f11: 'volume_decrement',
+        f12: 'volume_increment',
+      }).map(([key, consumerKey]) => ({
         type: 'basic',
-        from: {
-          key_code: 'f1',
-          modifiers: { optional: ['caps_lock'] },
-        },
-        to: [{ consumer_key_code: 'display_brightness_decrement' }],
-      },
-      {
-        type: 'basic',
-        from: {
-          key_code: 'f2',
-          modifiers: { optional: ['caps_lock'] },
-        },
-        to: [{ consumer_key_code: 'display_brightness_increment' }],
-      },
-      {
-        type: 'basic',
-        from: {
-          key_code: 'f7',
-          modifiers: { optional: ['caps_lock'] },
-        },
-        to: [{ consumer_key_code: 'rewind' }],
-      },
-      {
-        type: 'basic',
-        from: {
-          key_code: 'f8',
-          modifiers: { optional: ['caps_lock'] },
-        },
-        to: [{ consumer_key_code: 'play_or_pause' }],
-      },
-      {
-        type: 'basic',
-        from: {
-          key_code: 'f9',
-          modifiers: { optional: ['caps_lock'] },
-        },
-        to: [{ consumer_key_code: 'fast_forward' }],
-      },
-      {
-        type: 'basic',
-        from: {
-          key_code: 'f10',
-          modifiers: { optional: ['caps_lock'] },
-        },
-        to: [{ consumer_key_code: 'mute' }],
-      },
-      {
-        type: 'basic',
-        from: {
-          key_code: 'f11',
-          modifiers: { optional: ['caps_lock'] },
-        },
-        to: [{ consumer_key_code: 'volume_decrement' }],
-      },
-      {
-        type: 'basic',
-        from: {
-          key_code: 'f12',
-          modifiers: { optional: ['caps_lock'] },
-        },
-        to: [{ consumer_key_code: 'volume_increment' }],
-      },
+        from: { key_code: key, modifiers: { optional: ['caps_lock'] } },
+        to: [{ consumer_key_code: consumerKey }],
+      })),
     ],
   },
   {

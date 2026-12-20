@@ -1,6 +1,6 @@
-// "Apps (...)" rules (mirrors .config/karabiner/rules/apps.ts)
+// "Apps (...)" rules (mirrors generators/karabiner/rules/apps.ts)
 [
-  // Apps (Finder, Google Chrome, Supacode, Warp, Xcode) - Cmd + H/L and F3/F4 to prev/next tab
+  // Apps (Finder, Google Chrome, etc.) - Cmd + H/L and F3/F4 to prev/next tab
   {
     "from": ["H", "L"],
     "modifiers": ["CmdL"],
@@ -26,14 +26,6 @@
     "from": ["F5", "F6"],
     "app": "com.google.Chrome",
     "to": ["AltL+U", "AltL+T"]
-  },
-
-  // Apps (Google Chrome) - Toggle full-screen
-  {
-    "from": ["F"],
-    "modifiers": ["CmdL", "AltL"],
-    "app": "com.google.Chrome",
-    "to": "CmdL+CtrlL+F"
   },
 
   // Apps (Google Chrome) - Unfocus omnibar

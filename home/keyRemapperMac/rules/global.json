@@ -1,4 +1,4 @@
-// "Global - *" rules (mirrors .config/karabiner/rules/global.ts)
+// "Global - *" rules (mirrors generators/karabiner/rules/global.ts)
 [
   // Global - CapsLock to F18 (see _remaps.json), tap to Esc
   { "from": ["F18"], "optional": ["any"], "tap": "Esc" },

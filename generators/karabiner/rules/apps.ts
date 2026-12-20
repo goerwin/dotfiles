@@ -7,6 +7,7 @@ import {
   f3f4CmdHCmdLTabberConditions,
   googleChromeConditions,
 } from '../constants.ts';
+import { frontmostApp } from '../helper.ts';
 
 export const appsRules = [
   {
@@ -102,25 +103,6 @@ export const appsRules = [
     ],
   },
   {
-    description: 'Apps (Google Chrome) - Toggle full-screen',
-    manipulators: [
-      {
-        type: 'basic',
-        conditions: googleChromeConditions,
-        from: {
-          key_code: 'f',
-          modifiers: { mandatory: ['left_command', 'left_option'] },
-        },
-        to: [
-          {
-            key_code: 'f',
-            modifiers: ['left_command', 'left_control'],
-          },
-        ],
-      },
-    ],
-  },
-  {
     description: 'Apps (Google Chrome) - Unfocus omnibar',
     manipulators: [
       {
@@ -167,12 +149,7 @@ export const appsRules = [
     description: 'Apps (Terminal) - Cmd + Left/Right to start/end of line',
     manipulators: ['left_arrow', 'right_arrow'].map((key, index) => ({
       type: 'basic',
-      conditions: [
-        {
-          bundle_identifiers: ['com.apple.Terminal'],
-          type: 'frontmost_application_if',
-        },
-      ],
+      conditions: frontmostApp('com.apple.Terminal'),
       from: {
         key_code: key,
         modifiers: { mandatory: ['left_command'], optional: ['caps_lock'] },
@@ -186,12 +163,7 @@ export const appsRules = [
     manipulators: [
       {
         type: 'basic',
-        conditions: [
-          {
-            bundle_identifiers: ['com.apple.Terminal'],
-            type: 'frontmost_application_if',
-          },
-        ],
+        conditions: frontmostApp('com.apple.Terminal'),
         from: {
           key_code: 'o',
           modifiers: { mandatory: ['left_command'], optional: ['caps_lock'] },
@@ -205,12 +177,7 @@ export const appsRules = [
     manipulators: [
       {
         type: 'basic',
-        conditions: [
-          {
-            bundle_identifiers: ['com.tinyspeck.slackmacgap'],
-            type: 'frontmost_application_if',
-          },
-        ],
+        conditions: frontmostApp('com.tinyspeck.slackmacgap'),
         from: {
           key_code: 'p',
           modifiers: { mandatory: ['left_command'] },
@@ -224,12 +191,7 @@ export const appsRules = [
     manipulators: [
       {
         type: 'basic',
-        conditions: [
-          {
-            bundle_identifiers: ['app.supabit.supacode'],
-            type: 'frontmost_application_if',
-          },
-        ],
+        conditions: frontmostApp('app.supabit.supacode'),
         from: {
           key_code: 'o',
           modifiers: { mandatory: ['left_command'] },
@@ -243,12 +205,7 @@ export const appsRules = [
     manipulators: [
       {
         type: 'basic',
-        conditions: [
-          {
-            bundle_identifiers: ['com.blizzard.starcraft2'],
-            type: 'frontmost_application_if',
-          },
-        ],
+        conditions: frontmostApp('com.blizzard.starcraft2'),
         from: {
           key_code: 'd',
           modifiers: { mandatory: ['left_command'] },
@@ -258,12 +215,7 @@ export const appsRules = [
       // keep cmd+F1/F2 as is (outside SC2 they are sent as plain F1/F2)
       ...['f1', 'f2'].map((key) => ({
         type: 'basic',
-        conditions: [
-          {
-            bundle_identifiers: ['com.blizzard.starcraft2'],
-            type: 'frontmost_application_if',
-          },
-        ],
+        conditions: frontmostApp('com.blizzard.starcraft2'),
         from: {
           key_code: key,
           modifiers: { mandatory: ['left_command'], optional: ['any'] },

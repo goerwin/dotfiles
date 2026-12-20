@@ -32,14 +32,14 @@ export function getKarabinerEventFromLetter(letter: unknown) {
 /**
  * Generates the Karabiner Event from a long tap on a key
  *
- * @param args - Arguments for the long tap to manipupators
+ * @param args - Arguments for the long tap to manipulators
  * @param args.key - The key to be tapped
  * @param args.to - The manipupators to be applied when the key is held down
  * @param args.type - The type of key to be tapped, either 'normal' or 'vendor'
  *
- * @returns Karabiner event representation of the long tap to manipupators
+ * @returns Karabiner event representation of the long tap to manipulators
  */
-export function longTapToManipupators(args: {
+export function longTapToManipulators(args: {
   key: string;
   to: unknown;
   type?: 'normal' | 'vendor';
@@ -65,15 +65,15 @@ export function longTapToManipupators(args: {
 /**
  * Generates the Karabiner events for a double-tap-to-toggle behaviour.
  *
- * @param args - Arguments for the double tap to manipupators
+ * @param args - Arguments for the double tap to manipulators
  * @param args.key - The key to be double-tapped
  * @param args.to - The events emitted on the second tap
  * @param args.globalVar - The variable name used to track the pressed state
  * @param args.type - The type of key, either 'normal' or 'vendor'
  *
- * @returns Karabiner event representation of the double tap to manipupators
+ * @returns Karabiner event representation of the double tap to manipulators
  */
-export function doubleTapToManipupators(args: {
+export function doubleTapToManipulators(args: {
   key: string;
   to: unknown;
   globalVar: string;
@@ -107,4 +107,13 @@ export function doubleTapToManipupators(args: {
       },
     },
   ];
+}
+
+/**
+ * A condition that matches when one of these apps is in front.
+ *
+ * @param bundleIds - The apps' bundle identifiers
+ */
+export function frontmostApp(...bundleIds: string[]) {
+  return [{ type: 'frontmost_application_if', bundle_identifiers: bundleIds }];
 }

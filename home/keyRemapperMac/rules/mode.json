@@ -1,4 +1,4 @@
-// "Mode - *" rules (mirrors .config/karabiner/rules/mode.ts)
+// "Mode - *" rules (mirrors generators/karabiner/rules/mode.ts)
 [
   // Mode - VIM
   {
