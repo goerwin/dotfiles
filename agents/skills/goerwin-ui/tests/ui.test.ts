@@ -1,14 +1,20 @@
 import assert from 'node:assert/strict';
-import { type ChildProcess, execFile, spawn } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { execFile } from 'node:child_process';
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { after, before, test } from 'node:test';
+import { after, test } from 'node:test';
 
 const cli = join(import.meta.dirname, '../scripts/ui.ts');
 const home = mkdtempSync(join(tmpdir(), 'goerwin-ui-test-'));
 const env = { ...process.env, GOERWIN_UI_HOME: home };
-const started: string[] = [];
+const pids: number[] = [];
 
 type Result = { code: number; stdout: string; stderr: string };
 
@@ -25,44 +31,17 @@ function run(...args: string[]) {
   });
 }
 
-function runInBackground(...args: string[]) {
-  const child = spawn(process.execPath, [cli, ...args], { env });
-  let stdout = '';
-  child.stdout.on('data', (chunk) => {
-    stdout += chunk;
-  });
-  const done = new Promise<Result>((resolve) => {
-    child.on('close', (code) =>
-      resolve({ code: code ?? 1, stdout, stderr: '' }),
-    );
-  });
-  return { child, done };
-}
+const serverPid = (id: string) =>
+  JSON.parse(readFileSync(join(home, id, 'server.json'), 'utf8')).pid as number;
 
-async function start() {
-  const result = await run('start', '--no-open', '--title', 'Test');
-  assert.equal(result.code, 0, result.stderr);
-  const session = JSON.parse(result.stdout) as { session: string; url: string };
-  started.push(session.session);
-  return session;
-}
-
-function page(name: string, html: string) {
-  const file = join(home, name);
+async function open(html: string, ...flags: string[]) {
+  const file = join(home, `input-${Math.random()}.html`);
   writeFileSync(file, html);
-  return file;
-}
-
-type State = { round: number; mode: string; answered: boolean };
-const state = async (url: string) =>
-  (await (await fetch(`${url}api/state`)).json()) as State;
-
-async function waitForRound(url: string, round: number) {
-  for (let i = 0; i < 100; i++) {
-    if ((await state(url)).round === round) return;
-    await new Promise((resolve) => setTimeout(resolve, 50));
-  }
-  assert.fail(`round ${round} never showed`);
+  const result = await run('open', file, '--no-open', ...flags);
+  assert.equal(result.code, 0, result.stderr);
+  const page = JSON.parse(result.stdout) as { id: string; url: string };
+  pids.push(serverPid(page.id));
+  return page;
 }
 
 const answer = (url: string, body: unknown) =>
@@ -72,125 +51,95 @@ const answer = (url: string, body: unknown) =>
     body: JSON.stringify(body),
   });
 
-let session: { session: string; url: string };
+async function stopped(url: string) {
+  for (let i = 0; i < 40; i++) {
+    try {
+      await fetch(url);
+    } catch {
+      return true;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  return false;
+}
 
-before(async () => {
-  session = await start();
-});
-
-after(async () => {
-  for (const id of started) await run('stop', id);
+after(() => {
+  for (const pid of pids) {
+    try {
+      process.kill(pid);
+    } catch {}
+  }
   rmSync(home, { recursive: true, force: true });
 });
 
-test('start serves a waiting page with the kit, only under the token', async () => {
-  const response = await fetch(session.url);
-  assert.equal(response.status, 200);
-  const html = await response.text();
-  assert.match(html, /_kit\.js/);
-  assert.match(html, /Waiting for the agent/);
-  assert.deepEqual(await state(session.url), {
-    round: 0,
-    mode: 'wait',
-    answered: false,
-  });
-  const wrong = session.url.replace(/\/[0-9a-f]+\/$/, '/nope/');
+test('open serves the page with the kit, only under its token', async () => {
+  const page = await open(
+    '<fieldset class="ui-q"><input name="db"></fieldset>',
+  );
+  const html = await (await fetch(page.url)).text();
+  assert.match(html, /<main class="ui-page">\s*<fieldset class="ui-q">/);
+  assert.match(html, /"view":false/);
+  assert.equal((await fetch(`${page.url}_kit.css`)).status, 200);
+  assert.equal((await fetch(`${page.url}_kit.js`)).status, 200);
+  const wrong = page.url.replace(/\/[0-9a-f]+\/$/, '/nope/');
   assert.equal((await fetch(wrong)).status, 404);
-  assert.equal((await fetch(`${session.url}_kit.css`)).status, 200);
 });
 
-test('ask shows the page, then prints the answers once the user sends them', async () => {
-  const file = page(
-    'q1.html',
-    '<fieldset class="ui-q"><input name="db" value="pg"></fieldset>',
-  );
-  let ask: { child: ChildProcess; done: Promise<Result> } | undefined;
-  try {
-    ask = runInBackground('ask', session.session, file);
-    await waitForRound(session.url, 1);
-    const html = await (await fetch(session.url)).text();
-    assert.match(html, /<main class="ui-page">\s*<fieldset class="ui-q">/);
-    assert.equal(
-      (
-        await answer(session.url, {
-          round: 1,
-          fields: { db: 'pg' },
-          comment: 'hi',
-        })
-      ).status,
-      200,
-    );
-    const result = await ask.done;
-    assert.equal(result.code, 0);
-    const answers = JSON.parse(result.stdout);
-    assert.equal(answers.round, 1);
-    assert.deepEqual(answers.fields, { db: 'pg' });
-    assert.equal(answers.comment, 'hi');
-  } finally {
-    ask?.child.kill();
-  }
-  assert.equal(
-    (await answer(session.url, { round: 1, fields: {} })).status,
-    409,
-  );
-  const saved = readFileSync(
-    join(home, 'sessions', session.session, 'rounds/001/answers.json'),
-    'utf8',
-  );
-  assert.match(saved, /"db": "pg"/);
-});
-
-test('show adds a round with nothing to wait for', async () => {
-  const file = page(
-    'show.html',
-    '<!doctype html><html><head><title>R</title></head><body>Report</body></html>',
-  );
-  const result = await run('show', session.session, file);
+test('wait prints the answers once sent, and the server stops', async () => {
+  const page = await open('<input name="db">', '--title', 'DB');
+  const waiting = run('wait', page.id, '--timeout', '10');
+  const response = await answer(page.url, {
+    fields: { db: 'pg' },
+    comment: 'hi',
+  });
+  assert.equal(response.status, 200);
+  const result = await waiting;
   assert.equal(result.code, 0, result.stderr);
-  assert.equal(JSON.parse(result.stdout).round, 2);
-  const html = await (await fetch(session.url)).text();
-  assert.match(html, /<head>\n<meta charset/);
-  assert.equal(
-    (await answer(session.url, { round: 2, fields: {} })).status,
-    409,
+  const answers = JSON.parse(result.stdout);
+  assert.equal(answers.id, page.id);
+  assert.deepEqual(answers.fields, { db: 'pg' });
+  assert.equal(answers.comment, 'hi');
+  assert.ok(await stopped(page.url));
+  assert.ok(existsSync(join(home, page.id, 'answers.json')));
+  // Answers stay on disk, so wait still works after the server stopped.
+  assert.equal((await run('wait', page.id)).code, 0);
+});
+
+test('wait exits 2 on timeout, and a later wait gets the answer', async () => {
+  const page = await open('<input name="x">');
+  const timedOut = await run('wait', page.id, '--timeout', '0.3');
+  assert.equal(timedOut.code, 2);
+  assert.match(timedOut.stderr, /run: .* wait /);
+  const sent = await answer(page.url, { fields: { x: 'later' } });
+  assert.equal(sent.status, 200);
+  const later = await run('wait', page.id, '--timeout', '5');
+  assert.equal(JSON.parse(later.stdout).fields.x, 'later');
+});
+
+test('a view page takes no answers and has nothing to wait for', async () => {
+  const page = await open(
+    '<!doctype html><html><head><title>R</title></head><body>Hi</body></html>',
+    '--view',
   );
-  const wait = await run('wait', session.session);
+  const html = await (await fetch(page.url)).text();
+  assert.match(html, /<head>\n<meta charset/);
+  assert.match(html, /"view":true/);
+  assert.equal((await answer(page.url, { fields: {} })).status, 409);
+  const wait = await run('wait', page.id);
   assert.equal(wait.code, 1);
   assert.match(wait.stderr, /asks nothing/);
 });
 
-test('ask exits 2 when the timeout passes, and wait picks it up later', async () => {
-  const file = page('q3.html', '<input name="x">');
-  const timedOut = await run('ask', session.session, file, '--timeout', '0.3');
-  assert.equal(timedOut.code, 2);
-  assert.match(timedOut.stderr, /run: .* wait /);
-  assert.equal(
-    (await answer(session.url, { round: 3, fields: { x: 'later' } })).status,
-    200,
-  );
-  const wait = await run('wait', session.session, '--timeout', '5');
-  assert.equal(wait.code, 0);
-  assert.equal(JSON.parse(wait.stdout).fields.x, 'later');
+test('pages run side by side on their own ports', async () => {
+  const [one, two] = await Promise.all([open('<p>1</p>'), open('<p>2</p>')]);
+  assert.notEqual(new URL(one.url).port, new URL(two.url).port);
 });
 
-test('sessions run side by side on their own ports', async () => {
-  const other = await start();
-  assert.notEqual(new URL(other.url).port, new URL(session.url).port);
-  const list = JSON.parse((await run('list')).stdout) as {
-    session: string;
-    running: boolean;
-  }[];
-  assert.ok(
-    list.some((item) => item.session === other.session && item.running),
-  );
-});
-
-test('stop ends the server, and later commands say so', async () => {
-  const other = await start();
-  const stopped = await run('stop', other.session);
-  assert.equal(JSON.parse(stopped.stdout).stopped, true);
-  await assert.rejects(fetch(other.url));
-  const ask = await run('ask', other.session, page('late.html', '<p>x</p>'));
-  assert.equal(ask.code, 1);
-  assert.match(ask.stderr, /isn't running/);
+test('wait fails when the server stopped with no answer', async () => {
+  const page = await open('<input name="x">');
+  process.kill(serverPid(page.id), 'SIGTERM');
+  assert.ok(await stopped(page.url));
+  const wait = await run('wait', page.id, '--timeout', '5');
+  assert.equal(wait.code, 1);
+  assert.match(wait.stderr, /stopped before the user answered/);
 });

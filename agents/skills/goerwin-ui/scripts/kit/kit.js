@@ -1,13 +1,12 @@
 // goerwin-ui kit: adds the widgets' behavior, collects every named field,
-// sends the answers, and follows the session to its next round. Pages don't
-// call anything; see SKILL.md for the markup.
+// and sends the answers. Pages don't call anything; see SKILL.md for the
+// markup.
 
 (() => {
-  const ui = window.__UI ?? { round: 0, mode: 'wait', answered: false };
+  const ui = window.__UI ?? { view: true, answered: false };
   const KIT = 'data-ui-kit';
   let sent = ui.answered;
   let bar;
-  let pill;
 
   function make(tag, props = {}, children = []) {
     const node = document.createElement(tag);
@@ -187,7 +186,7 @@
       make('div', { class: 'ui-bar-inner' }, [
         make('div', {
           class: 'ui-bar-message',
-          text: '✓ Sent. The agent has your answers; this page updates by itself when it shows the next one.',
+          text: '✓ Sent. Go back to the agent; you can close this tab.',
         }),
       ]),
     );
@@ -215,7 +214,6 @@
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({
-            round: ui.round,
             fields: collect(),
             comment: comment.value.trim(),
           }),
@@ -223,7 +221,7 @@
         if (response.ok) return showSent();
         const { error } = await response.json().catch(() => ({}));
         message.textContent = error ?? `Error ${response.status}`;
-        if (response.status === 409) setTimeout(() => location.reload(), 1500);
+        if (response.status === 409) return showSent();
       } catch {
         message.textContent = "Couldn't reach the agent's server.";
       }
@@ -241,23 +239,6 @@
     document.body.append(bar);
   }
 
-  // Following the session
-
-  async function poll() {
-    try {
-      const response = await fetch('api/state', { cache: 'no-store' });
-      const state = await response.json();
-      if (state.round !== ui.round) return location.reload();
-      if (state.answered && !sent && ui.mode === 'ask') showSent();
-      pill.classList.remove('ui-offline');
-      pill.textContent = ui.round ? `Live · round ${ui.round}` : 'Live';
-    } catch {
-      pill.classList.add('ui-offline');
-      pill.textContent = 'Disconnected';
-    }
-    setTimeout(poll, 1500);
-  }
-
   for (const question of document.querySelectorAll('.ui-q[data-other]')) {
     addOther(question);
   }
@@ -265,11 +246,8 @@
   for (const range of document.querySelectorAll('input[type=range]')) {
     if (!isKit(range)) addRangeValue(range);
   }
-  pill = make('div', { class: 'ui-pill', [KIT]: '', text: 'Live' });
-  document.body.append(pill);
-  if (ui.mode === 'ask') {
+  if (!ui.view) {
     buildBar();
     if (sent) showSent();
   }
-  poll();
 })();
