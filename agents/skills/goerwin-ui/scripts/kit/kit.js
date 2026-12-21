@@ -91,7 +91,11 @@
       value.textContent = range.value + (range.dataset.unit ?? '');
     };
     range.addEventListener('input', update);
-    range.after(value);
+    // A flex row keeps the value beside the slider at any width. Not marked
+    // as kit: the range inside must still count as an answer.
+    const row = make('span', { class: 'ui-range' });
+    range.before(row);
+    row.append(range, value);
     update();
   }
 

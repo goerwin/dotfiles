@@ -108,7 +108,7 @@ make test-skills      # Run the skills end to end with agents (costs tokens)
 
 [`agents/skills/`](agents/skills) holds the `goerwin-*` skills for day-to-day
 work. They run only when called by name, except `goerwin-ui`, which agents
-pick on their own to show pages and collect answers. It keeps its sessions in
+pick on their own to show pages and collect answers. It keeps its pages in
 `~/.goerwin/ui/`. A skill's `tests/` run with `make test` and aren't
 installed.
 

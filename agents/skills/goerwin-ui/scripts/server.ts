@@ -1,6 +1,6 @@
 // One page's web server, started detached by `ui.ts open`:
-// node server.ts <page-dir>. It serves the page with the kit added, and the
-// files of the folder the page came from as they are, saves the user's
+// node server.ts <page-dir>. It serves page/index.html with the kit added
+// and page/'s other files as they are, saves the user's
 // answers to answers.json, then stops. Everything lives under /<token>/, so
 // other local programs can't read or post.
 
@@ -25,6 +25,7 @@ function loadPage(path: string): Page {
   process.exit(1);
 }
 const page = loadPage(dir);
+const root = resolve(dir, 'page');
 const kitDir = join(import.meta.dirname, 'kit');
 const answersFile = join(dir, 'answers.json');
 const base = `/${page.token}/`;
@@ -54,10 +55,9 @@ const types: Record<string, string> = {
   '.woff2': 'font/woff2',
 };
 
-// A file from the page's folder, or undefined. Nothing outside the folder,
-// and no dotfiles or dot folders (.git, .env).
+// A file from page/, or undefined. Nothing outside it, and no dotfiles or
+// dot folders.
 function pageFile(route: string) {
-  if (!page.files) return undefined;
   let relative: string;
   try {
     relative = decodeURIComponent(route);
@@ -67,7 +67,6 @@ function pageFile(route: string) {
   if (relative.split(/[/\\]/).some((part) => part.startsWith('.'))) {
     return undefined;
   }
-  const root = resolve(page.files);
   const file = resolve(root, relative);
   if (!file.startsWith(root + sep)) return undefined;
   try {
@@ -95,7 +94,7 @@ function render() {
     `<script>window.__UI = ${JSON.stringify(settings)};</script>`,
     '<script src="_kit.js" defer></script>',
   ].join('\n');
-  const html = readFileSync(join(dir, 'page.html'), 'utf8');
+  const html = readFileSync(join(root, 'index.html'), 'utf8');
   if (/<head[\s>]/i.test(html)) {
     return html.replace(/<head[^>]*>/i, (head) => `${head}\n${kit}`);
   }

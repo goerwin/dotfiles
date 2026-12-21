@@ -1,9 +1,10 @@
-// Files shared by the CLI (ui.ts) and the server (server.ts). Each opened
-// page gets a folder; its files are the only state.
+// Files shared by the CLI (ui.ts) and the server (server.ts). `new` makes a
+// page's folder; its files are the only state.
 //
 // ~/.goerwin/ui/<id>/
-//   page.json      id, title, view, token, hosts, cwd, createdAt
-//   page.html      the agent's page (files it links to stay in `files`)
+//   page/          the agent's files, served as is
+//     index.html   the page, served with the kit added
+//   page.json      id, title, view, token, hosts, cwd, createdAt (on open)
 //   server.json    pid, port, url (written once the server listens)
 //   answers.json   the user's answers
 //   stopped.json   when and why the server stopped
@@ -28,9 +29,6 @@ export type Page = {
   host: string;
   urlHost: string;
   cwd: string;
-  // The folder the page came from. Its files are served next to the page,
-  // so it can link mockups, images and other pages by relative path.
-  files?: string;
   createdAt: string;
   idleHours: number;
 };
@@ -49,6 +47,11 @@ export function uiHome() {
 export function pageDir(id: string) {
   if (!/^[\w-]+$/.test(id)) throw new Error(`bad page id: ${id}`);
   return join(uiHome(), id);
+}
+
+// The agent's files: index.html and whatever it links.
+export function contentDir(id: string) {
+  return join(pageDir(id), 'page');
 }
 
 // Sorts by time, and stays readable: 20261219-143005-a1b2.

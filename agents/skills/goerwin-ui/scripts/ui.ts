@@ -2,11 +2,18 @@
 // Run `node ui.ts --help` for usage.
 
 import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, openSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import {
+  existsSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+} from 'node:fs';
+import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import {
   type Answers,
+  contentDir,
   ensureDir,
   newId,
   newToken,
@@ -18,13 +25,17 @@ import {
   writeJson,
 } from './pages.ts';
 
+const keepDays = 30;
+
 const usage = `goerwin-ui: show the user a web page and wait for their answers
 
 Usage:
-  ui.ts open <page.html|-> [--view] [--title T] [--tailnet] [--no-open]
+  ui.ts new
+      Make a page. Prints {"id", "dir"}: write index.html in dir, with any
+      files it links (mockups, images, other pages). Also deletes pages
+      older than ${keepDays} days.
+  ui.ts open <id> [--view] [--title T] [--tailnet] [--no-open]
       Serve the page and open it in the browser. Prints {"id", "url"}.
-      Files in the page's folder are served too, so it can link them by
-      relative path (mockups, images). Not with - (stdin).
       --view: nothing to answer (no Send button).
       --tailnet: serve on the Tailscale IP, for the user's other devices,
       and don't open a browser: give the user the URL.
@@ -74,21 +85,44 @@ function tailnetHosts() {
   return { host: ip, urlHost: name || ip };
 }
 
-function readInput(file: string | undefined) {
-  if (!file) throw new Exit('missing page file (or - for stdin)');
-  const html = readFileSync(file === '-' ? 0 : file, 'utf8');
-  if (!html.trim()) throw new Exit('the page is empty');
-  return html;
+// Deletes pages older than keepDays, unless their server still runs.
+function prune(now = Date.now()) {
+  for (const name of readdirSync(uiHome())) {
+    const match =
+      /^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})-[0-9a-f]+$/.exec(name);
+    if (!match) continue;
+    const [, y, mo, d, h, mi, se] = match.map(Number);
+    const created = new Date(y, mo - 1, d, h, mi, se).getTime();
+    if (now - created < keepDays * 86_400_000) continue;
+    const dir = join(uiHome(), name);
+    const server = readJson<Server>(join(dir, 'server.json'));
+    const running =
+      server && !existsSync(join(dir, 'stopped.json')) && isAlive(server.pid);
+    if (!running) rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+function create() {
+  ensureDir(uiHome());
+  prune();
+  const id = newId();
+  ensureDir(contentDir(id));
+  return { id, dir: contentDir(id) };
 }
 
 async function open(
-  file: string | undefined,
+  id: string | undefined,
   options: { title?: string; view: boolean; tailnet: boolean; open: boolean },
 ) {
-  const html = readInput(file);
-  const id = newId();
+  if (!id) throw new Exit('missing page id (run new first)');
   const dir = pageDir(id);
-  ensureDir(dir);
+  const index = join(contentDir(id), 'index.html');
+  if (!existsSync(dir)) throw new Exit(`no page ${id} (run new first)`);
+  if (existsSync(join(dir, 'page.json'))) {
+    throw new Exit(`page ${id} was already opened; run new for another page`);
+  }
+  if (!existsSync(index)) throw new Exit(`write the page to ${index} first`);
+  if (!readFileSync(index, 'utf8').trim()) throw new Exit(`${index} is empty`);
   const hosts = options.tailnet
     ? tailnetHosts()
     : { host: '127.0.0.1', urlHost: '127.0.0.1' };
@@ -99,11 +133,9 @@ async function open(
     token: newToken(),
     ...hosts,
     cwd: process.cwd(),
-    files: file && file !== '-' ? dirname(resolve(file)) : undefined,
     createdAt: new Date().toISOString(),
     idleHours: 4,
   };
-  writeFileSync(join(dir, 'page.html'), html);
   writeJson(join(dir, 'page.json'), page);
   const logFile = openSync(join(dir, 'server.log'), 'a');
   const server = join(import.meta.dirname, 'server.ts');
@@ -175,6 +207,8 @@ async function main(argv: string[]) {
     return undefined;
   }
   switch (command) {
+    case 'new':
+      return create();
     case 'open':
       return open(arg, {
         title: values.title,

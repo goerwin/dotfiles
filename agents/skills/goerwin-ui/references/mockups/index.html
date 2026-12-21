@@ -1,0 +1,56 @@
+<h1>Settings redesign</h1>
+<p>Three decisions. My recommendations are selected.</p>
+
+<!-- Picking between mockups: each option carries its own preview, so the
+     picture can't be mistaken for another question's. -->
+<fieldset class="ui-q">
+  <legend>1. Which settings layout?</legend>
+  <p class="ui-help">Both keep search; they differ in how groups show.</p>
+  <div class="ui-choices">
+    <label class="ui-card" data-recommended>
+      <input type="radio" name="layout" value="tabs" required checked>
+      <figure class="ui-shot"><img src="layout-tabs.svg" alt="Tabs layout"></figure>
+      <b>Tabs</b><span>One page per group.</span>
+    </label>
+    <label class="ui-card">
+      <input type="radio" name="layout" value="list">
+      <figure class="ui-shot"><img src="layout-list.svg" alt="List layout"></figure>
+      <b>One long list</b><span>Search on top.</span>
+    </label>
+  </div>
+</fieldset>
+
+<!-- One mockup shared by a few questions: a section holds them together. -->
+<section class="ui-section">
+  <h2>Header</h2>
+  <p>Both questions here are about this mockup.</p>
+  <figure class="ui-shot">
+    <iframe src="mockup-a.html" style="height: 220px" title="Mockup A"></iframe>
+    <figcaption>Mockup A, header and profile</figcaption>
+  </figure>
+
+  <fieldset class="ui-q" data-other>
+    <legend>2. Keep the dark header?</legend>
+    <label class="ui-card" data-recommended>
+      <input type="radio" name="header" value="dark" checked>
+      <b>Dark</b><span>Matches the app shell.</span>
+    </label>
+    <label class="ui-card">
+      <input type="radio" name="header" value="light">
+      <b>Light</b><span>Blends with the page.</span>
+    </label>
+  </fieldset>
+
+  <fieldset class="ui-q">
+    <legend>3. Rank what the header shows</legend>
+    <!-- A big mockup stays out of the page: link it instead. -->
+    <p class="ui-help">
+      Full-size version: <a href="mockup-a.html" target="_blank">open mockup A ↗</a>
+    </p>
+    <ol class="ui-rank" data-name="header-order">
+      <li data-value="logo">Logo</li>
+      <li data-value="search">Search</li>
+      <li data-value="avatar">Avatar</li>
+    </ol>
+  </fieldset>
+</section>

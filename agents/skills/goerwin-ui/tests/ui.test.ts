@@ -1,17 +1,20 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import {
+  cpSync,
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
 
 const cli = join(import.meta.dirname, '../scripts/ui.ts');
+const references = join(import.meta.dirname, '../references');
 const home = mkdtempSync(join(tmpdir(), 'goerwin-ui-test-'));
 const env = { ...process.env, GOERWIN_UI_HOME: home };
 const pids: number[] = [];
@@ -34,14 +37,33 @@ function run(...args: string[]) {
 const serverPid = (id: string) =>
   JSON.parse(readFileSync(join(home, id, 'server.json'), 'utf8')).pid as number;
 
-async function open(html: string, ...flags: string[]) {
-  const file = join(home, `input-${Math.random()}.html`);
-  writeFileSync(file, html);
-  const result = await run('open', file, '--no-open', ...flags);
+// Runs new and writes the files into the page's folder.
+async function make(files: Record<string, string> = {}) {
+  const made = await run('new');
+  assert.equal(made.code, 0, made.stderr);
+  const page = JSON.parse(made.stdout) as { id: string; dir: string };
+  for (const [name, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(page.dir, name)), { recursive: true });
+    writeFileSync(join(page.dir, name), text);
+  }
+  return page;
+}
+
+async function openId(id: string, flags: string[] = []) {
+  const result = await run('open', id, '--no-open', ...flags);
   assert.equal(result.code, 0, result.stderr);
   const page = JSON.parse(result.stdout) as { id: string; url: string };
   pids.push(serverPid(page.id));
   return page;
+}
+
+async function open(
+  html: string,
+  flags: string[] = [],
+  files: Record<string, string> = {},
+) {
+  const { id } = await make({ 'index.html': html, ...files });
+  return openId(id, flags);
 }
 
 const answer = (url: string, body: unknown) =>
@@ -99,23 +121,69 @@ test('open serves the page with the kit, only under its token', async () => {
   assert.equal((await fetch(wrong)).status, 404);
 });
 
-test("the page's folder is served next to it, and nothing else", async () => {
-  writeFileSync(
-    join(home, 'shot.svg'),
-    '<svg xmlns="http://www.w3.org/2000/svg"/>',
-  );
-  writeFileSync(join(home, '.secret'), 'no');
-  const page = await open('<img src="shot.svg">');
+test('the page folder is served next to it, and nothing else', async () => {
+  const page = await open('<img src="shot.svg">', [], {
+    'shot.svg': '<svg xmlns="http://www.w3.org/2000/svg"/>',
+    'mocks/a.html': '<p>A</p>',
+    '.secret': 'no',
+  });
   const shot = await fetch(`${page.url}shot.svg`);
   assert.equal(shot.status, 200);
   assert.equal(shot.headers.get('content-type'), 'image/svg+xml');
+  const mock = await fetch(`${page.url}mocks/a.html`);
+  assert.equal(await mock.text(), '<p>A</p>', 'served as is, without the kit');
   assert.equal((await fetch(`${page.url}.secret`)).status, 404);
-  assert.equal((await fetch(`${page.url}..%2Fetc%2Fpasswd`)).status, 404);
+  // The page's own state sits one folder up and is never served.
+  assert.equal((await fetch(`${page.url}..%2Fpage.json`)).status, 404);
   assert.equal((await fetch(`${page.url}missing.png`)).status, 404);
 });
 
+test('open needs a page from new, written, and opened once', async () => {
+  assert.match((await run('open', '20200101-000000-ffff')).stderr, /run new/);
+  const empty = await make();
+  const missing = await run('open', empty.id, '--no-open');
+  assert.equal(missing.code, 1);
+  assert.match(missing.stderr, /write the page to .*index\.html/);
+  const page = await open('<p>hi</p>');
+  const again = await run('open', page.id, '--no-open');
+  assert.equal(again.code, 1);
+  assert.match(again.stderr, /already opened/);
+});
+
+test('new deletes pages older than 30 days, and nothing else', async () => {
+  const old = join(home, '20200101-000000-abcd');
+  const other = join(home, 'keep-me');
+  mkdirSync(join(old, 'page'), { recursive: true });
+  mkdirSync(other);
+  await make();
+  assert.equal(existsSync(old), false);
+  assert.equal(existsSync(other), true);
+});
+
+for (const name of ['questions.html', 'report.html', 'mockups']) {
+  test(`reference ${name} opens, and its links load`, async () => {
+    const { id, dir } = await make();
+    if (name.endsWith('.html')) {
+      cpSync(join(references, name), join(dir, 'index.html'));
+    } else {
+      cpSync(join(references, name), dir, { recursive: true });
+    }
+    const page = await openId(id);
+    const html = await (await fetch(page.url)).text();
+    assert.match(html, /_kit\.js/);
+    const links = [...html.matchAll(/(?:src|href)="([^"#:]+)"/g)]
+      .map((match) => match[1])
+      .filter((link) => !link.startsWith('_kit'));
+    if (name === 'mockups') assert.ok(links.length >= 3, 'mockups link files');
+    for (const link of links) {
+      const response = await fetch(new URL(link, page.url));
+      assert.equal(response.status, 200, link);
+    }
+  });
+}
+
 test('wait prints the answers once sent, and the server stops', async () => {
-  const page = await open('<input name="db">', '--title', 'DB');
+  const page = await open('<input name="db">', ['--title', 'DB']);
   const waiting = run('wait', page.id, '--timeout', '10');
   const response = await answer(page.url, {
     fields: { db: 'pg' },
@@ -148,7 +216,7 @@ test('wait exits 2 on timeout, and a later wait gets the answer', async () => {
 test('a view page takes no answers and has nothing to wait for', async () => {
   const page = await open(
     '<!doctype html><html><head><title>R</title></head><body>Hi</body></html>',
-    '--view',
+    ['--view'],
   );
   const html = await (await fetch(page.url)).text();
   assert.match(html, /<head>\n<meta charset/);
