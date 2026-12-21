@@ -622,13 +622,51 @@ button:disabled {
   border-color: #3b4252;
 }
 
-/* The comment gets the full width and grows up to 40% of the window, then
-   scrolls with a thin bar. */
+/* The comment's scroll position is a named timeline, so the fades below and
+   the "Show all" link can react to it without JS. A timeline only runs while
+   the comment overflows. */
+.ui-composer {
+  timeline-scope: --ui-comment;
+}
+
+@property --ui-fade-top {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --ui-fade-bottom {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes ui-fade-top {
+  from { --ui-fade-top: 0px; }
+  to { --ui-fade-top: 24px; }
+}
+
+@keyframes ui-fade-bottom {
+  from { --ui-fade-bottom: 24px; }
+  to { --ui-fade-bottom: 0px; }
+}
+
+@keyframes ui-reveal {
+  from, to {
+    position: static;
+    visibility: visible;
+  }
+}
+
+/* The comment gets the full width and grows with its text up to 40% of the
+   window, then scrolls with a thin bar. Edges with hidden text fade instead
+   of cutting a line in half. */
 .ui-bar .ui-composer textarea {
   display: block;
   width: 100%;
   min-height: 0;
   max-height: 40vh;
+  field-sizing: content;
   padding: 12px 14px 4px;
   border: 0;
   background: transparent;
@@ -637,24 +675,29 @@ button:disabled {
   line-height: 1.5;
   scrollbar-width: thin;
   scrollbar-color: #3b4252 transparent;
+  scroll-timeline: --ui-comment y;
+  mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    #000 var(--ui-fade-top),
+    #000 calc(100% - var(--ui-fade-bottom)),
+    transparent
+  );
+  animation: ui-fade-top linear both, ui-fade-bottom linear both;
+  animation-timeline: --ui-comment;
+  animation-range: 0px 24px, calc(100% - 24px) 100%;
 }
 
 .ui-bar .ui-composer textarea:focus-visible {
   outline: none;
 }
 
-/* Once scrolled, the top edge fades instead of cutting a line in half. */
-.ui-bar .ui-composer textarea.ui-scrolled {
-  mask-image: linear-gradient(to bottom, transparent 0, #000 22px);
-}
-
-/* Out of focus, a long comment folds to two faded lines so it stops hiding
-   the page. */
-.ui-composer.ui-folded textarea {
+/* Out of focus, a long comment folds to two lines so it stops hiding the
+   page. */
+.ui-composer:not(:focus-within) textarea {
   max-height: calc(3em + 16px);
   overflow: hidden;
   cursor: pointer;
-  mask-image: linear-gradient(to bottom, #000 55%, transparent);
 }
 
 .ui-composer-row {
@@ -682,17 +725,19 @@ button:disabled {
   color: var(--ui-muted);
 }
 
+/* Shown only while the comment is folded and has more text than fits. It
+   hides with visibility, not display: an element with display: none never
+   starts the animation that would reveal it. */
 .ui-bar-show {
-  display: none;
-  padding: 0;
-  border: 0;
-  background: none;
+  position: absolute;
+  visibility: hidden;
   color: var(--ui-accent);
-  font-size: inherit;
+  cursor: pointer;
 }
 
-.ui-folded .ui-bar-show {
-  display: inline;
+.ui-composer:not(:focus-within) .ui-bar-show {
+  animation: ui-reveal both;
+  animation-timeline: --ui-comment;
 }
 
 .ui-bar-error {

@@ -215,50 +215,25 @@
   }
 
   function buildBar() {
+    // Sizing, folding and fades are all CSS (see .ui-composer in kit.css).
     const comment = make('textarea', {
+      id: 'ui-comment',
       placeholder: 'Anything else? (optional)',
       rows: '1',
       'aria-label': 'Comment',
       [KIT]: '',
     });
     const count = make('span', { class: 'ui-bar-count' });
-    const show = make('button', {
-      type: 'button',
+    // A label focuses its textarea on click, which unfolds it.
+    const show = make('label', {
+      for: 'ui-comment',
       class: 'ui-bar-show',
       text: 'Show all',
-      // mousedown keeps the focus from leaving the comment first.
-      onmousedown: (event) => {
-        event.preventDefault();
-        comment.focus();
-      },
-      onclick: () => comment.focus(),
     });
-    // Grows with the text up to its CSS max-height, then scrolls.
-    const grow = () => {
-      comment.style.height = 'auto';
-      comment.style.height = `${comment.scrollHeight}px`;
+    comment.addEventListener('input', () => {
       const words = comment.value.match(/\S+/g)?.length ?? 0;
       count.textContent = words > 1 ? `${words} words` : '';
-    };
-    const markScrolled = () =>
-      comment.classList.toggle('ui-scrolled', comment.scrollTop > 2);
-    // Out of focus, a comment longer than two lines folds; focus opens it.
-    const fold = () => {
-      const lines =
-        (comment.scrollHeight - 16) /
-        parseFloat(getComputedStyle(comment).lineHeight);
-      const folded = document.activeElement !== comment && lines > 2.5;
-      composer.classList.toggle('ui-folded', folded);
-      if (folded) comment.scrollTop = 0;
-      markScrolled();
-    };
-    comment.addEventListener('input', grow);
-    comment.addEventListener('scroll', markScrolled);
-    comment.addEventListener('focus', () => {
-      composer.classList.remove('ui-folded');
-      grow();
     });
-    comment.addEventListener('blur', fold);
     const message = make('span', { class: 'ui-bar-error', role: 'alert' });
     const mac = /Mac|iPhone|iPad/.test(navigator.platform);
     const hint = make('span', {
@@ -312,7 +287,6 @@
       make('div', { class: 'ui-bar-inner' }, [composer]),
     ]);
     document.body.append(bar);
-    grow();
   }
 
   for (const question of document.querySelectorAll('.ui-q[data-other]')) {
