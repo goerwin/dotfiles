@@ -1,0 +1,5 @@
+interface:
+  display_name: "Goerwin Disk Cleanup"
+  short_description: "Find reclaimable disk space on macOS and clean what you approve"
+policy:
+  allow_implicit_invocation: false
