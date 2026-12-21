@@ -221,15 +221,44 @@
       'aria-label': 'Comment',
       [KIT]: '',
     });
-    // Grows with the text up to its max-height, then scrolls.
+    const count = make('span', { class: 'ui-bar-count' });
+    const show = make('button', {
+      type: 'button',
+      class: 'ui-bar-show',
+      text: 'Show all',
+      // mousedown keeps the focus from leaving the comment first.
+      onmousedown: (event) => {
+        event.preventDefault();
+        comment.focus();
+      },
+      onclick: () => comment.focus(),
+    });
+    // Grows with the text up to its CSS max-height, then scrolls.
     const grow = () => {
       comment.style.height = 'auto';
-      const max = parseFloat(getComputedStyle(comment).maxHeight) || 200;
-      const height = comment.scrollHeight;
-      comment.style.height = `${Math.min(height, max)}px`;
-      comment.style.overflowY = height > max ? 'auto' : 'hidden';
+      comment.style.height = `${comment.scrollHeight}px`;
+      const words = comment.value.match(/\S+/g)?.length ?? 0;
+      count.textContent = words > 1 ? `${words} words` : '';
+    };
+    const markScrolled = () =>
+      comment.classList.toggle('ui-scrolled', comment.scrollTop > 2);
+    // Out of focus, a comment longer than two lines folds; focus opens it.
+    const fold = () => {
+      const lines =
+        (comment.scrollHeight - 16) /
+        parseFloat(getComputedStyle(comment).lineHeight);
+      const folded = document.activeElement !== comment && lines > 2.5;
+      composer.classList.toggle('ui-folded', folded);
+      if (folded) comment.scrollTop = 0;
+      markScrolled();
     };
     comment.addEventListener('input', grow);
+    comment.addEventListener('scroll', markScrolled);
+    comment.addEventListener('focus', () => {
+      composer.classList.remove('ui-folded');
+      grow();
+    });
+    comment.addEventListener('blur', fold);
     const message = make('span', { class: 'ui-bar-error', role: 'alert' });
     const mac = /Mac|iPhone|iPad/.test(navigator.platform);
     const hint = make('span', {
@@ -266,14 +295,21 @@
       button.textContent = 'Send answers';
     };
     button.addEventListener('click', submit);
+    const composer = make('div', { class: 'ui-composer' }, [
+      comment,
+      make('div', { class: 'ui-composer-row' }, [
+        count,
+        show,
+        message,
+        hint,
+        button,
+      ]),
+    ]);
     document.addEventListener('keydown', (event) => {
       if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) submit();
     });
     bar = make('div', { class: 'ui-bar', [KIT]: '' }, [
-      make('div', { class: 'ui-bar-inner' }, [
-        make('div', { class: 'ui-composer' }, [comment, button]),
-        make('div', { class: 'ui-bar-meta' }, [message, hint]),
-      ]),
+      make('div', { class: 'ui-bar-inner' }, [composer]),
     ]);
     document.body.append(bar);
     grow();

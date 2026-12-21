@@ -611,10 +611,6 @@ button:disabled {
 }
 
 .ui-composer {
-  display: flex;
-  gap: 8px;
-  align-items: flex-end;
-  padding: 6px 6px 6px 4px;
   border: 1px solid var(--ui-line);
   border-radius: 14px;
   background: var(--ui-surface);
@@ -626,44 +622,81 @@ button:disabled {
   border-color: #3b4252;
 }
 
+/* The comment gets the full width and grows up to 40% of the window, then
+   scrolls with a thin bar. */
 .ui-bar .ui-composer textarea {
-  flex: 1;
+  display: block;
+  width: 100%;
   min-height: 0;
-  max-height: 200px;
-  padding: 7px 10px;
+  max-height: 40vh;
+  padding: 12px 14px 4px;
   border: 0;
   background: transparent;
   resize: none;
-  overflow-y: hidden;
-  line-height: 1.45;
+  overflow-y: auto;
+  line-height: 1.5;
+  scrollbar-width: thin;
+  scrollbar-color: #3b4252 transparent;
 }
 
 .ui-bar .ui-composer textarea:focus-visible {
   outline: none;
 }
 
-.ui-composer > button.ui-primary {
-  flex: none;
-  border-radius: 10px;
-  padding: 7px 16px;
+/* Once scrolled, the top edge fades instead of cutting a line in half. */
+.ui-bar .ui-composer textarea.ui-scrolled {
+  mask-image: linear-gradient(to bottom, transparent 0, #000 22px);
 }
 
-.ui-bar-meta {
+/* Out of focus, a long comment folds to two faded lines so it stops hiding
+   the page. */
+.ui-composer.ui-folded textarea {
+  max-height: calc(3em + 16px);
+  overflow: hidden;
+  cursor: pointer;
+  mask-image: linear-gradient(to bottom, #000 55%, transparent);
+}
+
+.ui-composer-row {
   display: flex;
-  justify-content: space-between;
+  align-items: center;
   gap: 12px;
-  min-height: 1.4em;
-  padding: 5px 6px 0;
+  padding: 6px 6px 6px 14px;
   font-size: 0.8em;
+}
+
+.ui-composer-row > span:empty {
+  display: none;
+}
+
+.ui-composer-row > button.ui-primary {
+  flex: none;
+  margin-left: auto;
+  border-radius: 10px;
+  padding: 7px 16px;
+  font-size: 1.25em;
+}
+
+.ui-bar-count,
+.ui-bar-hint {
+  color: var(--ui-muted);
+}
+
+.ui-bar-show {
+  display: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ui-accent);
+  font-size: inherit;
+}
+
+.ui-folded .ui-bar-show {
+  display: inline;
 }
 
 .ui-bar-error {
   color: var(--ui-bad);
-}
-
-.ui-bar-hint {
-  margin-left: auto;
-  color: var(--ui-muted);
 }
 
 .ui-bar-done {
