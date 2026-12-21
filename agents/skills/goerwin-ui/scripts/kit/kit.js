@@ -95,6 +95,24 @@
     update();
   }
 
+  // Adds an "Open ↗" link to a screenshot or mockup, so the user can see it
+  // full size in its own tab. data-open on the figure picks the URL.
+  function addOpenLink(shot) {
+    const media = shot.querySelector('img[src], iframe[src], video[src]');
+    const href = shot.dataset.open ?? media?.src;
+    if (!href || href.startsWith('data:')) return;
+    shot.append(
+      make('a', {
+        class: 'ui-shot-open',
+        href,
+        target: '_blank',
+        rel: 'noopener',
+        text: 'Open ↗',
+        [KIT]: '',
+      }),
+    );
+  }
+
   // Answers
 
   const isKit = (node) => node.closest(`[${KIT}]`) !== null;
@@ -183,10 +201,10 @@
     sent = true;
     document.body.classList.add('ui-sent');
     bar?.replaceChildren(
-      make('div', { class: 'ui-bar-inner' }, [
-        make('div', {
-          class: 'ui-bar-message',
-          text: '✓ Sent. Go back to the agent; you can close this tab.',
+      make('div', { class: 'ui-bar-inner ui-bar-done' }, [
+        make('span', { class: 'ui-bar-check', text: '✓' }),
+        make('span', {
+          text: 'Sent. Go back to the agent; you can close this tab.',
         }),
       ]),
     );
@@ -196,9 +214,24 @@
     const comment = make('textarea', {
       placeholder: 'Anything else? (optional)',
       rows: '1',
+      'aria-label': 'Comment',
       [KIT]: '',
     });
-    const message = make('div', { class: 'ui-bar-error' });
+    // Grows with the text up to its max-height, then scrolls.
+    const grow = () => {
+      comment.style.height = 'auto';
+      const max = parseFloat(getComputedStyle(comment).maxHeight) || 200;
+      const height = comment.scrollHeight;
+      comment.style.height = `${Math.min(height, max)}px`;
+      comment.style.overflowY = height > max ? 'auto' : 'hidden';
+    };
+    comment.addEventListener('input', grow);
+    const message = make('span', { class: 'ui-bar-error', role: 'alert' });
+    const mac = /Mac|iPhone|iPad/.test(navigator.platform);
+    const hint = make('span', {
+      class: 'ui-bar-hint',
+      text: `${mac ? '⌘' : 'Ctrl'} + Enter to send`,
+    });
     const button = make('button', {
       type: 'button',
       class: 'ui-primary',
@@ -233,16 +266,20 @@
       if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) submit();
     });
     bar = make('div', { class: 'ui-bar', [KIT]: '' }, [
-      make('div', { class: 'ui-bar-inner' }, [comment, button]),
-      message,
+      make('div', { class: 'ui-bar-inner' }, [
+        make('div', { class: 'ui-composer' }, [comment, button]),
+        make('div', { class: 'ui-bar-meta' }, [message, hint]),
+      ]),
     ]);
     document.body.append(bar);
+    grow();
   }
 
   for (const question of document.querySelectorAll('.ui-q[data-other]')) {
     addOther(question);
   }
   for (const list of document.querySelectorAll('.ui-rank')) addRankMoves(list);
+  for (const shot of document.querySelectorAll('.ui-shot')) addOpenLink(shot);
   for (const range of document.querySelectorAll('input[type=range]')) {
     if (!isKit(range)) addRangeValue(range);
   }

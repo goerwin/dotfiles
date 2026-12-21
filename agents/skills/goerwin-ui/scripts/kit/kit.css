@@ -246,20 +246,110 @@ summary {
   font-weight: 600;
 }
 
-svg {
+svg,
+img,
+video {
   max-width: 100%;
   height: auto;
+}
+
+/* Sections: a heading with the material and questions that belong to it,
+   held together by a rail on the left. */
+
+.ui-section {
+  margin: 36px 0;
+  padding-left: 18px;
+  border-left: 2px solid var(--ui-line);
+  transition: border-color 0.15s;
+}
+
+.ui-section:focus-within {
+  border-left-color: var(--ui-accent);
+}
+
+.ui-section > :first-child {
+  margin-top: 0;
+}
+
+/* Screenshots and mockups: an image, inline SVG, video or iframe in a frame,
+   with an optional figcaption. The kit adds an "Open ↗" link. */
+
+.ui-shot {
+  position: relative;
+  margin: 12px 0;
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-radius);
+  background: var(--ui-bg);
+  overflow: hidden;
+}
+
+.ui-shot > img,
+.ui-shot > svg,
+.ui-shot > video,
+.ui-shot > iframe {
+  display: block;
+  width: 100%;
+}
+
+.ui-shot > iframe {
+  height: 420px;
+  border: 0;
+  background: #fff;
+}
+
+.ui-shot > figcaption {
+  padding: 8px 12px;
+  border-top: 1px solid var(--ui-line);
+  color: var(--ui-muted);
+  font-size: 0.88em;
+}
+
+.ui-shot-open {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: 3px 10px;
+  border-radius: 99px;
+  background: rgb(15 17 21 / 80%);
+  backdrop-filter: blur(6px);
+  border: 1px solid var(--ui-line);
+  color: var(--ui-fg);
+  font-size: 0.8em;
+  text-decoration: none;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.ui-shot:hover > .ui-shot-open,
+.ui-shot-open:focus-visible {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .ui-shot-open {
+    opacity: 1;
+  }
 }
 
 /* Questions */
 
 .ui-q {
   border: 1px solid var(--ui-line);
-  border-radius: var(--ui-radius);
+  border-radius: 14px;
   background: var(--ui-surface);
-  padding: 16px 18px 18px;
-  margin: 18px 0;
+  padding: 18px 20px 20px;
+  margin: 20px 0;
   min-width: 0;
+  scroll-margin: 24px 0 140px;
+  transition: border-color 0.15s;
+}
+
+.ui-q:focus-within {
+  border-color: #3b4252;
+}
+
+.ui-q > :last-child {
+  margin-bottom: 0;
 }
 
 .ui-q > legend {
@@ -268,7 +358,8 @@ svg {
   padding: 0;
   margin-bottom: 6px;
   font-weight: 650;
-  font-size: 1.05rem;
+  font-size: 1.08rem;
+  line-height: 1.35;
 }
 
 .ui-q > legend + * {
@@ -283,6 +374,16 @@ svg {
 
 .ui-q.ui-invalid {
   border-color: var(--ui-bad);
+  box-shadow: 0 0 0 3px rgb(255 122 122 / 12%);
+}
+
+/* Options side by side, for picking between mockups or visual variants. */
+
+.ui-choices {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  margin: 10px 0;
 }
 
 .ui-card {
@@ -296,6 +397,9 @@ svg {
   border-radius: var(--ui-radius);
   background: var(--ui-raised);
   cursor: pointer;
+  transition:
+    border-color 0.15s,
+    background-color 0.15s;
 }
 
 .ui-card:hover {
@@ -312,14 +416,28 @@ svg {
   accent-color: var(--ui-accent);
 }
 
-.ui-card > :not(input[type="radio"], input[type="checkbox"]) {
+/* :where keeps this weak, so the full-width rule below wins. */
+.ui-card > :where(:not(input[type="radio"], input[type="checkbox"])) {
   grid-column: 2;
+}
+
+/* A preview in an option spans the card, above its title. */
+.ui-card > .ui-shot,
+.ui-card > img,
+.ui-card > svg {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  margin: 0 0 10px;
 }
 
 .ui-card > span,
 .ui-card > small {
   color: var(--ui-muted);
   font-size: 0.92em;
+}
+
+.ui-choices > .ui-card {
+  margin: 0;
 }
 
 .ui-card[data-recommended] > b::after {
@@ -469,34 +587,95 @@ button:disabled {
   left: 0;
   right: 0;
   bottom: 0;
-  background: rgb(15 17 21 / 94%);
-  backdrop-filter: blur(8px);
-  border-top: 1px solid var(--ui-line);
-  padding: 12px 20px calc(12px + env(safe-area-inset-bottom));
+  padding: 14px 20px calc(10px + env(safe-area-inset-bottom));
+  background: linear-gradient(to top, var(--ui-bg) 65%, transparent);
   z-index: 10;
+  pointer-events: none;
 }
 
 .ui-bar-inner {
   max-width: 820px;
   margin: 0 auto;
+  pointer-events: auto;
+}
+
+.ui-composer {
   display: flex;
-  gap: 10px;
+  gap: 8px;
   align-items: flex-end;
+  padding: 6px 6px 6px 4px;
+  border: 1px solid var(--ui-line);
+  border-radius: 14px;
+  background: var(--ui-surface);
+  box-shadow: 0 8px 28px rgb(0 0 0 / 45%);
+  transition: border-color 0.15s;
 }
 
-.ui-bar textarea {
-  min-height: 44px;
-  height: 44px;
-  flex: 1;
+.ui-composer:focus-within {
+  border-color: #3b4252;
 }
 
-.ui-bar-message {
+.ui-bar .ui-composer textarea {
   flex: 1;
-  color: var(--ui-muted);
+  min-height: 0;
+  max-height: 200px;
+  padding: 7px 10px;
+  border: 0;
+  background: transparent;
+  resize: none;
+  overflow-y: hidden;
+  line-height: 1.45;
+}
+
+.ui-bar .ui-composer textarea:focus-visible {
+  outline: none;
+}
+
+.ui-composer > button.ui-primary {
+  flex: none;
+  border-radius: 10px;
+  padding: 7px 16px;
+}
+
+.ui-bar-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 1.4em;
+  padding: 5px 6px 0;
+  font-size: 0.8em;
 }
 
 .ui-bar-error {
   color: var(--ui-bad);
+}
+
+.ui-bar-hint {
+  margin-left: auto;
+  color: var(--ui-muted);
+}
+
+.ui-bar-done {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 12px 16px;
+  border: 1px solid rgb(95 209 139 / 35%);
+  border-radius: 14px;
+  background: var(--ui-surface);
+  box-shadow: 0 8px 28px rgb(0 0 0 / 45%);
+  margin-bottom: 6px;
+}
+
+.ui-bar-check {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: rgb(95 209 139 / 16%);
+  color: var(--ui-good);
+  font-weight: 700;
 }
 
 .ui-sent input,
@@ -510,11 +689,21 @@ button:disabled {
 
 @media (max-width: 600px) {
   body {
-    padding: 20px 14px 170px;
+    padding: 20px 14px 150px;
   }
 
-  .ui-bar-inner {
-    flex-direction: column;
-    align-items: stretch;
+  .ui-bar {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+
+  .ui-section {
+    padding-left: 12px;
+  }
+}
+
+@media (hover: none) {
+  .ui-bar-hint {
+    display: none;
   }
 }

@@ -3,7 +3,7 @@
 //
 // ~/.goerwin/ui/<id>/
 //   page.json      id, title, view, token, hosts, cwd, createdAt
-//   page.html      the agent's page
+//   page.html      the agent's page (files it links to stay in `files`)
 //   server.json    pid, port, url (written once the server listens)
 //   answers.json   the user's answers
 //   stopped.json   when and why the server stopped
@@ -28,6 +28,9 @@ export type Page = {
   host: string;
   urlHost: string;
   cwd: string;
+  // The folder the page came from. Its files are served next to the page,
+  // so it can link mockups, images and other pages by relative path.
+  files?: string;
   createdAt: string;
   idleHours: number;
 };

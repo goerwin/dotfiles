@@ -1,15 +1,16 @@
 // One page's web server, started detached by `ui.ts open`:
-// node server.ts <page-dir>. It serves the page with the kit added, saves the
-// user's answers to answers.json, then stops. Everything lives under
-// /<token>/, so other local programs can't post.
+// node server.ts <page-dir>. It serves the page with the kit added, and the
+// files of the folder the page came from as they are, saves the user's
+// answers to answers.json, then stops. Everything lives under /<token>/, so
+// other local programs can't read or post.
 
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import {
   createServer,
   type IncomingMessage,
   type ServerResponse,
 } from 'node:http';
-import { join } from 'node:path';
+import { extname, join, resolve, sep } from 'node:path';
 import { type Answers, log, type Page, readJson, writeJson } from './pages.ts';
 
 const dir = process.argv[2];
@@ -29,6 +30,52 @@ const answersFile = join(dir, 'answers.json');
 const base = `/${page.token}/`;
 const maxBody = 1024 * 1024;
 let lastActivity = Date.now();
+
+const types: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.htm': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.json': 'application/json',
+  '.txt': 'text/plain; charset=utf-8',
+  '.md': 'text/plain; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.gif': 'image/gif',
+  '.webp': 'image/webp',
+  '.avif': 'image/avif',
+  '.ico': 'image/x-icon',
+  '.pdf': 'application/pdf',
+  '.mp4': 'video/mp4',
+  '.webm': 'video/webm',
+  '.woff2': 'font/woff2',
+};
+
+// A file from the page's folder, or undefined. Nothing outside the folder,
+// and no dotfiles or dot folders (.git, .env).
+function pageFile(route: string) {
+  if (!page.files) return undefined;
+  let relative: string;
+  try {
+    relative = decodeURIComponent(route);
+  } catch {
+    return undefined;
+  }
+  if (relative.split(/[/\\]/).some((part) => part.startsWith('.'))) {
+    return undefined;
+  }
+  const root = resolve(page.files);
+  const file = resolve(root, relative);
+  if (!file.startsWith(root + sep)) return undefined;
+  try {
+    return statSync(file).isFile() ? file : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 const escapeHtml = (text: string) =>
   text.replace(
@@ -154,6 +201,13 @@ const server = createServer((req, res) => {
       sendJson(res, 400, { error: error.message }),
     );
     return;
+  }
+  const file = req.method === 'GET' ? pageFile(route) : undefined;
+  if (file) {
+    const type =
+      types[extname(file).toLowerCase()] ?? 'application/octet-stream';
+    res.writeHead(200, { 'content-type': type, 'cache-control': 'no-store' });
+    return res.end(readFileSync(file));
   }
   send(res, 404, 'text/plain', 'not found');
 });

@@ -63,13 +63,27 @@ async function stopped(url: string) {
   return false;
 }
 
-after(() => {
+const alive = (pid: number) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+// Servers write stopped.json as they exit, so wait for them before removing
+// their folders.
+after(async () => {
   for (const pid of pids) {
     try {
       process.kill(pid);
     } catch {}
   }
-  rmSync(home, { recursive: true, force: true });
+  for (let i = 0; i < 100 && pids.some(alive); i++) {
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  rmSync(home, { recursive: true, force: true, maxRetries: 3 });
 });
 
 test('open serves the page with the kit, only under its token', async () => {
@@ -83,6 +97,21 @@ test('open serves the page with the kit, only under its token', async () => {
   assert.equal((await fetch(`${page.url}_kit.js`)).status, 200);
   const wrong = page.url.replace(/\/[0-9a-f]+\/$/, '/nope/');
   assert.equal((await fetch(wrong)).status, 404);
+});
+
+test("the page's folder is served next to it, and nothing else", async () => {
+  writeFileSync(
+    join(home, 'shot.svg'),
+    '<svg xmlns="http://www.w3.org/2000/svg"/>',
+  );
+  writeFileSync(join(home, '.secret'), 'no');
+  const page = await open('<img src="shot.svg">');
+  const shot = await fetch(`${page.url}shot.svg`);
+  assert.equal(shot.status, 200);
+  assert.equal(shot.headers.get('content-type'), 'image/svg+xml');
+  assert.equal((await fetch(`${page.url}.secret`)).status, 404);
+  assert.equal((await fetch(`${page.url}..%2Fetc%2Fpasswd`)).status, 404);
+  assert.equal((await fetch(`${page.url}missing.png`)).status, 404);
 });
 
 test('wait prints the answers once sent, and the server stops', async () => {

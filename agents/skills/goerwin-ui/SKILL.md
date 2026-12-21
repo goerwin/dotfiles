@@ -22,7 +22,8 @@ node <this skill's folder>/scripts/ui.ts wait 20261219-143005-a1b2
 
 ## Steps
 
-1. **Write the page** to a file in a temp or scratch folder. Write only the
+1. **Write the page** to a new folder of its own in a temp or scratch
+   folder, with any files it links (mockups, images). Write only the
    content, as an HTML fragment: the kit adds the document, styles, the
    Send bar, and the answer collection. See [Pages](#pages).
 2. **Open it** with `open`. Add `--view` when there's nothing to answer
@@ -60,9 +61,16 @@ Each named field gives one entry:
 
 ## Pages
 
-Dark mode only: use the kit's classes and colors, and add `<style>` only for
-what they don't cover. No external scripts, fonts, or images: pages must
-work offline and on a phone. Draw charts as inline SVG.
+Dark mode only. Start from the kit's classes and colors below, then go as
+far as the content needs: your own `<style>` and `<script>`, other files,
+links to other pages. The kit only needs named fields (or `.ui-rank`) to
+collect answers.
+
+**Keep each question whole.** Everything a question needs (its mockups,
+screenshots, tables, code) goes inside its `fieldset.ui-q`, between the
+legend and the options. Never put the visuals at the top and the questions
+below: the user can't tell which picture belongs to which question.
+Material shared by a few questions goes in a `section.ui-section` with them.
 
 A question page:
 
@@ -84,17 +92,28 @@ A question page:
 </fieldset>
 
 <fieldset class="ui-q">
-  <legend>2. Rank what matters most</legend>
+  <legend>2. Which settings layout?</legend>
+  <div class="ui-choices">
+    <label class="ui-card" data-recommended>
+      <input type="radio" name="layout" value="tabs" required checked>
+      <figure class="ui-shot"><img src="layout-tabs.png" alt="Tabs"></figure>
+      <b>Tabs</b><span>One page per group.</span>
+    </label>
+    <label class="ui-card">
+      <input type="radio" name="layout" value="list">
+      <figure class="ui-shot"><img src="layout-list.png" alt="List"></figure>
+      <b>One long list</b><span>Search on top.</span>
+    </label>
+  </div>
+</fieldset>
+
+<fieldset class="ui-q">
+  <legend>3. Rank what matters most</legend>
   <ol class="ui-rank" data-name="priority">
     <li data-value="speed">Speed</li>
     <li data-value="cost">Cost</li>
     <li data-value="ops">Low maintenance</li>
   </ol>
-</fieldset>
-
-<fieldset class="ui-q">
-  <legend>3. Monthly budget</legend>
-  <input type="range" name="budget" min="0" max="200" step="10" value="40">
 </fieldset>
 ```
 
@@ -103,6 +122,14 @@ A question page:
 - **Options:** `label.ui-card` with a radio or checkbox, a `<b>` title, and a
   `<span>` description. `data-recommended` adds a "Recommended" badge;
   `checked` preselects it.
+- **Visual options:** wrap the cards in `div.ui-choices` to put them side by
+  side, and give each card a preview (`figure.ui-shot`, `img`, or `svg`); it
+  spans the card above the title.
+- **Screenshots and mockups:** `figure.ui-shot` holding an `img`, inline
+  `svg`, `video`, or `iframe` (420px tall; set `style="height:…"` to
+  change), with an optional `figcaption`. The kit adds an "Open ↗" link that
+  opens it full size in a new tab; `data-open="url"` on the figure picks
+  another target (needed for inline SVG).
 - **Other:** `data-other` on the `fieldset.ui-q` adds an "Other" option with
   a text box.
 - **Ranking:** `ol.ui-rank[data-name]` with `li[data-value]`; the kit adds
@@ -110,14 +137,30 @@ A question page:
 - **Free input:** `label.ui-field` holding `<span>Label</span>` and an
   input, textarea, or select. `required` works on every field. A range
   shows its value; `data-unit="%"` adds a unit.
+- **Sections:** `section.ui-section` with an `h2`, the shared material, and
+  its questions; a rail on the left holds them together.
 - **Show:** `.ui-grid` of `.ui-stat` (`<b>42</b><span>label</span>`),
   `.ui-cols` for side by side, `.ui-box`, notes `.ui-note` `.ui-good`
   `.ui-warn` `.ui-bad`, `.ui-tag`, tables (`td.num` for numbers),
   `<details>`, and `<pre><code>`. Wrap the page in `<div class="ui-wide">`
-  for wide tables.
+  for wide tables or big mockups.
 - **Colors:** `var(--ui-fg)`, `--ui-muted`, `--ui-line`, `--ui-surface`,
   `--ui-accent`, `--ui-good`, `--ui-warn`, `--ui-bad`, and chart series
-  `--ui-c1` to `--ui-c6`, in that order.
+  `--ui-c1` to `--ui-c6`, in that order. Draw charts as inline SVG.
+
+### Files and links
+
+Files in the page's folder are served next to it, so link them by relative
+path: `<img src="shot.png">`, `<iframe src="mockup-a.html">`,
+`<a href="mockup-a.html" target="_blank">`. Write the page in its own
+folder with its files, and keep them until the user answers. Each HTML file
+is served as it is, without the kit, so a mockup can be a full page of its
+own. Dotfiles aren't served, and a page read from stdin (`-`) gets no files.
+
+When a page has many or large mockups, keep the questions tight: put each
+mockup in its own HTML file and link it from its question (an "Open ↗"
+thumbnail or a link), instead of stacking them all on the page. External
+links and images work too, but need a network; prefer local files.
 
 Put all the questions you can ask now on one page (for a grilling round,
 the whole frontier). Put your recommendation in the page (preselected and

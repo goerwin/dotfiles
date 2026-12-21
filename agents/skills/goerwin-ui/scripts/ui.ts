@@ -3,7 +3,7 @@
 
 import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, openSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import {
   type Answers,
@@ -23,6 +23,8 @@ const usage = `goerwin-ui: show the user a web page and wait for their answers
 Usage:
   ui.ts open <page.html|-> [--view] [--title T] [--tailnet] [--no-open]
       Serve the page and open it in the browser. Prints {"id", "url"}.
+      Files in the page's folder are served too, so it can link them by
+      relative path (mockups, images). Not with - (stdin).
       --view: nothing to answer (no Send button).
       --tailnet: serve on the Tailscale IP, for the user's other devices,
       and don't open a browser: give the user the URL.
@@ -97,6 +99,7 @@ async function open(
     token: newToken(),
     ...hosts,
     cwd: process.cwd(),
+    files: file && file !== '-' ? dirname(resolve(file)) : undefined,
     createdAt: new Date().toISOString(),
     idleHours: 4,
   };
