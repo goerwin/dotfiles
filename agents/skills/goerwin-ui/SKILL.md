@@ -42,6 +42,11 @@ node <this skill's folder>/scripts/ui.ts wait 20261219-143005-a1b2
 5. **Use the answers** like a chat reply from the user. If they answer in
    the chat instead, use that and stop waiting.
 
+To ask again on a page that was sent (the user forgot something, or you
+want to check an answer), edit its `index.html` if needed, then run
+`open <id>` again and `wait`. It opens as new; the earlier answers are kept
+in `answers-1.json` (`-2`, …). Don't run `new` and rewrite the page.
+
 Exit codes: 0 done, 1 error (read stderr), 2 no answer yet. Each page keeps
 its files, answers, and logs in `~/.goerwin/ui/<id>/`; `new` deletes pages
 older than 30 days.

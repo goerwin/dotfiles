@@ -138,16 +138,39 @@ test('the page folder is served next to it, and nothing else', async () => {
   assert.equal((await fetch(`${page.url}missing.png`)).status, 404);
 });
 
-test('open needs a page from new, written, and opened once', async () => {
+test('open needs a page from new, with its index.html', async () => {
   assert.match((await run('open', '20200101-000000-ffff')).stderr, /run new/);
   const empty = await make();
   const missing = await run('open', empty.id, '--no-open');
   assert.equal(missing.code, 1);
   assert.match(missing.stderr, /write the page to .*index\.html/);
-  const page = await open('<p>hi</p>');
+});
+
+test('open on a page still open prints its URL', async () => {
+  const page = await open('<input name="x">');
   const again = await run('open', page.id, '--no-open');
-  assert.equal(again.code, 1);
-  assert.match(again.stderr, /already opened/);
+  assert.equal(again.code, 0, again.stderr);
+  assert.equal(JSON.parse(again.stdout).url, page.url);
+});
+
+test('a reopened page keeps its old answers and waits for new ones', async () => {
+  const first = await open('<input name="x">', ['--title', 'Pick']);
+  await answer(first.url, { fields: { x: 'one' } });
+  assert.equal((await run('wait', first.id, '--timeout', '5')).code, 0);
+  assert.ok(await stopped(first.url));
+
+  const second = await openId(first.id);
+  assert.notEqual(second.url, first.url);
+  const dir = join(home, first.id);
+  const old = JSON.parse(readFileSync(join(dir, 'answers-1.json'), 'utf8'));
+  assert.equal(old.fields.x, 'one');
+  const title = JSON.parse(readFileSync(join(dir, 'page.json'), 'utf8')).title;
+  assert.equal(title, 'Pick');
+  assert.equal((await run('wait', first.id, '--timeout', '0.3')).code, 2);
+
+  await answer(second.url, { fields: { x: 'two' } });
+  const later = await run('wait', first.id, '--timeout', '5');
+  assert.equal(JSON.parse(later.stdout).fields.x, 'two');
 });
 
 test('new deletes pages older than 30 days, and nothing else', async () => {

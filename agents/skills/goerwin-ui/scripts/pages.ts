@@ -7,6 +7,7 @@
 //   page.json      id, title, view, token, hosts, cwd, createdAt (on open)
 //   server.json    pid, port, url (written once the server listens)
 //   answers.json   the user's answers
+//   answers-<n>.json  earlier answers, kept when the page is reopened
 //   stopped.json   when and why the server stopped
 //   server.log     what happened, one line each
 

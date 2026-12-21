@@ -7,6 +7,7 @@ import {
   openSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
 } from 'node:fs';
 import { join } from 'node:path';
@@ -15,6 +16,7 @@ import {
   type Answers,
   contentDir,
   ensureDir,
+  log,
   newId,
   newToken,
   type Page,
@@ -36,6 +38,9 @@ Usage:
       older than ${keepDays} days.
   ui.ts open <id> [--view] [--title T] [--tailnet] [--no-open]
       Serve the page and open it in the browser. Prints {"id", "url"}.
+      Run it again to reopen a stopped page: its answers move to
+      answers-1.json (-2, …) and wait waits for new ones. If the page is
+      still open, prints its URL.
       --view: nothing to answer (no Send button).
       --tailnet: serve on the Tailscale IP, for the user's other devices,
       and don't open a browser: give the user the URL.
@@ -110,6 +115,20 @@ function create() {
   return { id, dir: contentDir(id) };
 }
 
+// Before a reopen: keeps the last answers as answers-<n>.json, and clears
+// what the stopped server left, so open and wait see only the new one.
+function reset(dir: string) {
+  const answers = join(dir, 'answers.json');
+  if (existsSync(answers)) {
+    let n = 1;
+    while (existsSync(join(dir, `answers-${n}.json`))) n++;
+    renameSync(answers, join(dir, `answers-${n}.json`));
+  }
+  rmSync(join(dir, 'server.json'), { force: true });
+  rmSync(join(dir, 'stopped.json'), { force: true });
+  log(dir, 'reopened');
+}
+
 async function open(
   id: string | undefined,
   options: { title?: string; view: boolean; tailnet: boolean; open: boolean },
@@ -118,22 +137,31 @@ async function open(
   const dir = pageDir(id);
   const index = join(contentDir(id), 'index.html');
   if (!existsSync(dir)) throw new Exit(`no page ${id} (run new first)`);
-  if (existsSync(join(dir, 'page.json'))) {
-    throw new Exit(`page ${id} was already opened; run new for another page`);
+  const before = readJson<Page>(join(dir, 'page.json'));
+  if (before) {
+    const running = readJson<Server>(join(dir, 'server.json'));
+    if (
+      running &&
+      !existsSync(join(dir, 'stopped.json')) &&
+      isAlive(running.pid)
+    ) {
+      return { id, url: running.url };
+    }
   }
   if (!existsSync(index)) throw new Exit(`write the page to ${index} first`);
   if (!readFileSync(index, 'utf8').trim()) throw new Exit(`${index} is empty`);
   const hosts = options.tailnet
     ? tailnetHosts()
     : { host: '127.0.0.1', urlHost: '127.0.0.1' };
+  if (before) reset(dir);
   const page: Page = {
     id,
-    title: options.title ?? 'goerwin-ui',
+    title: options.title ?? before?.title ?? 'goerwin-ui',
     view: options.view,
     token: newToken(),
     ...hosts,
     cwd: process.cwd(),
-    createdAt: new Date().toISOString(),
+    createdAt: before?.createdAt ?? new Date().toISOString(),
     idleHours: 4,
   };
   writeJson(join(dir, 'page.json'), page);
