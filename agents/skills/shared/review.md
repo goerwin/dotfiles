@@ -28,6 +28,11 @@ Report the issues the author would likely act on, by area:
   flag, wrapper, or parallel path bolted onto code that should have been
   reshaped, or code the change made redundant but left in place. Show the
   alternative that removes code.
+- **Testability:** logic that reaches an
+  [edge](#dependencies-and-testability) directly (calls `fetch`, reads
+  `Date.now()` or `process.env`, builds an SDK client) instead of taking it
+  as a dependency, so a test would have to mock modules or hit the real
+  thing. Show the injected shape.
 - **Duplication:** logic, components, or styles repeated instead of reused.
 - **Workarounds:** fixes that hide a cause (sleeps, retries, casts,
   suppressions, special cases), or test-only changes that force a pass.

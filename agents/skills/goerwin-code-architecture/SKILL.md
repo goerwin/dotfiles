@@ -83,19 +83,6 @@ lib/          # adapters for external services (api, storage, auth)
 utils/        # small generic helpers (date, format...)
 ```
 
-## Dependencies and testability
-
-- Keep business logic in plain functions or classes that don't depend on the
-  UI framework or I/O.
-- Use ports and adapters at I/O boundaries: network, storage, auth, time,
-  randomness, platform APIs. Define an interface for what the feature needs,
-  implement it in an adapter, and inject it (constructor, function params,
-  props, or environment).
-- In tests, swap adapters for simple in-memory fakes instead of mocking
-  modules or internals.
-- Don't add interfaces around pure logic or internal code. Abstractions should
-  enable testing or swapping, not add ceremony.
-
 [Include: read-task.md](../shared/read-task.md)
 
 [Include: task-folder.md](../shared/task-folder.md)

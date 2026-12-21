@@ -37,13 +37,29 @@ The repository's own guidance (`AGENTS.md`, `.github/copilot-instructions.md`,
 - Check `git diff --stat` before finishing. A fix that adds more lines than it
   removes needs a reason; don't cram code to shrink a diff either.
 
+### Dependencies and testability
+
+- Keep business logic in plain functions or classes that don't depend on the
+  UI framework or I/O.
+- The edges are what reaches outside the process or changes between runs:
+  network, storage, file system, child processes, auth, time, randomness,
+  environment variables and config, platform APIs, and third-party SDKs or
+  services. Define an interface for what the code needs from an edge,
+  implement it in an adapter, and inject it (constructor, function params,
+  props, context, or environment). Wire the real adapters at the entry point.
+- In tests, swap adapters for simple in-memory fakes instead of mocking
+  modules or internals.
+- Don't add interfaces around pure logic, internal code, or pure libraries
+  (e.g. date or collection helpers). Abstractions should enable testing or
+  swapping, not add ceremony.
+
 ### Testing
 
 - Test behavior the way a user experiences it, finding elements by what they
   see (roles, labels, text). Don't assert on internal state, private
   functions, or view structure.
-- Mock only at the edges (network, storage, time), never the code under test.
-  Something that's hard to test this way is a design problem.
+- Fake only at the [edges](#dependencies-and-testability), never the code
+  under test. Something that's hard to test this way is a design problem.
 - Every acceptance criterion has a test, or a named manual check when it can't
   be automated. Add a regression test when a bug fix changes behavior that
   could break again.
