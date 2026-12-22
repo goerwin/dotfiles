@@ -59,7 +59,7 @@ brew "cameroncooke/axe/axe", trusted: true
 # Terminal interface for Antigravity agents
 cask "antigravity-cli"
 # Terminal-based AI coding assistant
-cask "claude-code"
+cask "claude-code@latest"
 # OpenAI's coding agent that runs in your terminal
 cask "codex"
 # Command-line agent for Cursor
