@@ -1,0 +1,11 @@
+{
+  "place": "none",
+  "title": "Scroll page up",
+  "overlay": {
+    "kind": "window",
+    "frame": "none",
+    "width": 2,
+    "height": 2,
+    "props": { "key": "pageup", "pages": -1 }
+  }
+}

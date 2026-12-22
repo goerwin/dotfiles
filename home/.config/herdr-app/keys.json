@@ -70,8 +70,8 @@
   },
   "terminal": {
     "cmd-o": "send:\u000f",
-    "pageup": { "command": "terminal.scroll", "args": { "pages": -1 } },
-    "pagedown": { "command": "terminal.scroll", "args": { "pages": 1 } },
+    "pageup": "mod.open:scroll-page-up",
+    "pagedown": "mod.open:scroll-page-down",
 
     "cmd-a": "terminal.select_all",
     "cmd-c": "terminal.copy",

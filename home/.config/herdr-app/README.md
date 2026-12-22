@@ -30,6 +30,12 @@ Both mods share `mods/move-tab-left/main.js` (the right one links to it).
 Cmd+, replaces the Settings shortcut; Settings is still in the sidebar and
 command palette.
 
+## Page scrolling
+
+**PageUp** / **PageDown** scroll the terminal's history. Full-screen programs
+(agents, vim, `less`) have no history, so they get the key and scroll
+themselves. Both mods share `mods/scroll-page-up/main.js`.
+
 ## Install
 
 Open Herdr App once, then run `make install` from the dotfiles repo with it
@@ -61,6 +67,8 @@ After installation:
 ```sh
 herdr-app check ~/.config/herdr-app/mods/move-tab-left
 herdr-app check ~/.config/herdr-app/mods/move-tab-right
+herdr-app check ~/.config/herdr-app/mods/scroll-page-up
+herdr-app check ~/.config/herdr-app/mods/scroll-page-down
 herdr-app check ~/.config/herdr-app/mods/confirm-close
 herdr-app check ~/.config/herdr-app/mods/confirm-close-pane
 herdr-app check ~/.config/herdr-app/mods/sheet-tabs-guarded
