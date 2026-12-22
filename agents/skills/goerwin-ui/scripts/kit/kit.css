@@ -630,29 +630,38 @@ button:disabled {
 }
 
 @property --ui-fade-top {
-  syntax: '<length>';
+  syntax: "<length>";
   inherits: false;
   initial-value: 0px;
 }
 
 @property --ui-fade-bottom {
-  syntax: '<length>';
+  syntax: "<length>";
   inherits: false;
   initial-value: 0px;
 }
 
 @keyframes ui-fade-top {
-  from { --ui-fade-top: 0px; }
-  to { --ui-fade-top: 24px; }
+  from {
+    --ui-fade-top: 0px;
+  }
+  to {
+    --ui-fade-top: 24px;
+  }
 }
 
 @keyframes ui-fade-bottom {
-  from { --ui-fade-bottom: 24px; }
-  to { --ui-fade-bottom: 0px; }
+  from {
+    --ui-fade-bottom: 24px;
+  }
+  to {
+    --ui-fade-bottom: 0px;
+  }
 }
 
 @keyframes ui-reveal {
-  from, to {
+  from,
+  to {
     position: static;
     visibility: visible;
   }
@@ -683,9 +692,13 @@ button:disabled {
     #000 calc(100% - var(--ui-fade-bottom)),
     transparent
   );
-  animation: ui-fade-top linear both, ui-fade-bottom linear both;
+  animation:
+    ui-fade-top linear both,
+    ui-fade-bottom linear both;
   animation-timeline: --ui-comment;
-  animation-range: 0px 24px, calc(100% - 24px) 100%;
+  animation-range:
+    0px 24px,
+    calc(100% - 24px) 100%;
 }
 
 .ui-bar .ui-composer textarea:focus-visible {
