@@ -4,7 +4,7 @@ import type {
   DiffCount,
   FileChange,
   Total,
-} from '../../../lib/diff-count/count.ts';
+} from '../../../home/.local/lib/diff-count/count.ts';
 
 export const plus = (total: { added: number }) => `+${total.added}`;
 export const minus = (total: { deleted: number }) => `−${total.deleted}`;

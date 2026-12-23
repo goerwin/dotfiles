@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { countFiles } from '../../../lib/diff-count/count.ts';
+import { countFiles } from '../../../home/.local/lib/diff-count/count.ts';
 import { groupFiles, hoverMarkdown, splitPath } from '../src/view.ts';
 
 const change = (path: string, added: number, deleted = 0) => ({

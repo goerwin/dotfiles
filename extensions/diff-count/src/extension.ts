@@ -2,8 +2,14 @@
 // status bar, next to the branch, without tests, lockfiles and the like.
 
 import * as vscode from 'vscode';
-import { countFiles, type DiffCount } from '../../../lib/diff-count/count.ts';
-import { compare, readChanges } from '../../../lib/diff-count/git.ts';
+import {
+  countFiles,
+  type DiffCount,
+} from '../../../home/.local/lib/diff-count/count.ts';
+import {
+  compare,
+  readChanges,
+} from '../../../home/.local/lib/diff-count/git.ts';
 import type { GitExtension, Repository } from './git-api.ts';
 import { groupFiles, hoverMarkdown, minus, plus, splitPath } from './view.ts';
 
