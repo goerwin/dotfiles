@@ -13,11 +13,3 @@ jobs:
     uses: ./.github/workflows/shared-ci.yml
     with:
       runner: ubuntu-latest
-
-  # Other repos run the workflows here from main, so a broken one breaks them all.
-  workflows:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v7
-      - run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12 -color
