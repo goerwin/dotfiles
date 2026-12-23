@@ -13,11 +13,12 @@ export async function activate(context: vscode.ExtensionContext) {
   const git = (await extension.activate()).getAPI(1);
 
   // One item, so it's one button, and an item has a single color: only the
-  // editor's own can be joined. The high priority puts it after the branch.
+  // editor's own can be joined. The problems item has priority 50, so this
+  // puts it right after.
   const item = vscode.window.createStatusBarItem(
     'count',
     vscode.StatusBarAlignment.Left,
-    9000,
+    49.9,
   );
   item.name = 'Diff Count';
   item.command = 'diffCount.showFiles';
