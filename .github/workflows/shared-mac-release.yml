@@ -5,6 +5,10 @@
 #     dist/<AppName without spaces>-<version>.dmg
 #   repository secrets MAC_BUILD_CERTIFICATE_BASE64, MAC_BUILD_CERTIFICATE_BASE64_PASSWORD,
 #     MAC_APP_CERTIFICATE and SPARKLE_PRIVATE_KEY (passed with `secrets: inherit`)
+# A pushed tag is built and published. A manual run reads the caller's
+# workflow_dispatch inputs: `tag` (empty builds the current commit as 0.0.0, to
+# check the build and secrets) and `publish` (otherwise the files are only kept
+# as a workflow artifact).
 name: Shared Mac Release
 
 on:
@@ -14,22 +18,17 @@ on:
         description: Display name, such as "Mic Muter". The DMG is named after it without spaces.
         required: true
         type: string
-      tag:
-        description: Tag to build, such as v1.2.0. Empty builds the current commit as 0.0.0, to check the build and secrets.
-        default: ""
-        type: string
-      publish:
-        description: Create or update the GitHub release. Otherwise the files are only kept as a workflow artifact.
-        required: true
-        type: boolean
       checks:
-        description: Commands that must pass before building
-        default: make test
+        description: The command that must pass before building, like "make ci".
+        required: true
         type: string
       tools-ref:
         description: Ref of goerwin/dotfiles to take lib/mac-release from
         default: main
         type: string
+
+concurrency:
+  group: release-${{ github.event.inputs.tag || github.ref_name }}
 
 jobs:
   release:
@@ -38,12 +37,11 @@ jobs:
     permissions:
       contents: write
     env:
-      TAG: ${{ inputs.tag }}
+      TAG: ${{ github.event.inputs.tag || (github.event_name == 'push' && github.ref_name) || '' }}
+      PUBLISH: ${{ github.event_name == 'push' || github.event.inputs.publish == 'true' }}
       APP_NAME: ${{ inputs.app-name }}
     steps:
       - name: Check the tag
-        env:
-          PUBLISH: ${{ inputs.publish }}
         run: |
           echo "DOTFILES_DIR=$RUNNER_TEMP/dotfiles" >> "$GITHUB_ENV"
           if [[ -z "$TAG" ]]; then
@@ -63,7 +61,7 @@ jobs:
       # The full history is for the release notes.
       - uses: actions/checkout@v7
         with:
-          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.sha }}
+          ref: ${{ env.TAG && format('refs/tags/{0}', env.TAG) || github.sha }}
           fetch-depth: 0
 
       - name: Get the release scripts
@@ -90,14 +88,13 @@ jobs:
         env:
           REPO_URL: ${{ github.server_url }}/${{ github.repository }}
           SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
-          PUBLISH: ${{ inputs.publish }}
           GH_TOKEN: ${{ github.token }}
         run: zsh "$DOTFILES_DIR/lib/mac-release/publish.zsh"
 
       - uses: actions/upload-artifact@v7
-        if: ${{ !inputs.publish }}
+        if: env.PUBLISH != 'true'
         with:
-          name: release-${{ inputs.tag || github.sha }}
+          name: release-${{ env.TAG || github.sha }}
           retention-days: 3
           path: |
             dist/*.dmg
