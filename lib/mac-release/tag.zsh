@@ -6,7 +6,6 @@
 #
 # Usage: tag.zsh patch|minor|major [--preview]
 set -euo pipefail
-scripts="${0:A:h}"
 
 bump="${1:-}"
 preview=0
@@ -52,7 +51,11 @@ case "$bump" in
 esac
 
 print -- "${(C)bump} release: ${lastTag:-none} -> $newTag"$'\n'
-"$scripts/notes.zsh" HEAD
+# The same notes CI publishes. Its errors include a link to create the release by hand.
+if ! npx --yes changelogithub@15.0.5 --no-contributors --dry 2>/dev/null; then
+  print -u2 -- "Couldn't preview the release notes. Try: npx changelogithub --dry"
+  exit 1
+fi
 
 if (( preview )); then
   print -- "Preview only. No tag was created or pushed."

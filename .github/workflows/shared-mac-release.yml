@@ -36,40 +36,72 @@ on:
 concurrency:
   group: release-${{ github.ref_name }}
 
+permissions:
+  contents: read
+
+env:
+  TAG: ${{ github.event_name == 'push' && github.ref_name || '' }}
+
 jobs:
-  release:
-    runs-on: ${{ inputs.runner }}
-    timeout-minutes: 45
-    permissions:
-      contents: write
-    env:
-      TAG: ${{ github.event_name == 'push' && github.ref_name || '' }}
-      PUBLISH: ${{ github.event_name == 'push' }}
-      APP_NAME: ${{ inputs.app-name }}
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
-      - name: Check the tag
+      - name: Read the version from the tag
+        id: version
         run: |
-          echo "DOTFILES_DIR=$RUNNER_TEMP/dotfiles" >> "$GITHUB_ENV"
           if [[ -z "$TAG" ]]; then
-            echo "VERSION=0.0.0" >> "$GITHUB_ENV"
+            version=0.0.0
           elif [[ "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
-            echo "VERSION=${TAG#v}" >> "$GITHUB_ENV"
+            version="${TAG#v}"
           else
             echo "'$TAG' isn't a vMAJOR.MINOR.PATCH tag." >&2
             exit 1
           fi
-
-      - uses: maxim-lobanov/setup-xcode@v1
-        with:
-          xcode-version: latest-stable
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
       # The full history is for the release notes.
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+
+      # The app's update window shows the notes too, and doesn't read HTML.
+      - name: Write the release notes
+        run: |
+          npx --yes changelogithub@15.0.5 --no-contributors --output notes.md
+          sed -E -i 's/&nbsp;//g; s#</?samp>##g' notes.md
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: notes
+          path: notes.md
+          overwrite: true
+          retention-days: 7
+
+  build:
+    needs: prepare
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 45
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+      APP_NAME: ${{ inputs.app-name }}
+    steps:
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - uses: actions/checkout@v7
+
       - name: Get the release scripts
-        run: git clone --quiet --depth 1 --branch "${{ inputs.tools-ref }}" https://github.com/goerwin/dotfiles "$DOTFILES_DIR"
+        run: |
+          echo "DOTFILES_DIR=$RUNNER_TEMP/dotfiles" >> "$GITHUB_ENV"
+          git clone --quiet --depth 1 --branch "${{ inputs.tools-ref }}" https://github.com/goerwin/dotfiles "$RUNNER_TEMP/dotfiles"
 
       - name: Checks
         run: ${{ inputs.checks }}
@@ -86,20 +118,55 @@ jobs:
           CODE_SIGNING_IDENTITY: ${{ secrets.MAC_APP_CERTIFICATE }}
         run: ${{ inputs.build }}
 
-      - name: Sign the update feed and publish
+      - uses: actions/download-artifact@v8
+        with:
+          name: notes
+          path: ${{ runner.temp }}
+
+      - name: Write the checksum and update feed
         env:
           REPO_URL: ${{ github.server_url }}/${{ github.repository }}
           SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
-          GH_TOKEN: ${{ github.token }}
-        run: zsh "$DOTFILES_DIR/lib/mac-release/publish.zsh"
+        run: |
+          name="${APP_NAME// /}-$VERSION"
+          (cd dist && shasum -a 256 "$name.dmg" > "$name-SHA256SUMS")
+          zsh "$DOTFILES_DIR/lib/mac-release/appcast.zsh" "dist/$name.dmg" "$RUNNER_TEMP/notes.md"
 
       - uses: actions/upload-artifact@v7
-        if: env.PUBLISH != 'true'
         with:
-          name: release-${{ env.TAG || github.sha }}
-          retention-days: 3
+          name: release
           path: |
             dist/*.dmg
             dist/*-SHA256SUMS
-            dist/*.md
             dist/appcast.xml
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
+  github-release:
+    if: github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_REPO: ${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+      TITLE: ${{ inputs.app-name }} ${{ github.ref_name }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: notes
+      - uses: actions/download-artifact@v8
+        with:
+          name: release
+          path: dist
+      # Re-running a release updates it.
+      - run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+            gh release edit "$TAG" --title "$TITLE" --notes-file notes.md
+          else
+            gh release create "$TAG" dist/* --title "$TITLE" --notes-file notes.md --verify-tag
+          fi

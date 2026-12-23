@@ -88,9 +88,13 @@ the same way, with `lib/mac-release/`:
    `shared-mac-release.yml`. It runs the app's `checks` (`make ci`), then its
    `build` (`make release`), which builds the signed app and packages it with
    `dmg.zsh`.
-3. `publish.zsh` adds the checksum, the notes (from Conventional Commits) and
-   the Sparkle `appcast.xml`, and publishes the GitHub release. Apps read the
-   feed at `releases/latest/download/appcast.xml` (`SUFeedURL`).
+3. It adds the checksum and the Sparkle `appcast.xml` (`appcast.zsh`), then
+   publishes the GitHub release. Apps read the feed at
+   `releases/latest/download/appcast.xml` (`SUFeedURL`).
+
+The notes list the `feat`, `fix` and `perf` commits since the last tag, written by
+[changelogithub](https://github.com/antfu/changelogithub). To preview them, run
+`npx changelogithub --dry` in the app.
 
 Running **Release** from an app's Actions tab is a test: it builds the current
 commit as 0.0.0 and never publishes it. To repeat a release, re-run its jobs.
