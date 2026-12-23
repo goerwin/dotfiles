@@ -1,22 +1,48 @@
-// Adds up the lines changed in a list of files, leaving out files such as
-// tests and lockfiles so the count is closer to the source code changed.
-//
-// Imports nothing, so it runs anywhere (Node, Bun, Electron, a web page) and
-// on any list of files: ./git.ts reads a repo's uncommitted changes, and an
-// app can pass its own, such as a pull request's.
+/**
+ * Adds up the lines changed in a list of files, leaving out files such as
+ * tests and lockfiles so the count is closer to the source code changed.
+ *
+ * Imports nothing, so it runs anywhere (Node, Bun, Electron, a web page) and
+ * on any list of files: `./git.ts` reads a repo's changes, and an app can pass
+ * its own, such as a pull request's.
+ *
+ * @module
+ */
 
-export type FileChange = { path: string; added: number; deleted: number };
+/** A changed file and its lines. */
+export type FileChange = {
+  /** From the repo's root, with forward slashes. */
+  path: string;
+  added: number;
+  deleted: number;
+};
+
+/** Files and lines, added up. */
 export type Total = { files: number; added: number; deleted: number };
+
+/** What {@link countFiles} returns. */
 export type DiffCount<File extends FileChange = FileChange> = {
-  totals: { counted: Total; excluded: Total; all: Total };
-  // Both in the order given, with any other fields the files had.
+  totals: {
+    counted: Total;
+    excluded: Total;
+    /** Counted and excluded together. */
+    all: Total;
+  };
+  /** The files that count, in the order given. */
   counted: File[];
-  // With the glob that left each one out: the first that matches.
-  excluded: (File & { excludedBy: string })[];
-  // All the globs used.
+  /** The files left out, in the order given. */
+  excluded: (File & {
+    /** The first glob that matches the file. */
+    excludedBy: string;
+  })[];
+  /** All the globs used, even the ones that matched nothing. */
   excludeGlobs: string[];
 };
 
+/**
+ * The globs {@link countFiles} uses by default: tests, snapshots, mocks,
+ * fixtures and lockfiles.
+ */
 export const defaultExclude = [
   '**/{test,tests,__tests__,e2e}/**',
   '**/*.{test,spec}.*',
@@ -26,11 +52,19 @@ export const defaultExclude = [
   '**/{bun.lock,bun.lockb,*.lock,go.sum,Package.resolved}',
 ];
 
-// A glob as in the editor's settings: ** crosses folders, * and ? don't, and
-// {a,b} is either. The rest is literal, so [id] matches a folder named [id].
-// Node's own path.matchesGlob skips dot folders and Bun's doesn't, so neither
-// is used.
+/**
+ * Turns a glob into a regular expression that matches whole paths, dot folders
+ * included.
+ *
+ * Globs work as in the editor's settings: `**` crosses folders, `*` and `?`
+ * don't, and `{a,b}` is either. The rest is literal, so `[id]` matches a
+ * folder named `[id]`.
+ *
+ * @throws {Error} If a `{` is never closed.
+ */
 export function globToRegExp(glob: string) {
+  // Node's own path.matchesGlob skips dot folders and Bun's doesn't, so
+  // neither is used.
   let depth = 0;
   const source = glob.replace(
     /\*\*\/|\*\*|[*?{},]|[\\^$.|+()[\]]/g,
@@ -61,8 +95,21 @@ const total = (files: FileChange[]): Total => ({
   deleted: files.reduce((sum, file) => sum + file.deleted, 0),
 });
 
-// Paths are from the repo's root, with forward slashes. Throws on a glob it
-// can't read.
+/**
+ * Splits files into the ones that count and the ones left out, and adds up
+ * their lines.
+ *
+ * @param changes - The files. Any other fields they have are kept.
+ * @param exclude - Globs of the files to leave out, from the repo's root. They
+ *   replace {@link defaultExclude}; pass `[]` to count every file.
+ * @throws {Error} If a glob can't be read. See {@link globToRegExp}.
+ *
+ * @example
+ * ```ts
+ * const { files } = await readChanges(folder, compare.uncommitted);
+ * const { totals, excluded } = countFiles(files, [...defaultExclude, '*.md']);
+ * ```
+ */
 export function countFiles<File extends FileChange>(
   changes: File[],
   exclude: string[] = defaultExclude,
