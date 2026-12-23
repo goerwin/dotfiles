@@ -15,7 +15,7 @@ import { type TestContext, test } from 'node:test';
 import { setTimeout } from 'node:timers/promises';
 import {
   countFiles,
-  defaultExclude,
+  DEFAULT_EXCLUDE,
   globToRegExp,
 } from '../diff-count/count.ts';
 import {
@@ -70,8 +70,8 @@ test('globToRegExp matches like the editor, dot folders included', () => {
   assert.throws(() => globToRegExp('**/*.{test,spec'), /Unclosed/);
 });
 
-test('defaultExclude leaves out tests and lockfiles, not source', () => {
-  const patterns = defaultExclude.map(globToRegExp);
+test('DEFAULT_EXCLUDE leaves out tests and lockfiles, not source', () => {
+  const patterns = DEFAULT_EXCLUDE.map(globToRegExp);
   const excluded = (path: string) => patterns.some((p) => p.test(path));
   for (const path of [
     'src/cart.test.ts',
@@ -110,7 +110,7 @@ test('countFiles splits any list of files and keeps their fields', () => {
   assert.deepEqual(byDefault.excluded, [
     { ...files[1], excludedBy: '**/*.{test,spec}.*' },
   ]);
-  assert.deepEqual(byDefault.excludeGlobs, defaultExclude);
+  assert.deepEqual(byDefault.excludeGlobs, DEFAULT_EXCLUDE);
   assert.deepEqual(countFiles(files, []).counted, files);
 });
 

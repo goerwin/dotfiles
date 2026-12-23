@@ -43,7 +43,7 @@ export type DiffCount<File extends FileChange = FileChange> = {
  * The globs {@link countFiles} uses by default: tests, snapshots, mocks,
  * fixtures and lockfiles.
  */
-export const defaultExclude = [
+export const DEFAULT_EXCLUDE = [
   '**/{test,tests,__tests__,e2e}/**',
   '**/*.{test,spec}.*',
   '**/{__snapshots__,__mocks__,fixtures}/**',
@@ -102,18 +102,18 @@ const total = (files: FileChange[]): Total => ({
  *
  * @param changes - The files. Any other fields they have are kept.
  * @param exclude - Globs of the files to leave out, from the repo's root. They
- *   replace {@link defaultExclude}; pass `[]` to count every file.
+ *   replace {@link DEFAULT_EXCLUDE}; pass `[]` to count every file.
  * @throws {Error} If a glob can't be read. See {@link globToRegExp}.
  *
  * @example
  * ```ts
  * const { files } = await readChanges(folder, compare.uncommitted);
- * const { totals, excluded } = countFiles(files, [...defaultExclude, '*.md']);
+ * const { totals, excluded } = countFiles(files, [...DEFAULT_EXCLUDE, '*.md']);
  * ```
  */
 export function countFiles<File extends FileChange>(
   changes: File[],
-  exclude: string[] = defaultExclude,
+  exclude: string[] = DEFAULT_EXCLUDE,
 ): DiffCount<File> {
   const patterns = exclude.map((glob) => ({
     glob,
