@@ -11,7 +11,6 @@ node_modules: pnpm-lock.yaml
 	pnpm install --frozen-lockfile
 	@touch node_modules
 
-# What CI runs.
 ci: lint test
 
 lint: node_modules
