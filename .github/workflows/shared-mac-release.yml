@@ -14,6 +14,10 @@ name: Shared Mac Release
 on:
   workflow_call:
     inputs:
+      runner:
+        description: A macOS runner, like macos-latest.
+        required: true
+        type: string
       app-name:
         description: Display name, such as "Mic Muter". The DMG is named after it without spaces.
         required: true
@@ -32,7 +36,7 @@ concurrency:
 
 jobs:
   release:
-    runs-on: macos-26
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 45
     permissions:
       contents: write
