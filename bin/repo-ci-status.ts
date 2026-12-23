@@ -240,11 +240,11 @@ export function age(startedAt: string, now: number): string {
 }
 
 const LOOKS = {
-  failed: { icon: '✗', color: 'red' },
-  cancelled: { icon: '!', color: 'yellow' },
-  running: { icon: '●', color: 'blue' },
-  passed: { icon: '✓', color: 'green' },
-  none: { icon: '–', color: 'dim' },
+  failed: { icon: '❌', color: 'red' },
+  cancelled: { icon: '🟡', color: 'yellow' },
+  running: { icon: '🔨', color: 'blue' },
+  passed: { icon: '✅', color: 'green' },
+  none: { icon: '⚪', color: 'dim' },
 } as const;
 
 // A repo's row: its workflows, or only the ones that didn't pass, with their
@@ -257,7 +257,7 @@ export function formatRepo(
   const dim = (text: string) => styleText('dim', text);
   const paint = (of: State, text: string) => styleText(LOOKS[of].color, text);
   const row = (text: string) =>
-    `${paint(state, LOOKS[state].icon)} ${repo.padEnd(width)}  ${text}`;
+    `${LOOKS[state].icon} ${repo.padEnd(width)}  ${text}`;
 
   if (error) return row(paint('failed', `couldn't check: ${error}`));
   if (!workflows.length) return row(dim('no runs'));
@@ -270,7 +270,8 @@ export function formatRepo(
     return row(`${names} ${dim(`· ${age(latest, now)}`)}`);
   }
 
-  const indent = ' '.repeat(width + 4);
+  // The icon is two columns wide, then a space, and two after the name.
+  const indent = ' '.repeat(width + 5);
   const problems = workflows
     .filter((workflow) => workflow.state !== 'passed')
     .sort((a, b) => STATES.indexOf(a.state) - STATES.indexOf(b.state))

@@ -247,7 +247,7 @@ test('formats passing and broken repos', () => {
     stripVTControlCharacters(formatRepo(result, 5, now));
   assert.equal(
     format({ repo: 'app', state: 'passed', workflows: [ok] }),
-    '✓ app    CI · 2h ago',
+    '✅ app    CI · 2h ago',
   );
   assert.equal(
     format({
@@ -265,13 +265,13 @@ test('formats passing and broken repos', () => {
       ],
     }),
     [
-      '✗ app    Release failed · 2h ago',
-      '         sign failed',
-      '         https://bad',
+      '❌ app    Release failed · 2h ago',
+      '          sign failed',
+      '          https://bad',
     ].join('\n'),
   );
   assert.equal(
     format({ repo: 'app', state: 'failed', workflows: [], error: 'offline' }),
-    "✗ app    couldn't check: offline",
+    "❌ app    couldn't check: offline",
   );
 });
