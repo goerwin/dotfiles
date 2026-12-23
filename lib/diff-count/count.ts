@@ -89,6 +89,7 @@ export function globToRegExp(glob: string) {
   return new RegExp(`^${source}$`);
 }
 
+/** Adds up the lines of some files. */
 const total = (files: FileChange[]): Total => ({
   files: files.length,
   added: files.reduce((sum, file) => sum + file.added, 0),

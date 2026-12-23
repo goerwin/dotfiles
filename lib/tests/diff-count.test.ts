@@ -137,9 +137,7 @@ test('uncommitted reads staged, unstaged and new files, minus excluded', async (
   symlinkSync('src/a.ts', join(root, 'link.ts')); // +1.
 
   // From a subfolder it still counts the whole repo.
-  const changes = await readChanges(join(root, 'src'), compare.uncommitted);
-  assert.equal(changes.root, root);
-  const count = countFiles(changes.files);
+  const count = await countRepo(join(root, 'src'));
   assert.deepEqual(count.totals.counted, { files: 5, added: 5, deleted: 1 });
   assert.deepEqual(count.totals.excluded, { files: 2, added: 12, deleted: 0 });
   assert.deepEqual(count.totals.all, { files: 7, added: 17, deleted: 1 });
@@ -267,7 +265,7 @@ test('uncommitted fails outside a repo', async (t) => {
   );
   await assert.rejects(
     readChanges(folder, compare.range('v1', 'v2')),
-    /not a git repository/i,
+    /^Error: Not a git repository$/,
   );
 });
 
@@ -375,7 +373,7 @@ test('readChanges gives the status, old path and lines of each file', async (t) 
   const { files } = await readChanges(root, compare.unstaged);
   const file = { added: 0, deleted: 0, binary: false };
   assert.deepEqual(files, [
-    { ...file, path: ':gone.ts', status: 'deleted', deleted: 3 },
+    { ...file, path: ':gone.ts', status: 'removed', deleted: 3 },
     { ...file, path: 'a b\t"c".ts', status: 'added', added: 1 },
     { ...file, path: 'edited.ts', status: 'modified', added: 1 },
     { ...file, path: 'logo.png', status: 'added', binary: true },

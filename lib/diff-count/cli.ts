@@ -1,18 +1,23 @@
-// Prints the lines changed in a repo, without tests, lockfiles and the like.
-//
-// Usage: node cli.ts [what] [--json] [folder]
-//
-// What to count, by default the uncommitted changes:
-//   --staged, --unstaged
-//   --commit <commit>
-//   --range <from>..<to>
-//   --branch <base>       the current branch since it split off from <base>,
-//                         uncommitted changes included
+/**
+ * Prints the lines changed in a repo, without tests, lockfiles and the like.
+ *
+ * Usage: node cli.ts [what] [--json] [folder]
+ *
+ * What to count, by default the uncommitted changes:
+ *   --staged, --unstaged
+ *   --commit <commit>
+ *   --range <from>..<to>
+ *   --branch <base>       the current branch since it split off from <base>,
+ *                         uncommitted changes included
+ *
+ * @module
+ */
 
 import { parseArgs } from 'node:util';
 import { countFiles, type Total } from './count.ts';
 import { type Comparison, compare, readChanges, readCommits } from './git.ts';
 
+/** A total in words, such as `+12 −3 in 2 files`. */
 const label = ({ files, added, deleted }: Total) =>
   `+${added} −${deleted} in ${files} file${files === 1 ? '' : 's'}`;
 
