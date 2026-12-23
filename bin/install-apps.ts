@@ -121,6 +121,13 @@ export function appInstalls(projects: string): Install[] {
       name: 'Flyder (iOS)',
       command: make('flyder', 'ios-install'),
     },
+    {
+      app: 'agentdesk',
+      platform: 'mac',
+      signing: 'local',
+      name: 'Agentdesk',
+      command: make('agentdesk', 'install-mac'),
+    },
   ];
 }
 
