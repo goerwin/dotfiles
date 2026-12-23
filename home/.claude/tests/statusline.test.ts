@@ -82,6 +82,15 @@ test('render puts usage and budgets on their own lines', () => {
     plain(render({ ...base, cwd: '/Users/meow', branch: '', effort: '' })),
     '/Users/meow Opus 12% (300K)',
   );
+  const uncommitted = [
+    { text: '+120', color: 'green' },
+    { text: ' ' },
+    { text: '-34', color: 'red' },
+  ];
+  assert.equal(
+    render({ ...base, uncommitted }).replaceAll('\x1b', ''),
+    '[34m~/Projects/app[0m [35m(main)[0m [32m+120[0m [31m-34[0m [36mOpus[0m [32m(high)[0m [33m12% (300K)[0m',
+  );
   // The folder keeps the terminal's blue.
   assert.ok(render(base).startsWith('\x1b[34m~/Projects/app\x1b[0m'));
 });

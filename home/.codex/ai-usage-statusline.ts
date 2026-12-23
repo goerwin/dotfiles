@@ -1,9 +1,10 @@
-// Render the Codex context and AI budgets as a local MCP status line.
+// Render the Codex context, uncommitted lines and AI budgets as a local MCP status line.
 
 import { execFileSync } from 'node:child_process';
 import { homedir } from 'node:os';
 import { createInterface } from 'node:readline';
 import { cachedBudgets, type Entry } from '../.local/bin/ai-budget.ts';
+import { uncommittedLine } from '../.local/lib/uncommitted.ts';
 import {
   budgetsLine,
   join,
@@ -127,7 +128,7 @@ function contextWindow(size: number) {
   return `${size} window`;
 }
 
-function footer(state: State, budgets: Entry[]): Node {
+async function footer(state: State, budgets: Entry[]): Promise<Node> {
   const thread = state.thread || {};
   const model = thread.model || {};
   const cwd = thread.workspace?.cwd;
@@ -135,30 +136,29 @@ function footer(state: State, budgets: Entry[]): Node {
   let modelLabel = model.display_name || 'Codex';
   if (model.reasoning_level) modelLabel += ` ${model.reasoning_level}`;
 
-  const first: Line = [{ text: modelLabel, color: 'status-model' }];
+  const first: Line[] = [[{ text: modelLabel, color: 'status-model' }]];
   if (cwd) {
     const displayPath =
       cwd === HOME || cwd.startsWith(`${HOME}/`)
         ? `~${cwd.slice(HOME.length)}`
         : cwd;
-    first.push({ text: displayPath, color: 'status-path' });
+    first.push([{ text: displayPath, color: 'status-path' }]);
     const branch = gitBranch(cwd);
-    if (branch) first.push({ text: branch, color: 'status-branch' });
+    if (branch) first.push([{ text: branch, color: 'status-branch' }]);
+    const uncommitted = await uncommittedLine(cwd);
+    if (uncommitted.length) first.push(uncommitted);
   }
   if (context.used_percentage != null) {
     const used = `Context ${context.used_percentage}% used`;
-    first.push({ text: used, color: 'status-usage' });
+    first.push([{ text: used, color: 'status-usage' }]);
   }
   if (context.context_window_size != null) {
     const size = contextWindow(context.context_window_size);
-    first.push({ text: size, color: 'status-usage' });
+    first.push([{ text: size, color: 'status-usage' }]);
   }
 
   const lines = [
-    join(
-      first.map((segment) => [segment]),
-      [{ text: ' · ' }],
-    ),
+    join(first, [{ text: ' · ' }]),
     limitsLine(planLimits(state.account || {})),
     budgetsLine(budgets),
   ].filter((line) => line.length);
@@ -170,7 +170,7 @@ function footer(state: State, budgets: Entry[]): Node {
 
 class MethodNotFound extends Error {}
 
-function respond(method: string, params: Params) {
+async function respond(method: string, params: Params) {
   switch (method) {
     case 'initialize':
       return {
@@ -201,7 +201,7 @@ function respond(method: string, params: Params) {
         {
           uri: URI,
           mimeType: 'application/json',
-          text: JSON.stringify(footer(state, readBudgets())),
+          text: JSON.stringify(await footer(state, readBudgets())),
         },
       ],
     };
@@ -231,7 +231,7 @@ for await (const line of createInterface({ input: process.stdin })) {
       reply.id = request.id;
       try {
         const params = 'params' in request ? request.params : null;
-        reply.result = respond(request.method, (params || {}) as Params);
+        reply.result = await respond(request.method, (params || {}) as Params);
       } catch (error) {
         reply.error =
           error instanceof MethodNotFound

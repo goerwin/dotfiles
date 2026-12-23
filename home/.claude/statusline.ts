@@ -1,6 +1,6 @@
-// Claude Code status line, Starship style: folder, branch, model, effort and
-// context, then plan limits and AI budgets on their own lines, so narrow
-// terminals (like a phone's) don't cut them off. The Grok Build CLI uses it
+// Claude Code status line, Starship style: folder, branch, uncommitted lines,
+// model, effort and context, then plan limits and AI budgets on their own lines,
+// so narrow terminals (like a phone's) don't cut them off. The Grok Build CLI uses it
 // too (~/.cursor/statusline.sh sets STATUSLINE_HOST=cursor), without the
 // effort fallback and plan limits, which are Claude's.
 
@@ -9,6 +9,7 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join as joinPath } from 'node:path';
 import { cachedBudgets, type Entry } from '../.local/bin/ai-budget.ts';
+import { uncommittedLine } from '../.local/lib/uncommitted.ts';
 import {
   budgetsLine,
   colors,
@@ -38,6 +39,7 @@ const ansiColors: Record<string, number> = {
   cyan: 36,
   yellow: 33,
   green: 32,
+  red: 31,
 };
 
 function ansi(line: Line) {
@@ -127,6 +129,7 @@ export function render({
   cwd,
   home,
   branch,
+  uncommitted = [],
   model,
   effort,
   context,
@@ -139,6 +142,7 @@ export function render({
   cwd: string;
   home: string;
   branch: string;
+  uncommitted?: Line;
   model?: string;
   effort?: string | null;
   context: string;
@@ -152,18 +156,14 @@ export function render({
     home && (cwd === home || cwd.startsWith(`${home}/`))
       ? `~${cwd.slice(home.length)}`
       : cwd;
-  const first: Line = [{ text: path, color: 'blue' }];
-  if (branch) first.push({ text: `(${branch})`, color: 'magenta' });
-  if (model) first.push({ text: model, color: 'cyan' });
-  if (effort) first.push({ text: `(${effort})`, color: 'green' });
-  if (context) first.push({ text: context, color: 'yellow' });
+  const first: Line[] = [[{ text: path, color: 'blue' }]];
+  if (branch) first.push([{ text: `(${branch})`, color: 'magenta' }]);
+  if (uncommitted.length) first.push(uncommitted);
+  if (model) first.push([{ text: model, color: 'cyan' }]);
+  if (effort) first.push([{ text: `(${effort})`, color: 'green' }]);
+  if (context) first.push([{ text: context, color: 'yellow' }]);
 
-  const lines = [
-    join(
-      first.map((segment) => [segment]),
-      [{ text: ' ' }],
-    ),
-  ];
+  const lines = [join(first, [{ text: ' ' }])];
   const usage = limitsLine(limits, { now, style });
   if (usage.length) {
     // Numbers this session hasn't confirmed yet, before its first response.
@@ -260,6 +260,7 @@ async function main() {
       cwd,
       home,
       branch: cwd ? gitBranch(cwd) : '',
+      uncommitted: cwd ? await uncommittedLine(cwd) : [],
       model: input.model?.display_name,
       effort,
       context: contextLabel(

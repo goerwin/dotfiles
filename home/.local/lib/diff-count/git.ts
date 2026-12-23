@@ -96,7 +96,11 @@ const run = promisify(execFile);
 async function git(
   cwd: string,
   args: string[],
-  { input = '', env = {} }: { input?: string; env?: NodeJS.ProcessEnv } = {},
+  {
+    input = '',
+    env = {},
+    signal,
+  }: { input?: string; env?: NodeJS.ProcessEnv; signal?: AbortSignal } = {},
 ) {
   // While it runs a hook, Git sets variables that point at that hook's repo.
   const { GIT_DIR, GIT_WORK_TREE, GIT_COMMON_DIR, ...rest } = process.env;
@@ -106,6 +110,7 @@ async function git(
     cwd,
     env: { ...own, ...env },
     maxBuffer: Number.POSITIVE_INFINITY,
+    signal,
   });
   // Git may exit before reading its input. Its exit code says if it failed.
   running.child.stdin?.on('error', () => {});
@@ -194,10 +199,12 @@ function reader(output: string) {
  * removed between them doesn't count.
  *
  * @param folder - Any folder of the repo. The whole repo is read.
- * @param options - With `patch`, each file has its changed lines too.
+ * @param options - With `patch`, each file has its changed lines too. `signal`
+ *   stops Git when it aborts, such as `AbortSignal.timeout(500)`.
  * @returns The files, with their paths from the repo's root.
  * @throws {Error} If the folder is in no repo, the repo doesn't have one of
- *   the commits, or `forkFrom` has no commit in common with `to`.
+ *   the commits, `forkFrom` has no commit in common with `to`, or `signal`
+ *   aborts.
  *
  * @example
  * ```ts
@@ -208,17 +215,17 @@ function reader(output: string) {
 export async function readChanges(
   folder: string,
   comparison: Comparison,
-  { patch = false } = {},
+  { patch = false, signal }: { patch?: boolean; signal?: AbortSignal } = {},
 ): Promise<{ files: GitFileChange[] }> {
   const flags = patch ? [...diffFlags, ...patchFlags] : diffFlags;
   const [points, created] = await Promise.all([
-    diffPoints(folder, comparison),
-    comparison.to === 'worktree' ? newFiles(folder) : [],
+    diffPoints(folder, comparison, signal),
+    comparison.to === 'worktree' ? newFiles(folder, signal) : [],
   ]);
   const diff = (env?: NodeJS.ProcessEnv) =>
-    git(folder, ['diff', ...flags, ...points, '--'], { env });
+    git(folder, ['diff', ...flags, ...points, '--'], { env, signal });
   const output = await (created.length
-    ? withNewFiles(folder, created, diff)
+    ? withNewFiles(folder, created, diff, signal)
     : diff());
   if (!patch) return { files: parseFiles(reader(output)) };
   // An empty record comes between the files and their patches.
@@ -231,7 +238,11 @@ export async function readChanges(
 }
 
 /** Turns a comparison into the arguments `git diff` takes. */
-async function diffPoints(folder: string, { from, to }: Comparison) {
+async function diffPoints(
+  folder: string,
+  { from, to }: Comparison,
+  signal?: AbortSignal,
+) {
   const points = ['--end-of-options'];
   if (from === 'staged') return points;
   if (typeof to === 'object')
@@ -240,13 +251,16 @@ async function diffPoints(folder: string, { from, to }: Comparison) {
       : [...points, from.commit, to.commit];
 
   if (to === 'staged') points.unshift('--cached');
-  if ('forkFrom' in from) points.push(await forkPoint(folder, from.forkFrom));
+  if ('forkFrom' in from)
+    points.push(await forkPoint(folder, from.forkFrom, signal));
   else if (from.commit !== 'HEAD') points.push(from.commit);
   else {
     // Before the first commit, everything is new.
-    const id = await git(folder, ['rev-parse', '--revs-only', 'HEAD']);
+    const id = await git(folder, ['rev-parse', '--revs-only', 'HEAD'], {
+      signal,
+    });
     const emptyFolder = ['hash-object', '-t', 'tree', '/dev/null'];
-    points.push((id || (await git(folder, emptyFolder))).trim());
+    points.push((id || (await git(folder, emptyFolder, { signal }))).trim());
   }
   return points;
 }
@@ -256,11 +270,12 @@ async function diffPoints(folder: string, { from, to }: Comparison) {
  *
  * @throws {Error} If they have no commit in common.
  */
-async function forkPoint(folder: string, base: string) {
+async function forkPoint(folder: string, base: string, signal?: AbortSignal) {
   try {
     const args = ['merge-base', '--end-of-options', base, 'HEAD'];
-    return (await git(folder, args)).trim();
+    return (await git(folder, args, { signal })).trim();
   } catch (error) {
+    signal?.throwIfAborted();
     // Git says nothing when there's none.
     if (error instanceof Error && error.cause) throw error;
     throw new Error(`Nothing in common with "${base}" here`);
@@ -268,10 +283,10 @@ async function forkPoint(folder: string, base: string) {
 }
 
 /** Lists the whole repo's new files, unadded and not ignored. */
-async function newFiles(folder: string) {
+async function newFiles(folder: string, signal?: AbortSignal) {
   const args = ['ls-files', '--others', '--exclude-standard', '-z', ':/'];
   // A repo inside this one shows as "folder/": its files aren't this repo's.
-  return (await git(folder, args))
+  return (await git(folder, args, { signal }))
     .split('\0')
     .filter((path) => path && !path.endsWith('/'));
 }
@@ -288,12 +303,16 @@ async function withNewFiles(
   folder: string,
   created: string[],
   diff: (env: NodeJS.ProcessEnv) => Promise<string>,
+  signal?: AbortSignal,
 ) {
   const temporary = await mkdtemp(join(tmpdir(), 'diff-count-'));
   try {
     const copy = join(temporary, 'index');
     const args = ['rev-parse', '--git-path', 'index'];
-    const index = resolve(folder, (await git(folder, args)).replace(/\n$/, ''));
+    const index = resolve(
+      folder,
+      (await git(folder, args, { signal })).replace(/\n$/, ''),
+    );
     try {
       // Git rereads files edited in the same second as the index was written,
       // so the copy needs its date. Rounded down, it only rereads more.
@@ -309,6 +328,7 @@ async function withNewFiles(
     await git(folder, ['add', '--intent-to-add', ...fromInput], {
       input: created.join('\0'),
       env,
+      signal,
     });
     return await diff(env);
   } finally {
