@@ -85,15 +85,15 @@ the same way, with `lib/mac-release/`:
    a clean `main` that matches `origin`, it previews the notes and pushes the
    next `vMAJOR.MINOR.PATCH` tag.
 2. The tag starts the app's `release.yml`, which calls
-   `shared-mac-release.yml`. It runs the app's checks, then
-   `make release VERSION=… CODE_SIGNING_IDENTITY=…`, which builds the signed app
-   and packages it with `dmg.zsh`.
+   `shared-mac-release.yml`. It runs the app's `checks` (`make ci`), then its
+   `build` (`make release`), which builds the signed app and packages it with
+   `dmg.zsh`.
 3. `publish.zsh` adds the checksum, the notes (from Conventional Commits) and
    the Sparkle `appcast.xml`, and publishes the GitHub release. Apps read the
    feed at `releases/latest/download/appcast.xml` (`SUFeedURL`).
 
-Running **Release** from an app's Actions tab builds a tag without publishing
-it, unless **Publish** is checked.
+Running **Release** from an app's Actions tab is a test: it builds the current
+commit as 0.0.0 and never publishes it. To repeat a release, re-run its jobs.
 
 Each app repository needs these secrets:
 

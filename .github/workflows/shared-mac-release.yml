@@ -1,14 +1,12 @@
 # Shared release for the Mac apps.
 # Each app calls it from its own .github/workflows/release.yml and provides:
-#   make release VERSION=x.y.z CODE_SIGNING_IDENTITY=... DOTFILES_DIR=...
-#     builds the signed app and packages it with lib/mac-release/dmg.zsh into
-#     dist/<AppName without spaces>-<version>.dmg
+#   a build command, which gets VERSION, CODE_SIGNING_IDENTITY and DOTFILES_DIR
+#     from the environment, builds the signed app and packages it with
+#     lib/mac-release/dmg.zsh into dist/<AppName without spaces>-<version>.dmg
 #   repository secrets MAC_BUILD_CERTIFICATE_BASE64, MAC_BUILD_CERTIFICATE_BASE64_PASSWORD,
 #     MAC_APP_CERTIFICATE and SPARKLE_PRIVATE_KEY (passed with `secrets: inherit`)
-# A pushed tag is built and published. A manual run reads the caller's
-# workflow_dispatch inputs: `tag` (empty builds the current commit as 0.0.0, to
-# check the build and secrets) and `publish` (otherwise the files are only kept
-# as a workflow artifact).
+# A pushed tag is built and published. A manual run builds the current commit as
+# 0.0.0, to check the build and secrets, and only keeps the files as an artifact.
 name: Shared Mac Release
 
 on:
@@ -26,13 +24,17 @@ on:
         description: The command that must pass before building, like "make ci".
         required: true
         type: string
+      build:
+        description: The command that builds the DMG, like "make release".
+        required: true
+        type: string
       tools-ref:
         description: Ref of goerwin/dotfiles to take lib/mac-release from
         default: main
         type: string
 
 concurrency:
-  group: release-${{ github.event.inputs.tag || github.ref_name }}
+  group: release-${{ github.ref_name }}
 
 jobs:
   release:
@@ -41,15 +43,14 @@ jobs:
     permissions:
       contents: write
     env:
-      TAG: ${{ github.event.inputs.tag || (github.event_name == 'push' && github.ref_name) || '' }}
-      PUBLISH: ${{ github.event_name == 'push' || github.event.inputs.publish == 'true' }}
+      TAG: ${{ github.event_name == 'push' && github.ref_name || '' }}
+      PUBLISH: ${{ github.event_name == 'push' }}
       APP_NAME: ${{ inputs.app-name }}
     steps:
       - name: Check the tag
         run: |
           echo "DOTFILES_DIR=$RUNNER_TEMP/dotfiles" >> "$GITHUB_ENV"
           if [[ -z "$TAG" ]]; then
-            [[ "$PUBLISH" != true ]] || { echo "Publishing needs a tag." >&2; exit 1; }
             echo "VERSION=0.0.0" >> "$GITHUB_ENV"
           elif [[ "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
             echo "VERSION=${TAG#v}" >> "$GITHUB_ENV"
@@ -65,7 +66,6 @@ jobs:
       # The full history is for the release notes.
       - uses: actions/checkout@v7
         with:
-          ref: ${{ env.TAG && format('refs/tags/{0}', env.TAG) || github.sha }}
           fetch-depth: 0
 
       - name: Get the release scripts
@@ -83,10 +83,8 @@ jobs:
 
       - name: Build the DMG
         env:
-          APP_CERTIFICATE: ${{ secrets.MAC_APP_CERTIFICATE }}
-        run: |
-          [[ -n "$APP_CERTIFICATE" ]] || { echo "MAC_APP_CERTIFICATE isn't set. Add the repository secret." >&2; exit 1; }
-          make release VERSION="$VERSION" CODE_SIGNING_IDENTITY="$APP_CERTIFICATE" DOTFILES_DIR="$DOTFILES_DIR"
+          CODE_SIGNING_IDENTITY: ${{ secrets.MAC_APP_CERTIFICATE }}
+        run: ${{ inputs.build }}
 
       - name: Sign the update feed and publish
         env:
