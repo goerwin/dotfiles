@@ -50,9 +50,10 @@ have Node on their PATH. Install stops if fnm has no default Node.
 
 My other repos call these from their own workflows, at `@main`:
 
-- [`shared-ci.yml`](.github/workflows/shared-ci.yml) runs the repo's `make ci`,
-  on `macos-latest` unless `runner` says otherwise. It sets up Node when there's
-  an `.nvmrc`, and pnpm when there's a `pnpm-lock.yaml`.
+- [`shared-ci.yml`](.github/workflows/shared-ci.yml) runs the repo's `make ci`
+  on the given `runner`, for up to 10 minutes unless `timeout-minutes` says
+  otherwise. It sets up Node when there's an `.nvmrc`, and pnpm when there's a
+  `pnpm-lock.yaml`.
 - [`pages.yml`](.github/workflows/pages.yml) publishes the repo's `site/` folder
   to GitHub Pages.
 

@@ -6,10 +6,10 @@ on:
     inputs:
       runner:
         description: Use ubuntu-latest when nothing needs macOS, whose minutes cost 10x in private repos.
-        default: macos-latest
+        required: true
         type: string
       timeout-minutes:
-        default: 30
+        default: 10
         type: number
 
 permissions:
