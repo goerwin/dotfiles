@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 jobs:
-  ci:
+  shared:
     uses: ./.github/workflows/shared-ci.yml
     with:
       runner: ubuntu-latest
