@@ -88,6 +88,22 @@ test('writes every kind of output', options, () => {
   assert.equal(png(join(out, 'a:b.png')).width, 300);
 });
 
+test('lists iOS and Mac icons that share a folder', options, () => {
+  const out = join(folder, 'shared');
+  const result = run(full, '--ios', out, '--mac', `${out}/`);
+  assert.equal(result.status, 0, result.stderr);
+
+  const { images } = JSON.parse(
+    readFileSync(join(out, 'Contents.json'), 'utf8'),
+  );
+  const listed = images.map((image: { filename: string }) => image.filename);
+  assert.equal(listed.length, 11);
+  assert.deepEqual(
+    [...listed, 'Contents.json'].sort(),
+    readdirSync(out).sort(),
+  );
+});
+
 test('shapes Mac icons only when the art fills the square', options, () => {
   const out = join(folder, 'shape');
   const file = join(out, 'as-drawn.png');

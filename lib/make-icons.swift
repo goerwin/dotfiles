@@ -79,8 +79,13 @@ func write(_ data: Data, _ path: String) throws {
   try data.write(to: url)
 }
 
+/// What each folder holds so far, since iOS and Mac icons can share one.
+var iconsets: [String: [[String: String]]] = [:]
+
 func writeContents(_ images: [[String: String]], _ folder: String) throws {
-  let contents: [String: Any] = ["images": images, "info": ["author": "xcode", "version": 1]]
+  let key = URL(fileURLWithPath: folder).standardizedFileURL.path
+  iconsets[key, default: []] += images
+  let contents: [String: Any] = ["images": iconsets[key]!, "info": ["author": "xcode", "version": 1]]
   let json = try JSONSerialization.data(
     withJSONObject: contents, options: [.prettyPrinted, .sortedKeys])
   try write(json + Data("\n".utf8), "\(folder)/Contents.json")
