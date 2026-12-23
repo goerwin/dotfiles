@@ -27,6 +27,7 @@ Apps install 3 at a time; set `INSTALL_APPS_JOBS=1` to install one by one.
 | `home/`       | `$HOME`, same paths, minus `README.md`, `tests/`, `.gitignore` |
 | `generators/` | Generated configs added at install (Karabiner, Key Remapper)   |
 | `editors/`    | VS Code and Grok Build `User/` folders                         |
+| `extensions/` | Our own editor extensions, installed in VS Code and Grok Build |
 | `agents/`     | `AGENTS.md` and skills (built, then copied)                    |
 | `launchd/`    | `~/Library/LaunchAgents`                                       |
 | `bin/`        | Executables, run by `make` or Alfred                           |

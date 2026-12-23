@@ -1,0 +1,55 @@
+{
+  "name": "diff-count",
+  "displayName": "Diff Count",
+  "description": "Shows the lines changed in your uncommitted changes in the status bar, without tests, lockfiles and other files you leave out.",
+  "publisher": "goerwin",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "vscode": "^1.100.0"
+  },
+  "main": "./out/extensions/diff-count/src/extension.js",
+  "extensionKind": [
+    "workspace"
+  ],
+  "extensionDependencies": [
+    "vscode.git"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    }
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "diffCount.showFiles",
+        "title": "Show Changed Files",
+        "category": "Diff Count"
+      },
+      {
+        "command": "diffCount.editExclude",
+        "title": "Edit What's Left Out",
+        "category": "Diff Count"
+      }
+    ],
+    "configuration": {
+      "title": "Diff Count",
+      "properties": {
+        "diffCount.exclude": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "scope": "resource",
+          "default": [],
+          "markdownDescription": "Files to leave out of the count, as globs from the repository's root, such as `**/*.test.*`. Your list replaces the default one."
+        }
+      }
+    }
+  }
+}

@@ -12,6 +12,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.3",
-    "@types/node": "26.6.12"
+    "@types/node": "26.6.12",
+    "@types/vscode": "1.150.0"
   }
 }

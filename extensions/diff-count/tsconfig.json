@@ -1,0 +1,13 @@
+// Type checks the extension (`make lint`) and, with --noEmit false, builds it
+// as JavaScript, with the lib/ files it imports, for lib/build-extension.ts.
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "types": ["node", "vscode"],
+    "rootDir": "../..",
+    "outDir": "../../build/extensions/diff-count/extension/out",
+    "rewriteRelativeImportExtensions": true
+  },
+  "include": ["src"],
+  "exclude": []
+}

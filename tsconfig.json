@@ -13,7 +13,15 @@
     "verbatimModuleSyntax": true,
     "types": ["node"]
   },
-  "include": ["agents", "bin", "generators", "home/.*/**/*.ts", "lib", "tests"],
+  "include": [
+    "agents",
+    "bin",
+    "extensions/*/tests",
+    "generators",
+    "home/.*/**/*.ts",
+    "lib",
+    "tests"
+  ],
   "exclude": [
     // Code that runs inside Hammerspoon: generators/hammerspoon has its own
     // config with the app's types. grid.ts is still checked here through its

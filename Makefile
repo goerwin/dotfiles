@@ -14,6 +14,7 @@ node_modules: pnpm-lock.yaml
 lint: node_modules
 	$(BIOME) check .
 	$(TSC) -p .
+	@for config in extensions/*/tsconfig.json; do $(TSC) -p $$config || exit 1; done
 	@if [ -d "$(HS2_APP)" ]; then $(TSC) -p generators/hammerspoon --noEmit; \
 	else echo "Hammerspoon 2 isn't installed: skipping its type check"; fi
 
@@ -21,7 +22,7 @@ lint: node_modules
 # checks their includes and links.
 test: node_modules build-skills
 	node --experimental-vm-modules --no-warnings=ExperimentalWarning --test \
-		'generators/**/tests/*.test.ts' 'bin/tests/*.test.ts' 'lib/tests/*.test.ts' 'home/.*/**/tests/*.test.ts' \
+		'generators/**/tests/*.test.ts' 'bin/tests/*.test.ts' 'lib/tests/*.test.ts' 'extensions/*/tests/*.test.ts' 'home/.*/**/tests/*.test.ts' \
 		'agents/skills/*/tests/*.test.ts'
 
 # The skills e2e harness's own tests: no agents or tokens, but they need the

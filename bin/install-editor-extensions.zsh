@@ -40,12 +40,26 @@ if (( ! ${#editors} )); then
   exit 1
 fi
 
+repoDir=${0:A:h:h}
+[[ -d "$repoDir/node_modules" ]] || pnpm --dir "$repoDir" install --frozen-lockfile --reporter=silent
+# Ours, built from this repo.
+for ext in "$repoDir"/extensions/*(N/:t); do
+  if vsix=$(node "$repoDir/lib/build-extension.ts" "$ext"); then
+    extensions+=("${vsix:A}")
+  else
+    print -ru2 -- "  ⚠️  Couldn't build $ext"
+  fi
+done
+
 for editor in "${editors[@]}"; do
   echo "\n🧩 Installing ${editorNames[$editor]} extensions"
   for ext in "${extensions[@]}"; do
+    # Ours keep the same version, so they need --force to be replaced.
+    force=()
+    [[ "$ext" == *.vsix ]] && force=(--force)
     # Shows the CLI's output only when the install fails.
-    if output=$("$editor" --install-extension "$ext" 2>&1); then
-      print -r -- "  ✅ $ext"
+    if output=$("$editor" --install-extension "$ext" "${force[@]}" 2>&1); then
+      print -r -- "  ✅ ${${ext:t}%.vsix}"
     else
       print -r -- "  ⚠️  $ext: ${output##*$'\n'}"
     fi
