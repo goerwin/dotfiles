@@ -5,16 +5,19 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   ci:
+    uses: ./.github/workflows/shared-ci.yml
+    with:
+      runner: ubuntu-latest
+
+  # Other repos run the workflows here from main, so a broken one breaks them all.
+  workflows:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
-      # The pnpm version comes from packageManager in package.json.
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          check-latest: true
-      - run: make lint
-      - run: make test
+      - run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12 -color

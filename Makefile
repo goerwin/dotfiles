@@ -5,11 +5,14 @@ HS2_APP := /Applications/Hammerspoon 2.app
 UPDATE_FLAG := $(if $(NO_UPDATE),--no-update)
 FORCE_FLAG := $(if $(FORCE),--force)
 
-.PHONY: lint fix test test-skills-unit test-skills test-skills-codex build-skills install-skills install check-herdr install-apps save-brew install-brew install-brew-force
+.PHONY: ci lint fix test test-skills-unit test-skills test-skills-codex build-skills install-skills install check-herdr install-apps save-brew install-brew install-brew-force
 
 node_modules: pnpm-lock.yaml
 	pnpm install --frozen-lockfile
 	@touch node_modules
+
+# What CI runs.
+ci: lint test
 
 lint: node_modules
 	$(BIOME) check .

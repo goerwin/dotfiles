@@ -46,6 +46,16 @@ In any installed file, `{{HOME}}` becomes the home folder and `{{NODE}}` the
 absolute path of fnm's default Node, for apps that don't expand `~` or don't
 have Node on their PATH. Install stops if fnm has no default Node.
 
+## Shared CI and websites
+
+My other repos call these from their own workflows, at `@main`:
+
+- [`shared-ci.yml`](.github/workflows/shared-ci.yml) runs the repo's `make ci`,
+  on `macos-latest` unless `runner` says otherwise. It sets up Node when there's
+  an `.nvmrc`, and pnpm when there's a `pnpm-lock.yaml`.
+- [`pages.yml`](.github/workflows/pages.yml) publishes the repo's `site/` folder
+  to GitHub Pages.
+
 ## Mac releases
 
 Mac apps that call the reusable workflow
@@ -99,7 +109,8 @@ anywhere. `save-brew` rewrites the file, so edits made by hand are lost.
 
 ```sh
 make lint             # make fix to apply fixes
-make test             # Script and mod tests, and a skills build (what CI runs)
+make test             # Script and mod tests, and a skills build
+make ci               # Both of the above, as CI does
 make build-skills     # Preview built skills and AGENTS.md in build/
 make check-herdr      # Check the installed Herdr App mods
 make test-skills-unit # The skills e2e harness's own tests (macOS, free)
