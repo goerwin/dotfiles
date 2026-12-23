@@ -208,7 +208,7 @@ print -r -- "  ✅ Menu bar spacing, keyboard navigation, Xcode DerivedData"
 grokBuildID=com.todesktop.230313mzl4w4u92
 editorExtensions=(
   js mjs cjs jsx ts mts cts tsx java swift kt c h cpp hpp rs go py rb lua
-  sh zsh bash fish md mdx txt toml json jsonc json5 yaml yml ini conf env
+  sh zsh bash fish md mdx txt toml html json jsonc json5 yaml yml ini conf env
   css scss sql graphql log
 )
 if swift lib/set-default-app.swift "$grokBuildID" "${editorExtensions[@]}"; then
