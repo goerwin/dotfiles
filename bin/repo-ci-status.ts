@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // alfred-title: Repo CI Status
-// alfred-subtitle: GitHub Actions status of my repos, broken ones first
+// alfred-subtitle: GitHub Actions status of my repos, failed ones first, then newest
 
 // Shows the last run of each GitHub Actions workflow in REPOS, on the default
 // branch or a version tag, with the failed jobs and a link for broken ones.
@@ -29,7 +29,7 @@ const REPOS = [
 const REQUEST_TIMEOUT_MS = 20_000;
 const RUNS_PER_PAGE = 30;
 
-// Worst first: the order repos are listed in.
+// Worst first: a repo takes the worst state of its workflows.
 const STATES = ['failed', 'cancelled', 'running', 'passed', 'none'] as const;
 export type State = (typeof STATES)[number];
 
@@ -224,10 +224,24 @@ export async function checkRepo(api: Api, repo: string): Promise<RepoResult> {
   }
 }
 
-// Worst first; repos in the same state keep their order in REPOS.
+// When the workflows behind the repo's state last ran, which is the first age in
+// its row. Empty without runs.
+function lastStartedAt({ state, workflows }: RepoResult): string {
+  return workflows
+    .filter((workflow) => workflow.state === state)
+    .reduce((last, { startedAt }) => (startedAt > last ? startedAt : last), '');
+}
+
+function newestFirst(a: string, b: string): number {
+  return a === b ? 0 : a < b ? 1 : -1;
+}
+
+// Failed first, then the rest; each from newest to oldest, without runs last.
 export function sortResults(results: RepoResult[]): RepoResult[] {
   return results.toSorted(
-    (a, b) => STATES.indexOf(a.state) - STATES.indexOf(b.state),
+    (a, b) =>
+      Number(b.state === 'failed') - Number(a.state === 'failed') ||
+      newestFirst(lastStartedAt(a), lastStartedAt(b)),
   );
 }
 
@@ -250,10 +264,11 @@ const LOOKS = {
 // A repo's row: its workflows, or only the ones that didn't pass, with their
 // broken jobs and links below.
 export function formatRepo(
-  { repo, state, workflows, error }: RepoResult,
+  result: RepoResult,
   width: number,
   now: number,
 ): string {
+  const { repo, state, workflows, error } = result;
   const dim = (text: string) => styleText('dim', text);
   const paint = (of: State, text: string) => styleText(LOOKS[of].color, text);
   const row = (text: string) =>
@@ -262,19 +277,19 @@ export function formatRepo(
   if (error) return row(paint('failed', `couldn't check: ${error}`));
   if (!workflows.length) return row(dim('no runs'));
   if (state === 'passed') {
-    const latest = workflows
-      .map(({ startedAt }) => startedAt)
-      .sort()
-      .at(-1) as string;
     const names = workflows.map(({ name }) => name).join(', ');
-    return row(`${names} ${dim(`· ${age(latest, now)}`)}`);
+    return row(`${names} ${dim(`· ${age(lastStartedAt(result), now)}`)}`);
   }
 
   // The icon is two columns wide, then a space, and two after the name.
   const indent = ' '.repeat(width + 5);
   const problems = workflows
     .filter((workflow) => workflow.state !== 'passed')
-    .sort((a, b) => STATES.indexOf(a.state) - STATES.indexOf(b.state))
+    .sort(
+      (a, b) =>
+        STATES.indexOf(a.state) - STATES.indexOf(b.state) ||
+        newestFirst(a.startedAt, b.startedAt),
+    )
     .map((workflow) =>
       [
         `${workflow.name} ${paint(workflow.state, workflow.state)} ${dim(`· ${age(workflow.startedAt, now)}`)}`,

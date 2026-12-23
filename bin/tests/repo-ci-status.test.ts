@@ -209,22 +209,43 @@ test('describes gh errors in one line', () => {
   );
 });
 
-test('sorts the worst first and keeps the order within a state', () => {
-  const result = (repo: string, state: State): RepoResult => ({
+test('sorts failed repos first, then the rest from newest to oldest', () => {
+  const result = (
+    repo: string,
+    ...runs: [state: State, day: number][]
+  ): RepoResult => ({
     repo,
-    state,
-    workflows: [],
+    state: runs[0]?.[0] ?? 'none',
+    workflows: runs.map(([state, day]) => ({
+      name: 'CI',
+      state,
+      startedAt: `2026-12-${day}T10:00:00Z`,
+      url: '',
+      jobs: [],
+    })),
   });
   assert.deepEqual(
     sortResults([
-      result('a', 'passed'),
-      result('b', 'none'),
-      result('c', 'running'),
-      result('d', 'cancelled'),
-      result('e', 'failed'),
-      result('f', 'passed'),
+      result('no-runs'),
+      result('passed-old', ['passed', 11]),
+      result('passed-new', ['passed', 10], ['passed', 20]),
+      result('cancelled', ['cancelled', 15]),
+      result('running', ['running', 22]),
+      { ...result('unreadable'), state: 'failed', error: 'offline' },
+      // Its newer passing run isn't shown, so it doesn't count.
+      result('failed-old', ['failed', 12], ['passed', 23]),
+      result('failed-new', ['failed', 14]),
     ]).map(({ repo }) => repo),
-    ['e', 'd', 'c', 'a', 'f', 'b'],
+    [
+      'failed-new',
+      'failed-old',
+      'unreadable',
+      'running',
+      'passed-new',
+      'cancelled',
+      'passed-old',
+      'no-runs',
+    ],
   );
 });
 
