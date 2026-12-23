@@ -57,6 +57,22 @@ My other repos call these from their own workflows, at `@main`:
 - [`shared-pages.yml`](.github/workflows/shared-pages.yml) publishes the
   repo's `site/` folder to GitHub Pages.
 
+## App icons
+
+[`lib/make-icons.swift`](lib/make-icons.swift) renders a square SVG to the
+outputs you name. It needs only Xcode:
+
+```sh
+swift lib/make-icons.swift AppIcon.svg \
+  --ios ios/Assets.xcassets/AppIcon.appiconset \
+  --mac Resources/Assets.xcassets/AppIcon.appiconset \
+  --icns AppIcon.icns \
+  --png 256:readme-icon.png
+```
+
+The SVG is drawn as it is. iOS needs art that fills the whole square, while Mac
+icons need the rounded shape and margins drawn in.
+
 ## Mac releases
 
 Mac apps that call the reusable workflow
