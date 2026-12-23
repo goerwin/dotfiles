@@ -5,7 +5,7 @@
 #     dist/<AppName without spaces>-<version>.dmg
 #   repository secrets MAC_BUILD_CERTIFICATE_BASE64, MAC_BUILD_CERTIFICATE_BASE64_PASSWORD,
 #     MAC_APP_CERTIFICATE and SPARKLE_PRIVATE_KEY (passed with `secrets: inherit`)
-name: Mac release
+name: Shared Mac Release
 
 on:
   workflow_call:

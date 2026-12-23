@@ -2,7 +2,7 @@
 # Starts a release of the app in the current repository: bumps the latest
 # vMAJOR.MINOR.PATCH tag on origin (v0.0.0 when there's none), previews the
 # release notes and, after confirmation, pushes the new tag. The app's
-# .github/workflows/release.yml then builds and publishes it (see mac-release.yml).
+# .github/workflows/release.yml then builds and publishes it (see shared-mac-release.yml).
 #
 # Usage: tag.zsh patch|minor|major [--preview]
 set -euo pipefail

@@ -1,6 +1,6 @@
 # Shared website deploy: publishes a folder of the repo that calls it to GitHub Pages.
 # The calling job must grant `pages: write` and `id-token: write`.
-name: Pages
+name: Shared Pages
 
 on:
   workflow_call:

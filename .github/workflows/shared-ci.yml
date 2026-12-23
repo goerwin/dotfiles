@@ -1,4 +1,4 @@
-# Shared CI: runs `make ci` in the repo that calls it.
+# Shared CI: runs a command in the repo that calls it.
 name: Shared CI
 
 on:
@@ -6,6 +6,10 @@ on:
     inputs:
       runner:
         description: Use ubuntu-latest when nothing needs macOS, whose minutes cost 10x in private repos.
+        required: true
+        type: string
+      run:
+        description: The command to run, like "make ci".
         required: true
         type: string
       timeout-minutes:
@@ -36,4 +40,4 @@ jobs:
         with:
           node-version-file: .nvmrc
           check-latest: true
-      - run: make ci
+      - run: ${{ inputs.run }}

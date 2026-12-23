@@ -13,3 +13,4 @@ jobs:
     uses: ./.github/workflows/shared-ci.yml
     with:
       runner: ubuntu-latest
+      run: make ci

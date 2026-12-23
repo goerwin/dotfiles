@@ -50,25 +50,26 @@ have Node on their PATH. Install stops if fnm has no default Node.
 
 My other repos call these from their own workflows, at `@main`:
 
-- [`shared-ci.yml`](.github/workflows/shared-ci.yml) runs the repo's `make ci`
-  on the given `runner`, for up to 10 minutes unless `timeout-minutes` says
-  otherwise. It sets up Node when there's an `.nvmrc`, pnpm when there's a
+- [`shared-ci.yml`](.github/workflows/shared-ci.yml) runs `run`
+  (like `make ci`) on `runner`, for up to 10 minutes unless `timeout-minutes`
+  says otherwise. It sets up Node when there's an `.nvmrc`, pnpm when there's a
   `pnpm-lock.yaml`, and Bun when there's a `bun.lock`.
-- [`pages.yml`](.github/workflows/pages.yml) publishes the repo's `site/` folder
-  to GitHub Pages.
+- [`shared-pages.yml`](.github/workflows/shared-pages.yml) publishes the
+  repo's `site/` folder to GitHub Pages.
 
 ## Mac releases
 
 Mac apps that call the reusable workflow
-[`mac-release.yml`](.github/workflows/mac-release.yml) all release the same
-way, with `lib/mac-release/`:
+[`shared-mac-release.yml`](.github/workflows/shared-mac-release.yml) all release
+the same way, with `lib/mac-release/`:
 
 1. `make release-patch` (or `-minor`, `-major`) in the app runs `tag.zsh`: from
    a clean `main` that matches `origin`, it previews the notes and pushes the
    next `vMAJOR.MINOR.PATCH` tag.
-2. The tag starts the app's `release.yml`, which calls `mac-release.yml`. It
-   runs the app's checks, then `make release VERSION=… CODE_SIGNING_IDENTITY=…`,
-   which builds the signed app and packages it with `dmg.zsh`.
+2. The tag starts the app's `release.yml`, which calls
+   `shared-mac-release.yml`. It runs the app's checks, then
+   `make release VERSION=… CODE_SIGNING_IDENTITY=…`, which builds the signed app
+   and packages it with `dmg.zsh`.
 3. `publish.zsh` adds the checksum, the notes (from Conventional Commits) and
    the Sparkle `appcast.xml`, and publishes the GitHub release. Apps read the
    feed at `releases/latest/download/appcast.xml` (`SUFeedURL`).
