@@ -13,16 +13,17 @@ import {
   limitsLine,
 } from '../.local/lib/usage.ts';
 
-// The Codex status line state, as far as this reads it.
+// The Codex status line state, as far as this reads it. A plan can have only
+// one limit, and then the other is null.
 type RateWindow = {
-  window_minutes?: number;
+  window_minutes?: number | null;
   used_percent: number;
-  resets_at?: number;
+  resets_at?: number | null;
 };
 type Snapshot = {
   limit_id?: string;
-  primary_limit?: RateWindow;
-  secondary_limit?: RateWindow;
+  primary_limit?: RateWindow | null;
+  secondary_limit?: RateWindow | null;
 };
 type State = {
   thread?: {
@@ -97,14 +98,18 @@ function nodes(line: Line): Node[] {
 }
 
 // The Codex plan limits, as usage.ts's limitsLine takes them.
-const windowLabels: Record<number, string> = { 300: '5h', 10080: 'wk' };
+const windowLabels: Record<number, string> = {
+  300: '5h',
+  10080: 'wk',
+  43200: 'mo',
+};
 
 function planLimits(account: NonNullable<State['account']>): Limit[] {
   const snapshots = account.rate_limits || [];
   const snapshot: Snapshot =
     snapshots.find((s) => s.limit_id === 'codex') || snapshots[0] || {};
   return [snapshot.primary_limit, snapshot.secondary_limit]
-    .filter((window) => window !== undefined)
+    .filter((window) => window != null)
     .map((window) => {
       const minutes = window.window_minutes || 0;
       return {
