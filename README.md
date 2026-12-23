@@ -101,6 +101,7 @@ anywhere. `save-brew` rewrites the file, so edits made by hand are lost.
 make lint             # make fix to apply fixes
 make test             # Script and mod tests, and a skills build (what CI runs)
 make build-skills     # Preview built skills and AGENTS.md in build/
+make check-herdr      # Check the installed Herdr App mods
 make test-skills-unit # The skills e2e harness's own tests (macOS, free)
 make test-skills      # Run the skills end to end with agents (costs tokens)
 ```

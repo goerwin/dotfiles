@@ -54,24 +54,5 @@ In the Agents sidebar, open the sort menu next to **Agents** and choose
 
 ## Validate
 
-After installation:
-
-```sh
-herdr-app check ~/.config/herdr-app/mods/move-tab-left
-herdr-app check ~/.config/herdr-app/mods/move-tab-right
-herdr-app check ~/.config/herdr-app/mods/scroll-page-up
-herdr-app check ~/.config/herdr-app/mods/scroll-page-down
-herdr-app check ~/.config/herdr-app/mods/confirm-close
-herdr-app check ~/.config/herdr-app/mods/confirm-close-pane
-herdr-app check ~/.config/herdr-app/mods/sheet-tabs-guarded
-herdr-app check ~/.config/herdr-app/mods/sheet-pane-guarded
-herdr-app check ~/.config/herdr-app/mods/ai-budget
-herdr-app check ~/.config/herdr-app/mods/dock-badge
-herdr-app status
-```
-
-The layout generator has tests (they don't touch a real Herdr App):
-
-```sh
-node --experimental-vm-modules --test generators/herdr-app/tests/main-custom.test.ts
-```
+After installing, `make check-herdr` checks every mod and looks for errors in the
+open app.
