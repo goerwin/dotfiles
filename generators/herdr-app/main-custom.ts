@@ -1,7 +1,8 @@
 /**
  *  Generates Herdr App's main-custom layout from the installed Herdr's `main`
- *  layout: its tab and pane close buttons ask before closing running work, and
- *  it shows AI budget use in the sidebar. `make install` writes it to build/home.
+ *  layout: its tab and pane close buttons ask before closing running work, it
+ *  shows AI budget use in the sidebar, and it counts waiting agents on the Dock
+ *  icon. `make install` writes it to build/home.
  *
  *  Usage: node generators/herdr-app/main-custom.ts <herdr home> <output dir>
  */
@@ -42,10 +43,18 @@ const budgetBlock = {
   size: { px: 52 },
   content: { mod: 'ai-budget' },
 };
+// Draws nothing: a mod only runs while the layout has it. It's outside the
+// sidebar because a block that's hidden on launch doesn't start its mod.
+const badgeBlock = {
+  id: 'dock-badge',
+  type: 'block',
+  size: { px: 0 },
+  content: { mod: 'dock-badge' },
+};
 
 function changed(what: string) {
   return new Error(
-    `Herdr App's ${what} changed, so the close buttons can't be guarded. Update generators/herdr-app.`,
+    `Herdr App's ${what} changed, so main-custom can't be built. Update generators/herdr-app.`,
   );
 }
 
@@ -123,6 +132,10 @@ function guardLayout(herdrHome: string, outputDir: string) {
   if (!sidebar || footer === -1)
     throw changed('main layout (no sidebar-footer)');
   sidebar.splice(footer, 0, budgetBlock);
+
+  const work = findNode(layout, 'work')?.children;
+  if (!work) throw changed('main layout (no work)');
+  work.push(badgeBlock);
 
   layout.title = 'Herdr custom';
   layout.cloned_from = { name: 'main', version: herdrVersion() };

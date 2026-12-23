@@ -114,7 +114,7 @@ test('tab and pane close buttons open confirm-close; other commands still run', 
   assert.deepEqual(pane.calls.run, [['pane.split', { pane: 'p1' }]]);
 });
 
-test('the layout uses the guarded mods and puts the budget above the sidebar footer', () => {
+test('the layout uses the guarded mods and adds the budget and Dock badge blocks', () => {
   const { output } = generate(herdrHome());
   const layout = readFileSync(join(output, 'layouts/main-custom.json'), 'utf8');
   assert.match(layout, /"mod": "sheet-tabs-guarded"/);
@@ -125,7 +125,7 @@ test('the layout uses the guarded mods and puts the budget above the sidebar foo
     node.children.map((child) => child.id),
   );
   assert.deepEqual(sidebar, ['sidebar-lists', 'ai-budget', 'sidebar-footer']);
-  assert.deepEqual(work, ['tabs', 'main', 'work-bottom']);
+  assert.deepEqual(work, ['tabs', 'main', 'work-bottom', 'dock-badge']);
 });
 
 test('fails instead of building an unguarded copy when Herdr changes', () => {
@@ -135,6 +135,6 @@ test('fails instead of building an unguarded copy when Herdr changes', () => {
   ]) {
     const { status, stderr } = generate(herdrHome({ tabs }));
     assert.notEqual(status, 0);
-    assert.match(stderr, /can't be guarded/);
+    assert.match(stderr, /can't be built/);
   }
 });

@@ -33,7 +33,7 @@ export CURSOR_TEAM_ID='…'
 export CURSOR_SESSION='…'
 ```
 
-[Herdr](../../.config/herdr-app/README.md#ai-usage) runs `ai-budget`, and the
+[Herdr](../../.config/herdr-app/mods/ai-budget/main.js) runs `ai-budget`, and the
 Claude Code and Codex status lines import `ai-budget.ts`, so they share one
 cache and query each provider at most once a minute. Codex and Claude Code show
 `GoCode $366.49:46% • Grok Build $201:40%`, drawn by the same code

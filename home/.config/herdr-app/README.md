@@ -52,14 +52,6 @@ the layout with `node generators/herdr-app/main-custom.ts "$HERDR_APP_HOME" "$HE
 In the Agents sidebar, open the sort menu next to **Agents** and choose
 **Grouped by space**. Herdr remembers the layout and grouping.
 
-## AI usage
-
-`main-custom` also shows GoCode and Grok Build spend and budget use in the sidebar,
-above its footer, one provider per row (for example `GoCode  $366.49:46%`). It runs the
-shared [`ai-budget`](../../.local/bin/README.md#ai-budget) script, which also
-explains the credentials setup. Providers without credentials are hidden, and the rows
-collapse when none are set up.
-
 ## Validate
 
 After installation:
@@ -74,6 +66,7 @@ herdr-app check ~/.config/herdr-app/mods/confirm-close-pane
 herdr-app check ~/.config/herdr-app/mods/sheet-tabs-guarded
 herdr-app check ~/.config/herdr-app/mods/sheet-pane-guarded
 herdr-app check ~/.config/herdr-app/mods/ai-budget
+herdr-app check ~/.config/herdr-app/mods/dock-badge
 herdr-app status
 ```
 
