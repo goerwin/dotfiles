@@ -107,6 +107,8 @@ async function git(
     env: { ...own, ...env },
     maxBuffer: Number.POSITIVE_INFINITY,
   });
+  // Git may exit before reading its input. Its exit code says if it failed.
+  running.child.stdin?.on('error', () => {});
   running.child.stdin?.end(input);
   try {
     return (await running).stdout;
