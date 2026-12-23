@@ -55,7 +55,8 @@ My other repos call these from their own workflows, at `@main`:
   says otherwise. It sets up Node when there's an `.nvmrc`, pnpm when there's a
   `pnpm-lock.yaml`, and Bun when there's a `bun.lock`.
 - [`shared-pages.yml`](.github/workflows/shared-pages.yml) publishes the
-  repo's `site/` folder to GitHub Pages.
+  repo's `site/` folder, or `path`, to GitHub Pages. For a site that needs
+  building, `build` is the command, with Node and pnpm set up as above.
 
 ## App icons
 
