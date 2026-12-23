@@ -11,7 +11,7 @@
 
 import { parseArgs } from 'node:util';
 import { countFiles, type Total } from './count.ts';
-import { type Comparison, compare, readChanges } from './git.ts';
+import { type Comparison, compare, readChanges, readCommits } from './git.ts';
 
 const label = ({ files, added, deleted }: Total) =>
   `+${added} −${deleted} in ${files} file${files === 1 ? '' : 's'}`;
@@ -31,23 +31,25 @@ try {
   const chosen: Comparison[] = [];
   if (values.staged) chosen.push(compare.staged);
   if (values.unstaged) chosen.push(compare.unstaged);
-  if (values.commit) chosen.push(compare.commit(values.commit));
   if (values.branch) chosen.push(compare.branch(values.branch));
   if (values.range) {
     const [, from, to] = /^(.+?)\.\.([^.].*)$/.exec(values.range) ?? [];
     if (!from || !to) throw new Error('--range needs <from>..<to>');
     chosen.push(compare.range(from, to));
   }
-  if (chosen.length > 1) throw new Error('Choose only one thing to count');
+  if (chosen.length + (values.commit ? 1 : 0) > 1)
+    throw new Error('Choose only one thing to count');
 
-  const { files, ...changes } = await readChanges(
-    positionals[0] ?? '.',
-    chosen[0] ?? compare.uncommitted,
-  );
+  const folder = positionals[0] ?? '.';
+  const [changes] = values.commit
+    ? await readCommits(folder, { to: values.commit, limit: 1 })
+    : [await readChanges(folder, chosen[0] ?? compare.uncommitted)];
+  if (!changes?.files) throw new Error("The commit before it isn't here");
+  const { files, ...about } = changes;
   const count = countFiles(files);
   console.log(
     values.json
-      ? JSON.stringify({ ...changes, ...count }, null, 2)
+      ? JSON.stringify({ ...about, ...count }, null, 2)
       : `${label(count.totals.counted)} (left out: ${label(count.totals.excluded)})`,
   );
 } catch (error) {

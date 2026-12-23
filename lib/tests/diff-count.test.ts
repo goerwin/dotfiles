@@ -20,8 +20,8 @@ import {
 import {
   type Comparison,
   compare,
-  parseDiff,
   readChanges,
+  readCommits,
 } from '../diff-count/git.ts';
 
 const lines = (count: number, text = 'line') =>
@@ -84,52 +84,6 @@ test('defaultExclude leaves out tests and lockfiles, not source', () => {
   for (const path of ['src/cart.ts', 'src/latest/a.ts', 'src/lock.ts']) {
     assert.ok(!excluded(path), path);
   }
-});
-
-test('parseDiff reads statuses, renames, binary files and odd names', () => {
-  const raw = (letter: string) => `:100644 100644 aaa bbb ${letter}\0`;
-  assert.deepEqual(
-    parseDiff(
-      `${raw('M')}a b\t"c".ts\0${raw('R090')}old.ts\0new.ts\0` +
-        `${raw('A')}logo.png\0${raw('D')}:gone.ts\0` +
-        '3\t1\ta b\t"c".ts\0' +
-        '2\t0\t\0old.ts\0new.ts\0' +
-        '-\t-\tlogo.png\0' +
-        '0\t4\t:gone.ts\0',
-    ),
-    [
-      {
-        path: 'a b\t"c".ts',
-        status: 'modified',
-        added: 3,
-        deleted: 1,
-        binary: false,
-      },
-      {
-        path: 'new.ts',
-        previousPath: 'old.ts',
-        status: 'renamed',
-        added: 2,
-        deleted: 0,
-        binary: false,
-      },
-      {
-        path: 'logo.png',
-        status: 'added',
-        added: 0,
-        deleted: 0,
-        binary: true,
-      },
-      {
-        path: ':gone.ts',
-        status: 'deleted',
-        added: 0,
-        deleted: 4,
-        binary: false,
-      },
-    ],
-  );
-  assert.deepEqual(parseDiff(''), []);
 });
 
 test('countFiles splits any list of files and keeps their fields', () => {
@@ -286,16 +240,14 @@ test('readChanges compares any two points', async (t) => {
     ],
     ['staged', compare.staged, ['staged.ts +3 −0']],
     ['unstaged', compare.unstaged, ['a.ts +1 −0', 'new.ts +7 −0']],
-    ['a commit', compare.commit('feat'), ['feat.ts +0 −3', 'more.ts +4 −0']],
-    ['the first commit', compare.commit('feat~2'), ['a.ts +10 −0']],
+    [
+      'one commit',
+      compare.range('feat^', 'feat'),
+      ['feat.ts +0 −3', 'more.ts +4 −0'],
+    ],
     [
       'a range is the net difference',
       compare.range('feat~2', 'feat'),
-      ['feat.ts +2 −0', 'more.ts +4 −0'],
-    ],
-    [
-      'a range with its first commit',
-      { from: { parentOf: 'feat~1' }, to: { commit: 'feat' } },
       ['feat.ts +2 −0', 'more.ts +4 −0'],
     ],
     [
@@ -332,48 +284,32 @@ test('readChanges compares any two points', async (t) => {
   );
 });
 
-test('readChanges gives the commits it compared', async (t) => {
-  const { root, git } = makeBranches(t);
-  const id = (name: string) => String(git('rev-parse', name)).trim();
-  const ids = async (comparison: Comparison) => {
-    const { from, to } = await readChanges(root, comparison);
-    return { from, to };
-  };
-  assert.deepEqual(await ids(compare.branch('main', { commit: 'feat' })), {
-    from: id('main~1'),
-    to: id('feat'),
-  });
-  assert.deepEqual(await ids(compare.uncommitted), {
-    from: id('HEAD'),
-    to: undefined,
-  });
-  assert.deepEqual(await ids(compare.unstaged), {
-    from: undefined,
-    to: undefined,
-  });
-});
-
-test('readChanges gives the status and old path of each file', async (t) => {
+test('readChanges gives the status, old path and lines of each file', async (t) => {
   const { root, git, write } = makeRepo(t);
   write('old.ts', lines(20));
   write('edited.ts', lines(5));
-  write('gone.ts', lines(3, 'other'));
+  write(':gone.ts', lines(3, 'other'));
   git('add', '.');
   git('commit', '-qm', 'first');
   renameSync(join(root, 'old.ts'), join(root, 'moved.ts'));
-  rmSync(join(root, 'gone.ts'));
+  rmSync(join(root, ':gone.ts'));
   write('edited.ts', lines(6));
-  write('new.ts', 'something else\n');
+  write('a b\t"c".ts', 'something else\n');
+  write('logo.png', Buffer.from([0, 1, 2]));
   const { files } = await readChanges(root, compare.unstaged);
-  assert.deepEqual(
-    Object.fromEntries(files.map((f) => [f.path, [f.status, f.previousPath]])),
+  const file = { added: 0, deleted: 0, binary: false };
+  assert.deepEqual(files, [
+    { ...file, path: ':gone.ts', status: 'deleted', deleted: 3 },
+    { ...file, path: 'a b\t"c".ts', status: 'added', added: 1 },
+    { ...file, path: 'edited.ts', status: 'modified', added: 1 },
+    { ...file, path: 'logo.png', status: 'added', binary: true },
     {
-      'edited.ts': ['modified', undefined],
-      'gone.ts': ['deleted', undefined],
-      'moved.ts': ['renamed', 'old.ts'],
-      'new.ts': ['added', undefined],
+      ...file,
+      path: 'moved.ts',
+      previousPath: 'old.ts',
+      status: 'renamed',
     },
-  );
+  ]);
 });
 
 test('readChanges counts a file with conflicts once', async (t) => {
@@ -398,11 +334,11 @@ test('readChanges says what is missing', async (t) => {
   const { root, git, write } = makeBranches(t);
   await assert.rejects(
     readChanges(root, compare.branch('origin/main')),
-    /no commit "origin\/main"/,
+    /^Error: fatal: .*origin\/main/,
   );
   await assert.rejects(
-    readChanges(root, compare.commit('--all')),
-    /no commit "--all"/,
+    readChanges(root, compare.range('--all', 'HEAD')),
+    /bad revision '--all'/,
   );
   git('stash', '-qu');
   git('checkout', '-q', '--orphan', 'apart');
@@ -415,12 +351,75 @@ test('readChanges says what is missing', async (t) => {
   );
 });
 
+test('a branch that merged both ways still has a fork point', async (t) => {
+  const { root, git } = makeBranches(t);
+  git('stash', '-qu');
+  const main = String(git('rev-parse', 'main')).trim();
+  git('checkout', '-q', 'main');
+  git('merge', '-q', '--no-edit', 'feat');
+  git('checkout', '-q', 'feat');
+  git('merge', '-q', '--no-ff', '--no-edit', main);
+  await readChanges(root, compare.branch('main'));
+});
+
+test('readCommits reads each commit as readChanges does', async (t) => {
+  const { root, git, write } = makeBranches(t);
+  git('stash', '-qu');
+  git('mv', 'a.ts', 'moved\nhere.ts');
+  write('logo.png', Buffer.from([0, 1, 2]));
+  git('add', '.');
+  git('commit', '-qm', 'renames: "a" → b\n\nMore about it.');
+  git('commit', '-q', '--allow-empty', '--allow-empty-message', '-m', '');
+  git('merge', '-q', '--no-ff', '-m', 'merge', 'main');
+  // Settings that change what a log prints.
+  git('config', 'log.showRoot', 'false');
+  git('config', 'log.showSignature', 'true');
+  git('config', 'log.diffMerges', 'off');
+  git('config', 'diff.renames', 'false');
+
+  const all = await readCommits(root);
+  assert.deepEqual(all.map(({ subject }) => subject).sort(), [
+    '',
+    'feat 1',
+    'feat 2',
+    'first',
+    'merge',
+    'renames: "a" → b',
+    'second',
+  ]);
+  assert.deepEqual(
+    all.at(-1)?.files?.map((f) => `${f.path} +${f.added}`),
+    ['a.ts +10'],
+  );
+  assert.equal(all[0]?.subject, 'merge');
+  assert.equal(all.at(-1)?.subject, 'first');
+  assert.equal(all[0]?.author, 'test');
+  assert.ok(Date.parse(all[0]?.date ?? ''));
+  for (const { id, subject, files } of all) {
+    if (subject === 'first') continue; // Nothing comes before it.
+    const alone = await readChanges(root, compare.range(`${id}^`, id));
+    assert.deepEqual(files, alone.files, subject);
+  }
+
+  const subjects = async (range: Parameters<typeof readCommits>[1]) =>
+    (await readCommits(root, range)).map(({ subject }) => subject);
+  assert.deepEqual(await subjects({ from: 'main', to: 'feat~2' }), [
+    'renames: "a" → b',
+    'feat 2',
+    'feat 1',
+  ]);
+  assert.deepEqual(await subjects({ from: 'feat' }), []);
+  assert.deepEqual(await subjects({ to: 'main', limit: 1 }), ['second']);
+  await assert.rejects(subjects({ from: '--all' }), /bad revision/);
+  await assert.rejects(readCommits(tmpdir()), /not a git repository/);
+});
+
 test("a shallow clone's oldest commit doesn't count as all new", async (t) => {
   const { root } = makeBranches(t);
   const { root: other, git } = makeRepo(t);
   git('clone', '-q', '--depth=1', '--branch=feat', `file://${root}`, 'clone');
-  await assert.rejects(
-    readChanges(join(other, 'clone'), compare.commit('HEAD')),
-    /Git has no commit/,
-  );
+  const [oldest, ...others] = await readCommits(join(other, 'clone'));
+  assert.equal(oldest?.subject, 'feat 2');
+  assert.equal(oldest?.files, undefined);
+  assert.deepEqual(others, []);
 });
