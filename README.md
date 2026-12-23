@@ -73,7 +73,8 @@ swift lib/make-icons.swift AppIcon.svg \
 Draw the art to the edges of the square, so one SVG works everywhere: iOS rounds
 the corners itself, and Mac icons get their margins, rounded corners and faint
 border here. An SVG that's already shaped for the Mac is drawn as it is, but
-can't make an iOS icon. `--png` always draws the SVG as it is.
+can't make an iOS icon. `--png` always draws the SVG as it is. SVGs with a
+`<filter>`, such as a blurred shadow, are rejected because macOS can't draw it.
 
 ## Mac releases
 

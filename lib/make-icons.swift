@@ -135,6 +135,10 @@ guard let svg = NSImage(contentsOfFile: arguments[0]), svg.size.width > 0 else {
   fail("Can't read \(arguments[0]).")
 }
 guard svg.size.width == svg.size.height else { fail("\(arguments[0]) isn't square.") }
+// macOS leaves filters out without failing, so a shadow would just disappear.
+if let source = try? String(contentsOfFile: arguments[0], encoding: .utf8), source.contains("<filter") {
+  fail("\(arguments[0]) uses <filter>, which macOS can't draw.")
+}
 
 // Every argument is checked before anything is written.
 let outputs = stride(from: 1, to: arguments.count, by: 2).map { index -> (String, () throws -> Void) in

@@ -17,17 +17,23 @@ const folder = mkdtempSync(join(tmpdir(), 'make-icons-'));
 // It draws with AppKit, and CI runs on Linux.
 const options = { skip: process.platform !== 'darwin' && 'needs macOS' };
 
-function svg(name: string, rect: string, height = 1024) {
+function svg(name: string, rect: string, height = 1024, defs = '') {
   const file = join(folder, `${name}.svg`);
   writeFileSync(
     file,
-    `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="${height}" viewBox="0 0 1024 ${height}"><rect ${rect} fill="#26272d"/></svg>`,
+    `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="${height}" viewBox="0 0 1024 ${height}">${defs}<rect ${rect} fill="#26272d"/></svg>`,
   );
   return file;
 }
 const full = svg('full', 'width="1024" height="1024"');
 const rounded = svg('rounded', 'width="1024" height="1024" rx="185"');
 const wide = svg('wide', 'width="1024" height="512"', 512);
+const shadow = svg(
+  'shadow',
+  'width="1024" height="1024"',
+  1024,
+  '<filter id="shadow"><feOffset dy="26"/></filter>',
+);
 
 const run = (...args: string[]) =>
   spawnSync('swift', [script, ...args], { encoding: 'utf8' });
@@ -100,6 +106,7 @@ test('writes nothing when the SVG or an option is wrong', options, () => {
   for (const [args, error] of [
     [[rounded, '--ios', out], /fills the whole square/],
     [[wide, '--mac', out], /isn't square/],
+    [[shadow, '--mac', out], /uses <filter>/],
     [[full, '--mac', out, '--png', 'big:a.png'], /--png needs/],
     [[full, '--mac', out, '--windows', out], /Unknown option --windows/],
     [[full], /usage/],
