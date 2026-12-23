@@ -12,6 +12,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { type TestContext, test } from 'node:test';
+import { setTimeout } from 'node:timers/promises';
 import {
   countFiles,
   defaultExclude,
@@ -161,6 +162,77 @@ test('uncommitted counts only the edits of a moved file', async (t) => {
   assert.deepEqual((await countRepo(root)).totals.all, moved);
 });
 
+test("uncommitted reads its own repo when Git's variables name another", async (t) => {
+  const { root, write } = makeRepo(t);
+  const { root: other } = makeRepo(t);
+  write('new.ts', lines(2));
+  process.env.GIT_DIR = join(other, '.git');
+  process.env.GIT_INDEX_FILE = join(other, '.git/index');
+  t.after(() => {
+    delete process.env.GIT_DIR;
+    delete process.env.GIT_INDEX_FILE;
+  });
+  assert.equal((await countRepo(root)).totals.all.added, 2);
+});
+
+test('readChanges gives the changed lines when asked', async (t) => {
+  const { root, git, write } = makeRepo(t);
+  write('old.ts', lines(20));
+  write('gone.ts', 'gone\n');
+  git('add', '.');
+  git('commit', '-qm', 'first');
+  const id = (name: string) => String(git('rev-parse', name)).trim();
+  const gone = id('HEAD:gone.ts');
+  // Settings that change what a diff prints.
+  git('config', 'color.ui', 'always');
+  git('config', 'diff.noprefix', 'true');
+  git('config', 'diff.context', '0');
+  renameSync(join(root, 'old.ts'), join(root, 'moved.ts'));
+  rmSync(join(root, 'gone.ts'));
+  write('logo.png', Buffer.from([0, 1, 2]));
+  write('new.ts', 'new\n');
+
+  const options = { patch: true };
+  const { files } = await readChanges(root, compare.uncommitted, options);
+  const [deleted, logo, moved, added] = files;
+  assert.equal(deleted?.blob, gone);
+  assert.match(deleted?.patch ?? '', /^diff --git a\/gone\.ts b\/gone\.ts\n/);
+  assert.match(deleted?.patch ?? '', /\n@@ -1 \+0,0 @@\n-gone$/);
+  assert.match(logo?.patch ?? '', /\nBinary files .* differ$/);
+  assert.match(
+    moved?.patch ?? '',
+    /\nrename from old\.ts\nrename to moved\.ts$/,
+  );
+  assert.match(added?.patch ?? '', /\n\+new$/);
+  assert.equal(files.length, 4);
+
+  // Besides the lines, it's the same as without them.
+  const plain = await readChanges(root, compare.uncommitted);
+  assert.deepEqual(
+    files.map(({ patch, blob, ...file }) => file),
+    plain.files,
+  );
+  assert.ok(!('patch' in (plain.files[0] ?? {})));
+  const none = await readChanges(root, compare.range('HEAD', 'HEAD'), options);
+  assert.deepEqual(none.files, []);
+});
+
+test('uncommitted sees an edit in the same second as the commit', async (t) => {
+  const { root, git, write } = makeRepo(t);
+  write('new.ts', 'new\n');
+  // Starts with the second, so all of it fits in one.
+  await setTimeout(1010 - (Date.now() % 1000));
+  write('same-size.ts', 'one\n');
+  git('add', 'same-size.ts');
+  git('commit', '-qm', 'first');
+  write('same-size.ts', 'two\n');
+  await setTimeout(1000);
+  assert.deepEqual(await changed(root, compare.uncommitted), [
+    'new.ts +1 −0',
+    'same-size.ts +1 −1',
+  ]);
+});
+
 test('uncommitted skips repos inside the repo', async (t) => {
   const { root, git, write } = makeRepo(t);
   git('init', '-q', 'nested');
@@ -192,6 +264,10 @@ test('uncommitted fails outside a repo', async (t) => {
   await assert.rejects(
     readChanges(folder, compare.uncommitted),
     /not a git repository/,
+  );
+  await assert.rejects(
+    readChanges(folder, compare.range('v1', 'v2')),
+    /not a git repository/i,
   );
 });
 
@@ -328,6 +404,9 @@ test('readChanges counts a file with conflicts once', async (t) => {
   // The three conflict markers, "=======" included, and the other side's line.
   assert.deepEqual(await changed(root, compare.uncommitted), ['a.ts +4 −0']);
   assert.equal((await changed(root, compare.unstaged)).length, 1);
+  const options = { patch: true };
+  const { files } = await readChanges(root, compare.uncommitted, options);
+  assert.match(files[0]?.patch ?? '', /\n\+=======\n/);
 });
 
 test('readChanges says what is missing', async (t) => {
@@ -348,6 +427,10 @@ test('readChanges says what is missing', async (t) => {
   await assert.rejects(
     readChanges(root, compare.branch('main')),
     /Nothing in common with "main"/,
+  );
+  await assert.rejects(
+    readChanges(root, compare.branch('main', { commit: 'HEAD' })),
+    /main\.\.\.HEAD: no merge base/,
   );
 });
 

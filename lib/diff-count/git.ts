@@ -10,9 +10,9 @@
  */
 
 import { execFile } from 'node:child_process';
-import { copyFile, mkdtemp, rm } from 'node:fs/promises';
+import { copyFile, mkdtemp, rm, stat, utimes } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import type { FileChange } from './count.ts';
 
@@ -62,6 +62,13 @@ export type GitFileChange = FileChange & {
   previousPath?: string;
   /** Binary files have no lines, so they count as 0. */
   binary: boolean;
+  /** The changed lines, as `git diff` prints them. Only when asked for. */
+  patch?: string;
+  /**
+   * Git's id for the file's new contents, or for the old ones when the new
+   * aren't in Git yet or the file was deleted. Comes with `patch`.
+   */
+  blob?: string;
 };
 
 /** A commit, as {@link readCommits} gives it. */
@@ -87,11 +94,14 @@ async function git(
   { input = '', env = {} }: { input?: string; env?: NodeJS.ProcessEnv } = {},
 ) {
   // Without optional locks, so reading in the background never makes another
-  // git command fail.
+  // git command fail. And without the variables that point Git at a repo, set
+  // while it runs a hook, so it reads the one in `cwd`.
+  const { GIT_DIR, GIT_WORK_TREE, GIT_COMMON_DIR, ...rest } = process.env;
+  const { GIT_INDEX_FILE, GIT_OBJECT_DIRECTORY, ...own } = rest;
   const running = run('git', ['--no-optional-locks', ...args], {
     cwd,
-    env: { ...process.env, ...env },
-    maxBuffer: 64 * 1024 * 1024,
+    env: { ...own, ...env },
+    maxBuffer: Number.POSITIVE_INFINITY,
   });
   running.child.stdin?.end(input);
   try {
@@ -108,6 +118,14 @@ const diffFlags = [
   ...['--no-ext-diff', '--no-textconv', '--no-relative'],
 ];
 
+// Set in full, so a user's settings don't change the patches. They're the same
+// as in GitHub's pull requests.
+const patchFlags = [
+  ...['--patch', '--no-abbrev', '--diff-algorithm=myers', '--unified=3'],
+  ...['--inter-hunk-context=1', '--no-color'],
+  ...['--src-prefix=a/', '--dst-prefix=b/'],
+];
+
 const statuses: Record<string, GitFileChange['status']> = {
   A: 'added',
   D: 'deleted',
@@ -121,29 +139,34 @@ const statuses: Record<string, GitFileChange['status']> = {
  * First comes each file's status, `:mode mode id id M\0path\0`, then its
  * lines, `added\tdeleted\tpath\0`. Renames have `R100\0old\0new\0` and
  * `added\tdeleted\t\0old\0new\0`, and binary files `-` for both numbers.
+ *
+ * @param patches - Each file's patch, in the order of the files' lines.
  */
-function parseFiles(next: () => string) {
-  const status = new Map<string, GitFileChange['status']>();
+function parseFiles(next: () => string, patches?: string[]) {
+  const raw = new Map<string, { letter: string; blob: string }>();
   const files = new Map<string, GitFileChange>();
   for (let record = next(); record; record = next()) {
     // In a log, a commit's first record comes after a line break.
-    const letter = /^\n?:.* ([A-Z])\d*$/.exec(record)?.[1];
-    if (letter) {
+    const match = /^\n?:.* (\S+) (\S+) ([A-Z])\d*$/.exec(record);
+    if (match) {
+      const [, before = '', after = '', letter = ''] = match;
       if (letter === 'R') next();
-      status.set(next(), statuses[letter] ?? 'modified');
+      raw.set(next(), { letter, blob: /^0+$/.test(after) ? before : after });
       continue;
     }
     const [added, deleted, ...name] = record.split('\t');
     const previousPath = name.join('\t') ? undefined : next();
     const path = name.join('\t') || next();
+    const { letter = '', blob } = raw.get(path) ?? {};
     // By path, since a file with conflicts can come twice.
     files.set(path, {
       path,
       ...(previousPath && { previousPath }),
-      status: status.get(path) ?? 'modified',
+      status: statuses[letter] ?? 'modified',
       added: Number(added) || 0,
       deleted: Number(deleted) || 0,
       binary: added === '-',
+      ...(patches && { patch: patches.shift() ?? '', blob }),
     });
   }
   return [...files.values()];
@@ -159,6 +182,7 @@ function reader(output: string) {
  * removed between them doesn't count.
  *
  * @param folder - Any folder of the repo. The whole repo is read.
+ * @param options - With `patch`, each file has its changed lines too.
  * @returns The files, and the repo's folder, which their paths start from.
  * @throws {Error} If the folder is in no repo, the repo doesn't have one of
  *   the commits, or `forkFrom` has no commit in common with `to`.
@@ -166,44 +190,66 @@ function reader(output: string) {
  * @example
  * ```ts
  * await readChanges(folder, compare.uncommitted);
- * await readChanges(folder, compare.range('v1', 'v2'));
+ * await readChanges(folder, compare.range('v1', 'v2'), { patch: true });
  * ```
  */
 export async function readChanges(
   folder: string,
-  { from, to }: Comparison,
+  comparison: Comparison,
+  { patch = false } = {},
 ): Promise<{ root: string; files: GitFileChange[] }> {
-  const paths = ['--show-toplevel', '--git-path', 'index'];
-  const [root = '', index = '', hasCommits] = (
-    await git(folder, [
-      ...['rev-parse', '--path-format=absolute', ...paths],
-      ...['--revs-only', 'HEAD'],
-    ])
-  ).split('\n');
-
-  const points = [...(to === 'staged' ? ['--cached'] : []), '--end-of-options'];
-  if (from !== 'staged') {
-    if ('forkFrom' in from) {
-      points.push(await forkPoint(root, from.forkFrom, to));
-    } else if (from.commit === 'HEAD' && !hasCommits) {
-      const emptyFolder = ['hash-object', '-t', 'tree', '/dev/null'];
-      points.push((await git(root, emptyFolder)).trim());
-    } else points.push(from.commit);
-  }
-  if (typeof to === 'object') points.push(to.commit);
-
-  const diff = (env?: NodeJS.ProcessEnv) =>
-    git(root, ['diff', ...diffFlags, ...points, '--'], { env });
-  const output = await (to === 'worktree'
-    ? withNewFiles(root, index, diff)
-    : diff());
-  return { root, files: parseFiles(reader(output)) };
+  const args = ['rev-parse', '--show-toplevel', '--revs-only', 'HEAD'];
+  const repo = git(folder, args).then((lines) => {
+    const [root = '', hasCommits] = lines.split('\n');
+    return { root, hasCommits: Boolean(hasCommits) };
+  });
+  const flags = patch ? [...diffFlags, ...patchFlags] : diffFlags;
+  const diff = async (env?: NodeJS.ProcessEnv) => {
+    const points = await diffPoints(repo, comparison);
+    return git(folder, ['diff', ...flags, ...points, '--'], { env });
+  };
+  // Two commits need nothing from the repo first, so both run at once.
+  const [{ root }, output] = await Promise.all([
+    repo,
+    comparison.to === 'worktree'
+      ? repo.then(({ root }) => withNewFiles(root, diff))
+      : diff(),
+  ]);
+  if (!patch) return { root, files: parseFiles(reader(output)) };
+  // An empty record comes between the files and their patches.
+  const end = output.indexOf('\0\0');
+  const patches = output
+    .slice(end + 2)
+    .split(/^(?=diff --git |\* Unmerged path )/m)
+    .map((text) => text.replace(/\n$/, ''));
+  return { root, files: parseFiles(reader(output.slice(0, end)), patches) };
 }
 
-async function forkPoint(root: string, base: string, to: To) {
-  const tip = typeof to === 'object' ? to.commit : 'HEAD';
+// What `git diff` calls the two points.
+async function diffPoints(
+  repo: Promise<{ root: string; hasCommits: boolean }>,
+  { from, to }: Comparison,
+) {
+  const points = ['--end-of-options'];
+  if (from === 'staged') return points;
+  if (typeof to === 'object')
+    return 'forkFrom' in from
+      ? [...points, `${from.forkFrom}...${to.commit}`]
+      : [...points, from.commit, to.commit];
+
+  if (to === 'staged') points.unshift('--cached');
+  const { root, hasCommits } = await repo;
+  if ('forkFrom' in from) points.push(await forkPoint(root, from.forkFrom));
+  else if (from.commit === 'HEAD' && !hasCommits) {
+    const emptyFolder = ['hash-object', '-t', 'tree', '/dev/null'];
+    points.push((await git(root, emptyFolder)).trim());
+  } else points.push(from.commit);
+  return points;
+}
+
+async function forkPoint(root: string, base: string) {
   try {
-    const args = ['merge-base', '--end-of-options', base, tip];
+    const args = ['merge-base', '--end-of-options', base, 'HEAD'];
     return (await git(root, args)).trim();
   } catch (error) {
     // Git says nothing when there's none.
@@ -213,11 +259,10 @@ async function forkPoint(root: string, base: string, to: To) {
 }
 
 // `git diff` leaves out new files until they're added. This adds them to a
-// copy of the index, so the repo's own index stays as it is, and a file moved
-// without `git mv` counts only its edits.
+// copy of the index, so the repo's own stays as it is, and a file moved
+// without `git mv` shows as renamed.
 async function withNewFiles(
   root: string,
-  index: string,
   diff: (env?: NodeJS.ProcessEnv) => Promise<string>,
 ) {
   const others = ['ls-files', '--others', '--exclude-standard', '-z'];
@@ -230,9 +275,18 @@ async function withNewFiles(
   const folder = await mkdtemp(join(tmpdir(), 'diff-count-'));
   try {
     const copy = join(folder, 'index');
-    await copyFile(index, copy).catch((error) => {
-      if (error.code !== 'ENOENT') throw error; // Nothing was ever added.
-    });
+    const args = ['rev-parse', '--git-path', 'index'];
+    const index = resolve(root, (await git(root, args)).replace(/\n$/, ''));
+    try {
+      // Git rereads files edited in the same second as the index was written,
+      // so the copy needs its date. Rounded down, it only rereads more.
+      const written = Math.floor((await stat(index)).mtimeMs / 1000);
+      await copyFile(index, copy);
+      await utimes(copy, written, written);
+    } catch (error) {
+      // There's no index if nothing was ever added.
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    }
     const env = { GIT_INDEX_FILE: copy, GIT_LITERAL_PATHSPECS: '1' };
     const fromInput = ['--pathspec-from-file=-', '--pathspec-file-nul'];
     await git(root, ['add', '--intent-to-add', ...fromInput], {
