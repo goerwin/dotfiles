@@ -273,6 +273,17 @@ test('formats passing and broken repos', () => {
   assert.equal(
     format({
       repo: 'app',
+      state: 'passed',
+      workflows: [
+        { ...ok, name: 'Publish', startedAt: '2026-12-22T10:00:00Z' },
+        ok,
+      ],
+    }),
+    '✅ app    CI · 2h ago, Publish · 1d ago',
+  );
+  assert.equal(
+    format({
+      repo: 'app',
       state: 'failed',
       workflows: [
         ok,

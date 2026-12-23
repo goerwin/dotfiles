@@ -277,8 +277,13 @@ export function formatRepo(
   if (error) return row(paint('failed', `couldn't check: ${error}`));
   if (!workflows.length) return row(dim('no runs'));
   if (state === 'passed') {
-    const names = workflows.map(({ name }) => name).join(', ');
-    return row(`${names} ${dim(`· ${age(lastStartedAt(result), now)}`)}`);
+    // Each with its own age, as they may have run on different commits.
+    const passed = workflows
+      .toSorted((a, b) => newestFirst(a.startedAt, b.startedAt))
+      .map(
+        ({ name, startedAt }) => `${name} ${dim(`· ${age(startedAt, now)}`)}`,
+      );
+    return row(passed.join(', '));
   }
 
   // The icon is two columns wide, then a space, and two after the name.
