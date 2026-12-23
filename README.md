@@ -70,8 +70,10 @@ swift lib/make-icons.swift AppIcon.svg \
   --png 256:readme-icon.png
 ```
 
-The SVG is drawn as it is. iOS needs art that fills the whole square, while Mac
-icons need the rounded shape and margins drawn in.
+Draw the art to the edges of the square, so one SVG works everywhere: iOS rounds
+the corners itself, and Mac icons get their margins, rounded corners and faint
+border here. An SVG that's already shaped for the Mac is drawn as it is, but
+can't make an iOS icon. `--png` always draws the SVG as it is.
 
 ## Mac releases
 

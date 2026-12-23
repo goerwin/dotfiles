@@ -3,11 +3,15 @@ import AppKit
 
 let usage = """
   usage: make-icons.swift <icon.svg> <output>...
-    --ios <folder>         iOS AppIcon.appiconset: one 1024px image. The SVG must fill the whole square
+    --ios <folder>         iOS AppIcon.appiconset: one 1024px image
     --mac <folder>         macOS AppIcon.appiconset: every size, 16 to 1024px
     --icns <file>          macOS .icns file
-    --png <pixels>:<file>  one PNG, repeatable
+    --png <pixels>:<file>  one PNG of the SVG as drawn, repeatable
+  Draw the art to the edges of the square: Mac icons get their margins and rounded
+  corners here. An SVG that already has them works too, but not for --ios.
   """
+
+let arguments = Array(CommandLine.arguments.dropFirst())
 
 func fail(_ message: String) -> Never {
   FileHandle.standardError.write(Data("\(message)\n".utf8))
@@ -36,9 +40,34 @@ func render(_ svg: NSImage, pixels: Int, opaque: Bool = false) -> Data {
   return png
 }
 
-func hasTransparency(_ png: Data) -> Bool {
-  guard let bitmap = NSBitmapImageRep(data: png) else { return true }
-  return (0..<bitmap.pixelsHigh).contains { y in
+/// The art on the macOS icon grid (824pt body, 185pt corners on a 1024pt canvas),
+/// with the faint border my icons share.
+func macShape(_ file: String) throws -> NSImage {
+  let art = try XMLDocument(contentsOf: URL(fileURLWithPath: file))
+  guard let root = art.rootElement() else { throw CocoaError(.fileReadCorruptFile) }
+  func value(_ name: String) -> String? { root.attribute(forName: name)?.stringValue }
+  if value("viewBox") == nil, let width = value("width"), let height = value("height") {
+    root.addAttribute(
+      XMLNode.attribute(withName: "viewBox", stringValue: "0 0 \(width) \(height)") as! XMLNode)
+  }
+  for (name, size) in [("x", "100"), ("y", "100"), ("width", "824"), ("height", "824")] {
+    root.removeAttribute(forName: name)
+    root.addAttribute(XMLNode.attribute(withName: name, stringValue: size) as! XMLNode)
+  }
+  let shaped = """
+    <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+    <clipPath id="mac-shape"><rect x="100" y="100" width="824" height="824" rx="185"/></clipPath>
+    <g clip-path="url(#mac-shape)">\(root.xmlString)</g>
+    <rect x="103" y="103" width="818" height="818" rx="182" fill="none" stroke="#fff" stroke-opacity=".12" stroke-width="6"/>
+    </svg>
+    """
+  guard let image = NSImage(data: Data(shaped.utf8)) else { throw CocoaError(.fileReadCorruptFile) }
+  return image
+}
+
+func fillsSquare(_ svg: NSImage) -> Bool {
+  guard let bitmap = NSBitmapImageRep(data: render(svg, pixels: 256)) else { return false }
+  return !(0..<bitmap.pixelsHigh).contains { y in
     (0..<bitmap.pixelsWide).contains { x in (bitmap.colorAt(x: x, y: y)?.alphaComponent ?? 0) < 1 }
   }
 }
@@ -59,7 +88,7 @@ func writeContents(_ images: [[String: String]], _ folder: String) throws {
 
 func writeIOS(_ svg: NSImage, _ folder: String) throws {
   // The App Store rejects icons with transparency, and iOS rounds the corners itself.
-  if hasTransparency(render(svg, pixels: 256)) {
+  if !fillsSquare(svg) {
     fail("--ios needs an SVG that fills the whole square, without rounded corners or margins.")
   }
   try write(render(svg, pixels: 1024, opaque: true), "\(folder)/AppIcon.png")
@@ -69,8 +98,10 @@ func writeIOS(_ svg: NSImage, _ folder: String) throws {
 }
 
 func writeMacImages(_ svg: NSImage, _ folder: String) throws {
+  // Art that's already shaped is drawn as it is.
+  let icon = fillsSquare(svg) ? try macShape(arguments[0]) : svg
   for image in macImages {
-    try write(render(svg, pixels: image.size * image.scale), "\(folder)/\(image.name)")
+    try write(render(icon, pixels: image.size * image.scale), "\(folder)/\(image.name)")
   }
 }
 
@@ -99,7 +130,6 @@ func writeIcns(_ svg: NSImage, _ file: String) throws {
   try write(try Data(contentsOf: icns), file)
 }
 
-let arguments = Array(CommandLine.arguments.dropFirst())
 guard arguments.count >= 3, arguments.count % 2 == 1 else { fail(usage) }
 guard let svg = NSImage(contentsOfFile: arguments[0]), svg.size.width > 0 else {
   fail("Can't read \(arguments[0]).")

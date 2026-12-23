@@ -10,6 +10,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { inflateSync } from 'node:zlib';
 
 const script = join(import.meta.dirname, '../make-icons.swift');
 const folder = mkdtempSync(join(tmpdir(), 'make-icons-'));
@@ -35,6 +36,20 @@ const run = (...args: string[]) =>
 function png(file: string) {
   const data = readFileSync(file);
   return { width: data.readUInt32BE(16), colorType: data[25] };
+}
+
+// The top left pixel's alpha, for PNGs with transparency.
+function cornerAlpha(file: string) {
+  const data = readFileSync(file);
+  const chunks: Buffer[] = [];
+  for (let at = 8; at < data.length; ) {
+    const length = data.readUInt32BE(at);
+    if (data.toString('latin1', at + 4, at + 8) === 'IDAT')
+      chunks.push(data.subarray(at + 8, at + 8 + length));
+    at += length + 12;
+  }
+  // After the row's filter byte, which doesn't change its first pixel.
+  return inflateSync(Buffer.concat(chunks))[4];
 }
 
 test('writes every kind of output', options, () => {
@@ -65,6 +80,19 @@ test('writes every kind of output', options, () => {
     'icns',
   );
   assert.equal(png(join(out, 'a:b.png')).width, 300);
+});
+
+test('shapes Mac icons only when the art fills the square', options, () => {
+  const out = join(folder, 'shape');
+  const file = join(out, 'as-drawn.png');
+  const icon = join(out, 'icon_256x256.png');
+
+  assert.equal(run(full, '--mac', out, '--png', `256:${file}`).status, 0);
+  assert.equal(cornerAlpha(icon), 0);
+  assert.equal(cornerAlpha(file), 255);
+
+  assert.equal(run(rounded, '--mac', out, '--png', `256:${file}`).status, 0);
+  assert.deepEqual(readFileSync(icon), readFileSync(file));
 });
 
 test('writes nothing when the SVG or an option is wrong', options, () => {
