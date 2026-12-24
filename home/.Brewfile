@@ -74,3 +74,5 @@ cask "grok-build-app"
 cask "hammerspoon/tap/hammerspoon2", trusted: true
 # Tool to control external monitor brightness & volume
 cask "monitorcontrol"
+# Minimal GUI for AI code agents
+cask "t3-code"
