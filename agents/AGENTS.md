@@ -17,6 +17,11 @@
 - Prefer straight apostrophes (') over typographic apostrophes (’) in contractions and possessives (e.g. I'm, we're, user's).
 - When something is pending, end the reply with one status line: 🟡 still in progress; 🔴 waiting on the user, naming the action needed. Skip it when nothing is pending.
 
+## Local instructions
+
+- When starting work in a repository, check its root for `AGENTS.local.md` and follow it if it exists. In a worktree that doesn't have one, check the main checkout's root.
+- It holds the user's own instructions for that project. When it conflicts with the repository's `AGENTS.md`, the local file wins. Never commit it or mention it in commits or PRs.
+
 ## Git
 
 - Write commit messages using Conventional Commits (e.g. `feat: ...`). Keep them to 1 or 2 short lines. Avoid additional descriptions unless strictly necessary, and never add anyone as a co-author.
