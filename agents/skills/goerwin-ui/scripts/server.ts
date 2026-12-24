@@ -1,10 +1,17 @@
 // One page's web server, started detached by `ui.ts open`:
 // node server.ts <page-dir>. It serves page/index.html with the kit added
-// and page/'s other files as they are, saves the user's
-// answers to answers.json, then stops. Everything lives under /<token>/, so
-// other local programs can't read or post.
+// and page/'s other files as they are, reloads open tabs when those files
+// change, saves the user's answers to answers.json, then stops. Everything
+// lives under /<token>/, so other local programs can't read or post.
 
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import {
+  existsSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  watch,
+} from 'node:fs';
 import {
   createServer,
   type IncomingMessage,
@@ -85,14 +92,19 @@ const escapeHtml = (text: string) =>
 // Adds the kit to the agent's page: into its <head> when it's a whole
 // document, or around it when it's a fragment.
 function render() {
-  const settings = { view: page.view, answered: existsSync(answersFile) };
+  const settings = {
+    view: page.view,
+    answered: existsSync(answersFile),
+    version: version(),
+  };
   const kit = [
     '<meta charset="utf-8">',
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
     '<meta name="color-scheme" content="dark">',
     '<link rel="stylesheet" href="_kit.css">',
     `<script>window.__UI = ${JSON.stringify(settings)};</script>`,
-    '<script src="_kit.js" defer></script>',
+    // Blocks rendering, so the page never shows before the kit lays it out.
+    '<script src="_kit.js" defer blocking="render"></script>',
   ].join('\n');
   const html = readFileSync(join(root, 'index.html'), 'utf8');
   if (/<head[\s>]/i.test(html)) {
@@ -118,6 +130,53 @@ ${html}
 </html>
 `;
 }
+
+// Hot reload: each open tab listens on _events, and reloads when the version
+// it was served isn't the current one.
+const tabs = new Set<ServerResponse>();
+
+// Changes whenever a file in page/ does. Dotfiles aren't served, so they
+// don't count.
+function version() {
+  const hash = createHash('sha1');
+  const names = readdirSync(root, { recursive: true, encoding: 'utf8' });
+  for (const name of names.sort()) {
+    if (name.split(sep).some((part) => part.startsWith('.'))) continue;
+    const stat = statSync(join(root, name), { throwIfNoEntry: false });
+    if (stat?.isFile()) hash.update(`${name}:${stat.mtimeMs}:${stat.size}\n`);
+  }
+  return hash.digest('hex').slice(0, 12);
+}
+
+// False while index.html is missing or half written.
+function hasPage() {
+  try {
+    return readFileSync(join(root, 'index.html'), 'utf8').trim() !== '';
+  } catch {
+    return false;
+  }
+}
+
+function listen(res: ServerResponse) {
+  res.writeHead(200, {
+    'content-type': 'text/event-stream',
+    'cache-control': 'no-store',
+  });
+  tabs.add(res);
+  res.on('close', () => tabs.delete(res));
+  if (hasPage()) res.write(`data: ${version()}\n\n`);
+}
+
+// Waits for the writes to settle, so one edit gives one reload.
+let settled: NodeJS.Timeout | undefined;
+watch(root, { recursive: true }, () => {
+  clearTimeout(settled);
+  settled = setTimeout(() => {
+    if (!hasPage()) return;
+    const event = `data: ${version()}\n\n`;
+    for (const tab of tabs) tab.write(event);
+  }, 100);
+}).on('error', (error) => log(dir, `hot reload stopped: ${error.message}`));
 
 function send(res: ServerResponse, status: number, type: string, body: string) {
   res.writeHead(status, { 'content-type': type, 'cache-control': 'no-store' });
@@ -187,7 +246,9 @@ const server = createServer((req, res) => {
   }
   if (!path.startsWith(base)) return send(res, 404, 'text/plain', 'not found');
   const route = path.slice(base.length);
+  if (req.method === 'GET' && route === '_events') return listen(res);
   if (req.method === 'GET' && route === '') {
+    if (!hasPage()) return send(res, 503, 'text/plain', 'no index.html yet');
     return send(res, 200, 'text/html; charset=utf-8', render());
   }
   if (req.method === 'GET' && (route === '_kit.css' || route === '_kit.js')) {

@@ -138,6 +138,55 @@ test('the page folder is served next to it, and nothing else', async () => {
   assert.equal((await fetch(`${page.url}missing.png`)).status, 404);
 });
 
+// Reads a page's reload events. next gives the version in the next one, or
+// undefined if none comes in time.
+async function listen(url: string) {
+  const response = await fetch(`${url}_events`);
+  assert.equal(response.headers.get('content-type'), 'text/event-stream');
+  const reader = response.body?.getReader();
+  assert.ok(reader);
+  let pending: ReturnType<typeof reader.read> | undefined;
+  const next = async (ms = 5000) => {
+    pending ??= reader.read();
+    const timeout = new Promise<undefined>((resolve) =>
+      setTimeout(resolve, ms, undefined),
+    );
+    const chunk = await Promise.race([pending, timeout]);
+    if (!chunk) return undefined;
+    pending = undefined;
+    return new TextDecoder().decode(chunk.value).match(/^data: (\w+)\n\n/)?.[1];
+  };
+  return { next, close: () => reader.cancel() };
+}
+
+const servedVersion = async (url: string) =>
+  (await (await fetch(url)).text()).match(/"version":"(\w+)"/)?.[1];
+
+test('editing a page file tells the open tab to reload', async () => {
+  const page = await open('<iframe src="mocks/a.html"></iframe>', ['--view'], {
+    'mocks/a.html': '<p>A</p>',
+  });
+  const files = join(home, page.id, 'page');
+  const events = await listen(page.url);
+  const first = await events.next();
+  assert.ok(first);
+  assert.equal(first, await servedVersion(page.url), 'no reload on open');
+
+  writeFileSync(join(files, 'mocks/a.html'), '<p>A, edited</p>');
+  const second = await events.next();
+  assert.ok(second);
+  assert.notEqual(second, first);
+  assert.equal(second, await servedVersion(page.url));
+
+  // A page caught half written waits for the rest instead of breaking.
+  writeFileSync(join(files, 'index.html'), '');
+  assert.equal(await events.next(500), undefined);
+  assert.equal((await fetch(page.url)).status, 503);
+  writeFileSync(join(files, 'index.html'), '<p>New</p>');
+  assert.equal(await events.next(), await servedVersion(page.url));
+  await events.close();
+});
+
 test('open needs a page from new, with its index.html', async () => {
   assert.match((await run('open', '20200101-000000-ffff')).stderr, /run new/);
   const empty = await make();

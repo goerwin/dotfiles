@@ -1,5 +1,5 @@
-/* goerwin-ui kit: dark only. Pages use these classes and variables; see
-   SKILL.md. */
+/* goerwin-ui kit: dark only. kit.js gives plain tags most of these classes
+   and does the layout; see SKILL.md for what pages write. */
 
 :root {
   color-scheme: dark;
@@ -23,6 +23,7 @@
   --ui-c5: #b892ff;
   --ui-c6: #5fd3d8;
   --ui-radius: 10px;
+  --ui-width: 820px;
   --ui-mono: ui-monospace, "SF Mono", Menlo, monospace;
 }
 
@@ -47,15 +48,21 @@ body {
   padding: 32px 20px 160px;
 }
 
+/* A reading column for text. Pages with questions, mockups, columns or big
+   tables use the whole window. */
 .ui-page,
 body > main {
-  max-width: 820px;
+  max-width: var(--ui-width);
   margin: 0 auto;
 }
 
-.ui-page:has(> .ui-wide),
-body > main:has(> .ui-wide) {
-  max-width: 1200px;
+:root:has(
+  .ui-q,
+  .ui-shot > :is(img, iframe, video),
+  .ui-cols,
+  th:nth-child(6)
+) {
+  --ui-width: 1600px;
 }
 
 h1,
@@ -82,6 +89,7 @@ p,
 ul,
 ol {
   margin: 0.6em 0;
+  max-width: 80ch;
 }
 
 a {
@@ -271,8 +279,37 @@ video {
   margin-top: 0;
 }
 
+/* Two halves, made by splitSection in kit.js: the material stays in view on the left while the user answers
+   its questions on the right. */
+.ui-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.ui-split > :first-child {
+  position: sticky;
+  top: 24px;
+}
+
+.ui-split > :first-child,
+.ui-split > * > :first-child {
+  margin-top: 0;
+}
+
+@media (max-width: 1000px) {
+  .ui-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ui-split > :first-child {
+    position: static;
+  }
+}
+
 /* Screenshots and mockups: an image, inline SVG, video or iframe in a frame,
-   with an optional figcaption. The kit adds an "Open ↗" link. */
+   with an optional figcaption. Clicking one opens it in the modal. */
 
 .ui-shot {
   position: relative;
@@ -291,9 +328,21 @@ video {
   width: 100%;
 }
 
+/* Tall media doesn't take over the page: the modal shows it in full. */
+.ui-shot > :is(img, svg, video) {
+  max-height: 640px;
+}
+
+/* Never blown up past its real size. */
+.ui-shot > img {
+  width: auto;
+  margin: 0 auto;
+}
+
 .ui-shot > iframe {
   height: 420px;
   border: 0;
+  transform-origin: 0 0;
   background: #fff;
 }
 
@@ -304,31 +353,142 @@ video {
   font-size: 0.88em;
 }
 
-.ui-shot-open {
+.ui-shot > figcaption {
+  position: relative;
+  z-index: 1;
+}
+
+/* Covers the media, so a click anywhere on it opens the modal. */
+.ui-shot-zoom {
   position: absolute;
+  inset: 0;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  cursor: zoom-in;
+}
+
+button.ui-shot-zoom:focus-visible {
+  outline-offset: -2px;
+}
+
+.ui-shot-corner {
+  position: absolute;
+  z-index: 2;
   top: 8px;
   right: 8px;
-  padding: 3px 10px;
-  border-radius: 99px;
-  background: rgb(15 17 21 / 80%);
-  backdrop-filter: blur(6px);
-  border: 1px solid var(--ui-line);
-  color: var(--ui-fg);
-  font-size: 0.8em;
-  text-decoration: none;
+  display: flex;
+  gap: 6px;
   opacity: 0;
   transition: opacity 0.15s;
 }
 
-.ui-shot:hover > .ui-shot-open,
-.ui-shot-open:focus-visible {
+.ui-shot:hover > .ui-shot-corner,
+.ui-shot-corner:focus-within {
   opacity: 1;
 }
 
 @media (hover: none) {
-  .ui-shot-open {
+  .ui-shot-corner {
     opacity: 1;
   }
+}
+
+.ui-icon-button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--ui-line);
+  border-radius: 8px;
+  background: rgb(15 17 21 / 85%);
+  color: var(--ui-fg);
+}
+
+.ui-icon-button:hover {
+  background: var(--ui-raised);
+  border-color: var(--ui-accent);
+}
+
+.ui-icon {
+  display: grid;
+}
+
+.ui-icon > svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Modal */
+
+.ui-modal {
+  width: 96vw;
+  height: 94vh;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--ui-line);
+  border-radius: 14px;
+  background: var(--ui-surface);
+  color: var(--ui-fg);
+}
+
+.ui-modal[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.ui-modal::backdrop {
+  background: rgb(0 0 0 / 70%);
+}
+
+.ui-modal-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 8px 8px 16px;
+  border-bottom: 1px solid var(--ui-line);
+}
+
+.ui-modal-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ui-modal-media {
+  flex: 1;
+  min-height: 0;
+  background: var(--ui-bg);
+}
+
+.ui-modal-media > * {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  object-fit: scale-down;
+}
+
+.ui-modal-media > iframe {
+  background: #fff;
+}
+
+/* The server stops once the answers are sent, so nothing more can load. */
+.ui-sent :is(.ui-shot-zoom, .ui-shot-corner) {
+  display: none;
 }
 
 /* Questions */
@@ -377,13 +537,25 @@ video {
   box-shadow: 0 0 0 3px rgb(255 122 122 / 12%);
 }
 
-/* Options side by side, for picking between mockups or visual variants. */
+/* Options, short fields and neighboring figures sit side by side. The kit wraps them in these
+   grids and sets --ui-columns from the width; see fitColumns in kit.js. */
 
-.ui-choices {
+.ui-choices,
+.ui-fields,
+.ui-shots {
   display: grid;
   gap: 12px;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  grid-template-columns: repeat(var(--ui-columns, 1), minmax(0, 1fr));
   margin: 10px 0;
+}
+
+.ui-fields > .ui-field,
+.ui-shots > .ui-shot {
+  margin: 0;
+}
+
+.ui-shots {
+  align-items: start;
 }
 
 .ui-card {
@@ -391,6 +563,7 @@ video {
   grid-template-columns: auto 1fr;
   column-gap: 10px;
   align-items: start;
+  align-content: start;
   padding: 11px 13px;
   margin: 8px 0;
   border: 1px solid var(--ui-line);
@@ -421,19 +594,23 @@ video {
   grid-column: 2;
 }
 
-/* A preview in an option spans the card, above its title. */
+/* A preview in an option spans the card, below its text wherever the markup
+   has it, so titles line up across options of different heights. */
 .ui-card > .ui-shot,
-.ui-card > img,
-.ui-card > svg {
+.ui-card > pre {
   grid-column: 1 / -1;
-  grid-row: 1;
-  margin: 0 0 10px;
+  order: 1;
+  margin: 10px 0 0;
 }
 
 .ui-card > span,
 .ui-card > small {
   color: var(--ui-muted);
   font-size: 0.92em;
+}
+
+.ui-card > pre {
+  min-width: 0;
 }
 
 .ui-choices > .ui-card {
@@ -452,8 +629,23 @@ video {
   vertical-align: middle;
 }
 
-.ui-other-text {
-  margin-top: 8px;
+/* One slim row under the options. */
+.ui-card.ui-other {
+  grid-template-columns: auto auto 1fr;
+  align-items: center;
+  margin: 12px 0 0;
+  padding-block: 7px;
+}
+
+.ui-other > input[type="radio"],
+.ui-other > input[type="checkbox"] {
+  margin: 0;
+}
+
+.ui-other > .ui-other-text {
+  grid-column: 3;
+  margin: 0;
+  padding-block: 6px;
 }
 
 input[type="text"],
@@ -515,6 +707,7 @@ input[type="range"] {
 label.ui-field {
   display: block;
   margin: 10px 0;
+  max-width: 640px;
 }
 
 label.ui-field > span:first-child {
@@ -551,6 +744,7 @@ button:disabled {
 .ui-rank {
   list-style: none;
   padding: 0;
+  max-width: 640px;
   counter-reset: rank;
 }
 

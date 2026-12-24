@@ -1,56 +1,74 @@
 <h1>Settings redesign</h1>
-<p>Three decisions. My recommendations are selected.</p>
+<p>Four decisions. My recommendations are selected.</p>
 
 <!-- Picking between mockups: each option carries its own preview, so the
-     picture can't be mistaken for another question's. -->
-<fieldset class="ui-q">
+     picture can't be mistaken for another question's. The kit puts the
+     options side by side. -->
+<fieldset data-other>
   <legend>1. Which settings layout?</legend>
-  <p class="ui-help">Both keep search; they differ in how groups show.</p>
-  <div class="ui-choices">
-    <label class="ui-card" data-recommended>
-      <input type="radio" name="layout" value="tabs" required checked>
-      <figure class="ui-shot"><img src="layout-tabs.svg" alt="Tabs layout"></figure>
-      <b>Tabs</b><span>One page per group.</span>
-    </label>
-    <label class="ui-card">
-      <input type="radio" name="layout" value="list">
-      <figure class="ui-shot"><img src="layout-list.svg" alt="List layout"></figure>
-      <b>One long list</b><span>Search on top.</span>
-    </label>
-  </div>
+  <p>Both keep search; they differ in how groups show.</p>
+  <label data-recommended>
+    <input type="radio" name="layout" value="tabs" required checked>
+    <b>Tabs</b><span>One page per group.</span>
+    <figure><img src="layout-tabs.svg" alt="Tabs layout"></figure>
+  </label>
+  <label>
+    <input type="radio" name="layout" value="list">
+    <b>One long list</b><span>Search on top.</span>
+    <figure><img src="layout-list.svg" alt="List layout"></figure>
+  </label>
 </fieldset>
 
-<!-- One mockup shared by a few questions: a section holds them together. -->
-<section class="ui-section">
-  <h2>Header</h2>
-  <p>Both questions here are about this mockup.</p>
-  <figure class="ui-shot">
-    <iframe src="mockup-a.html" style="height: 220px" title="Mockup A"></iframe>
+<!-- Full pages as options: each is an HTML file of its own. The kit renders
+     it at the width it needs, shrinks it to fit, and opens it in a modal on
+     click. -->
+<fieldset data-other>
+  <legend>2. Keep the dark header?</legend>
+  <label data-recommended>
+    <input type="radio" name="header" value="dark" checked>
+    <b>Dark</b><span>Matches the app shell.</span>
+    <figure>
+      <iframe src="mockup-a.html" title="Dark header"></iframe>
+    </figure>
+  </label>
+  <label>
+    <input type="radio" name="header" value="light">
+    <b>Light</b><span>Blends with the page.</span>
+    <figure>
+      <iframe src="mockup-b.html" title="Light header"></iframe>
+    </figure>
+  </label>
+</fieldset>
+
+<!-- One mockup shared by a few questions: a section holds them together, and
+     the kit keeps the mockup in view next to them. -->
+<section>
+  <h2>What the header shows</h2>
+  <figure>
+    <iframe src="mockup-a.html" title="Mockup A"></iframe>
     <figcaption>Mockup A, header and profile</figcaption>
   </figure>
 
-  <fieldset class="ui-q" data-other>
-    <legend>2. Keep the dark header?</legend>
-    <label class="ui-card" data-recommended>
-      <input type="radio" name="header" value="dark" checked>
-      <b>Dark</b><span>Matches the app shell.</span>
-    </label>
-    <label class="ui-card">
-      <input type="radio" name="header" value="light">
-      <b>Light</b><span>Blends with the page.</span>
-    </label>
-  </fieldset>
-
-  <fieldset class="ui-q">
-    <legend>3. Rank what the header shows</legend>
-    <!-- A big mockup stays out of the page: link it instead. -->
-    <p class="ui-help">
-      Full-size version: <a href="mockup-a.html" target="_blank">open mockup A ↗</a>
-    </p>
-    <ol class="ui-rank" data-name="header-order">
+  <fieldset>
+    <legend>3. Rank the items</legend>
+    <!-- Links to the page's files open in the modal too. -->
+    <p>Compare it with the <a href="mockup-b.html">light version</a>.</p>
+    <ol data-name="header-order">
       <li data-value="logo">Logo</li>
       <li data-value="search">Search</li>
       <li data-value="avatar">Avatar</li>
     </ol>
+  </fieldset>
+
+  <fieldset>
+    <legend>4. Does it stay on top while scrolling?</legend>
+    <label data-recommended>
+      <input type="radio" name="sticky" value="yes" checked>
+      <b>Yes</b><span>Search is always one click away.</span>
+    </label>
+    <label>
+      <input type="radio" name="sticky" value="no">
+      <b>No</b><span>More room for the settings.</span>
+    </label>
   </fieldset>
 </section>

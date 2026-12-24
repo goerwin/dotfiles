@@ -1,41 +1,42 @@
 <h1>Storage for the sync service</h1>
 <p>Five decisions block the schema. My recommendations are selected.</p>
 
-<!-- One choice, as cards. data-other adds an "Other" card with a text box. -->
-<fieldset class="ui-q" data-other>
+<!-- Plain tags, no layout: the kit styles them and puts options side by side.
+     One choice; data-other adds an "Other" row with a text box. -->
+<fieldset data-other>
   <legend>1. Which database?</legend>
-  <p class="ui-help">We need joins across users and devices.</p>
-  <label class="ui-card" data-recommended>
+  <p>We need joins across users and devices.</p>
+  <label data-recommended>
     <input type="radio" name="db" value="postgres" required checked>
     <b>Postgres</b><span>Managed, joins, JSON columns.</span>
   </label>
-  <label class="ui-card">
+  <label>
     <input type="radio" name="db" value="sqlite">
     <b>SQLite</b><span>One file, no server, single writer.</span>
   </label>
 </fieldset>
 
 <!-- Several choices: checkboxes sharing a name give an array. -->
-<fieldset class="ui-q">
+<fieldset>
   <legend>2. Which features ship first?</legend>
-  <label class="ui-card">
+  <label>
     <input type="checkbox" name="features" value="auth" checked>
     <b>Sign-in</b><span>Email links and passkeys.</span>
   </label>
-  <label class="ui-card">
+  <label>
     <input type="checkbox" name="features" value="search">
     <b>Search</b><span>Full text across notes.</span>
   </label>
-  <label class="ui-card">
+  <label>
     <input type="checkbox" name="features" value="export">
     <b>Export</b><span>Markdown and JSON.</span>
   </label>
 </fieldset>
 
 <!-- Ranking: gives the data-values in the user's order. -->
-<fieldset class="ui-q">
+<fieldset>
   <legend>3. Rank what matters most</legend>
-  <ol class="ui-rank" data-name="priority">
+  <ol data-name="priority">
     <li data-value="speed">Speed</li>
     <li data-value="cost">Cost</li>
     <li data-value="ops">Low maintenance</li>
@@ -43,37 +44,37 @@
 </fieldset>
 
 <!-- Numbers: a range shows its value, data-unit adds a unit. -->
-<fieldset class="ui-q">
+<fieldset>
   <legend>4. Limits</legend>
-  <label class="ui-field">
+  <label>
     <span>Sync interval</span>
     <input type="range" name="interval" min="5" max="60" step="5" value="15" data-unit=" min">
   </label>
-  <label class="ui-field">
+  <label>
     <span>Devices per user</span>
     <input type="number" name="devices" min="1" value="5">
   </label>
 </fieldset>
 
 <!-- Free input: text, textarea, select, and a lone checkbox (true/false). -->
-<fieldset class="ui-q">
+<fieldset>
   <legend>5. Details</legend>
-  <label class="ui-field">
+  <label>
     <span>Service name</span>
     <input type="text" name="service" placeholder="sync-api" required>
   </label>
-  <label class="ui-field">
+  <label>
     <span>Region</span>
     <select name="region">
       <option value="us-east">US East</option>
       <option value="eu-west">EU West</option>
     </select>
   </label>
-  <label class="ui-field">
+  <label>
     <span>Notes for the migration</span>
     <textarea name="notes"></textarea>
   </label>
-  <label class="ui-card">
+  <label>
     <input type="checkbox" name="backfill">
     <b>Backfill old data</b><span>Copies the last 90 days on first run.</span>
   </label>

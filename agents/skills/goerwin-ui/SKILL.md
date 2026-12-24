@@ -42,6 +42,11 @@ node <this skill's folder>/scripts/ui.ts wait 20261219-143005-a1b2
 5. **Use the answers** like a chat reply from the user. If they answer in
    the chat instead, use that and stop waiting.
 
+**Changing an open page:** edit its files. The open tab reloads by itself
+and keeps what the user already filled in, so don't run `open` again. Use
+this when the user asks for a change in the chat while the page is open,
+then run `wait` again.
+
 To ask again on a page that was sent (the user forgot something, or you
 want to check an answer), edit its `index.html` if needed, then run
 `open <id>` again and `wait`. It opens as new; the earlier answers are kept
@@ -68,7 +73,7 @@ Each named field gives one entry:
 - Checkbox group: an array of the checked values. A lone checkbox: `true` or `false`.
 - Number and range: a number, or `null` when empty.
 - Text, textarea, select: the string. Multiple select: an array.
-- `.ui-rank` list: its `data-value`s in the user's order.
+- Ranking: its `data-value`s in the user's order.
 
 ## Pages
 
@@ -83,61 +88,63 @@ markup:
 - [report.html](references/report.html): a page with nothing to answer
   (`--view`): stats, a chart, notes, a table.
 
-Dark mode only. Start from the kit's classes and colors, then go as far as
-the content needs: your own `<style>` and `<script>`, more files, links to
-other pages. The kit only needs named fields (or `.ui-rank`) to collect
-answers.
+Write plain HTML and say what each thing is; the kit decides how it looks
+and where it goes. It puts options side by side, sizes mockups to fit, and
+adapts to the window and to phones. **Don't write layout**: no grids,
+columns, widths, or heights for the components below.
 
 - **Keep each question whole.** Everything a question needs (its mockups,
-  screenshots, tables, code) goes inside its `fieldset.ui-q`, between the
-  legend and the options. Never put the visuals at the top and the
-  questions below: the user can't tell which picture belongs to which
-  question. Material shared by a few questions goes in a `section.ui-section`
-  with them.
+  screenshots, tables, code) goes inside its `fieldset`. Never put the
+  visuals at the top and the questions below: the user can't tell which
+  picture belongs to which question. Material shared by a few questions goes
+  in a `section` with them.
 - **Ask everything at once.** Put all the questions you can ask now on one
   page (for a grilling round, the whole frontier), numbered when there are
   several.
 - **Recommend on the page.** Preselect your recommendation and badge it,
   not only in the chat.
+- **Keep options short**, a line or two each, so they're easy to compare.
+  When they differ in more than 3 ways, add a table.
 
 ### Components
 
-- `fieldset.ui-q`: one question, with a `legend` and an optional
-  `p.ui-help`. `data-other` adds an "Other" option with a text box.
-- `label.ui-card`: an option, with a radio or checkbox, a `<b>` title, and a
-  `<span>` description. `data-recommended` adds a "Recommended" badge;
-  `checked` preselects it.
-- `div.ui-choices`: option cards side by side. A preview in a card
-  (`figure.ui-shot`, `img`, or `svg`) spans it, above the title.
-- `figure.ui-shot`: a framed `img`, inline `svg`, `video`, or `iframe`
-  (420px tall; set `style="height: …"`), with an optional `figcaption`. The
-  kit adds an "Open ↗" link to see it full size in a new tab; `data-open`
-  on the figure sets its URL (needed for inline SVG).
-- `section.ui-section`: an `h2`, shared material, and its questions, held
-  together by a rail on the left.
-- `ol.ui-rank[data-name]` with `li[data-value]`: a ranking; the kit adds
-  up/down buttons.
-- `label.ui-field`: `<span>Label</span>` and an input, textarea, or select.
-  `required` works on every field. A range shows its value; `data-unit`
-  adds a unit.
-- To show: `.ui-grid` of `.ui-stat` (`<b>42</b><span>label</span>`),
-  `.ui-cols` for side by side, `.ui-box`, notes `.ui-note` `.ui-good`
-  `.ui-warn` `.ui-bad`, `.ui-tag`, tables (`td.num` for numbers),
-  `<details>`, and `<pre><code>`. Wrap the page in `<div class="ui-wide">`
-  for wide tables or big mockups.
-- Colors: `var(--ui-fg)`, `--ui-muted`, `--ui-line`, `--ui-surface`,
-  `--ui-accent`, `--ui-good`, `--ui-warn`, `--ui-bad`, and chart series
-  `--ui-c1` to `--ui-c6`, in that order. Draw charts as inline SVG.
+To ask:
+
+- `<fieldset>`: one question. A `<legend>`, then an optional `<p>` that
+  explains it. `data-other` adds an "Other" row with a text box.
+- `<label>` with a radio or checkbox: an option. `<b>` is its title and
+  `<span>` its description; a `<figure>` or `<pre>` in it is its preview.
+  `data-recommended` adds a badge; `checked` preselects it.
+- `<label>` with any other input, a textarea, or a select: a field, with its
+  name in a `<span>`. `required` works on every field. A range shows its
+  value; `data-unit` adds a unit.
+- `<ol data-name="…">` with `<li data-value="…">`: a ranking.
+- `<section>`: an `<h2>`, shared material, and the questions about it.
+
+To show:
+
+- `<figure>`: an `img`, `iframe` (an HTML mockup), `video`, or inline `svg`,
+  with an optional `<figcaption>`. A click opens it large in a modal.
+- `<table>` (`class="num"` on number cells), `<details>`, `<pre><code>`.
+- `<div class="ui-stat"><b>42</b><span>label</span></div>`: a number.
+- `<div class="ui-box">`: a box of content. Boxes, stats, and figures next to
+  each other sit side by side.
+- Notes: `ui-note`, `ui-good`, `ui-warn`, `ui-bad`. A small tag: `ui-tag`.
+- Charts: inline SVG, with the series colors `var(--ui-c1)` to `--ui-c6` in
+  that order. Other colors: `--ui-fg`, `--ui-muted`, `--ui-line`,
+  `--ui-surface`, `--ui-accent`, `--ui-good`, `--ui-warn`, `--ui-bad`. The
+  page is always dark.
+
+For something these don't cover, write your own `<style>` and `<script>`.
+The kit leaves a tag alone when it has a class of yours, and still collects
+its named fields.
 
 ### Files and links
 
 Everything in the page's folder is served next to the page, so link files by
 relative path: `<img src="shot.png">`, `<iframe src="mockup-a.html">`,
-`<a href="mockup-a.html" target="_blank">`. Other HTML files are served as
-they are, without the kit, so a mockup can be a full page of its own.
-Dotfiles aren't served.
+`<a href="mockup-a.html">`. Other HTML files are served as they are, without
+the kit, so a mockup can be a full page of its own. Dotfiles aren't served.
 
-When a page has many or large mockups, keep the questions tight: put each
-mockup in its own HTML file and link it from its question (a thumbnail with
-"Open ↗", or a link) instead of stacking them all on the page. External
-links and images work too but need a network, so prefer local files.
+Links to these files open in the modal, and links to other sites in a new
+tab. External images need a network, so prefer local files.
