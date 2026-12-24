@@ -1,4 +1,7 @@
 #!/bin/zsh
+# alfred-title: Verify Herdr
+# alfred-subtitle: Check the installed Herdr App mods and look for errors in the open app
+
 # Checks the installed Herdr App mods: the repo's and the generated *-guarded
 # ones. Then looks for errors in the open app. Takes a few seconds per mod.
 
@@ -9,7 +12,7 @@ cd "${0:A:h:h}" || exit 1
 modsDir="${HERDR_APP_HOME:-$HOME/.config/herdr-app}/mods"
 failed=0
 
-print -r -- "◆ Herdr App Checker"
+print -r -- "◆ Herdr Verifier"
 
 if ! command -v herdr-app &>/dev/null; then
   print -r -- "  ❌ Herdr App isn't installed"

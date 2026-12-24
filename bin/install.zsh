@@ -2,6 +2,7 @@
 # alfred-title: Install dotfiles
 # alfred-subtitle: Pull, then install · Tab → --no-update: install local changes
 # alfred-args: --no-update: skip git pull and install the local checkout as is
+# alfred-priority: 10
 
 set -euo pipefail
 

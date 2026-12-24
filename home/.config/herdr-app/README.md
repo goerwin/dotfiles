@@ -54,5 +54,5 @@ In the Agents sidebar, open the sort menu next to **Agents** and choose
 
 ## Validate
 
-After installing, `make check-herdr` checks every mod and looks for errors in the
+After installing, `make verify-herdr` checks every mod and looks for errors in the
 open app.

@@ -5,7 +5,7 @@ HS2_APP := /Applications/Hammerspoon 2.app
 UPDATE_FLAG := $(if $(NO_UPDATE),--no-update)
 FORCE_FLAG := $(if $(FORCE),--force)
 
-.PHONY: ci lint fix test test-skills-unit test-skills test-skills-codex build-skills install-skills install check-herdr install-apps save-brew install-brew install-brew-force
+.PHONY: ci lint fix test test-skills-unit test-skills test-skills-codex build-skills install-skills install verify-herdr install-apps backup-brewfile install-brew
 
 node_modules: pnpm-lock.yaml
 	pnpm install --frozen-lockfile
@@ -53,20 +53,17 @@ install:
 	zsh bin/install.zsh $(UPDATE_FLAG)
 
 # Not in make test: it needs Herdr App, which CI doesn't have.
-check-herdr:
-	@./bin/check-herdr.zsh
+verify-herdr:
+	@./bin/verify-herdr.zsh
 
 install-apps:
 	@node bin/install-apps.ts $(UPDATE_FLAG) $(FORCE_FLAG) "$(APP)" "$(PLATFORM)"
 
-save-brew:
-	@./bin/save-brew.zsh
+backup-brewfile:
+	@./bin/backup-brewfile.zsh
 
 install-brew:
 	@./bin/install-brew.zsh
-
-install-brew-force:
-	@./bin/install-brew-force.zsh
 
 install-skills:
 	zsh bin/install-skills.zsh $(UPDATE_FLAG)

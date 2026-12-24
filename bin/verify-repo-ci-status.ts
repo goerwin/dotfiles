@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// alfred-title: Repo CI Status
+// alfred-title: Verify Repo CI Status
 // alfred-subtitle: GitHub Actions status of my repos, failed ones first, then newest
 
 // Shows the last run of each GitHub Actions workflow in REPOS, on the default

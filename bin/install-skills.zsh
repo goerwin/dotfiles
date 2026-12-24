@@ -2,6 +2,7 @@
 # alfred-title: Install Skills
 # alfred-subtitle: Pull, then install agent skills and AGENTS.md
 # alfred-args: --no-update: skip git pull and install the local skills as is
+# alfred-priority: 8
 
 set -euo pipefail
 scriptPath=${0:A}

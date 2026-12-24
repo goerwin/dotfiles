@@ -2,6 +2,7 @@
 // alfred-title: Install Apps
 // alfred-subtitle: Pull and install changed apps · Tab → an app, ios or mac, --no-update and/or --force
 // alfred-args: e.g. mic-muter, financer ios · ios or mac · --no-update · --force · empty = all · help = list apps
+// alfred-priority: 9
 
 // Pulls the app repos in ~/Projects, then installs the apps whose code changed
 // since their last install, up to INSTALL_APPS_JOBS (default 3) apps at once.

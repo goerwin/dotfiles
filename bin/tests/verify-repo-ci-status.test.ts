@@ -13,7 +13,7 @@ import {
   runState,
   type State,
   sortResults,
-} from '../repo-ci-status.ts';
+} from '../verify-repo-ci-status.ts';
 
 const now = Date.parse('2026-12-23T12:00:00Z');
 

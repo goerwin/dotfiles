@@ -119,13 +119,12 @@ error when it's expired or revoked.
 ## Homebrew
 
 ```sh
-make save-brew          # Rewrite home/.Brewfile from installed packages
-make install-brew       # Install or upgrade listed packages
-make install-brew-force # Same, then remove unlisted packages
+make backup-brewfile # Rewrite home/.Brewfile from installed packages
+make install-brew    # Install or upgrade listed packages, ask to remove the rest
 ```
 
 `home/.Brewfile` installs as `~/.Brewfile`, so `brew bundle --global` works
-anywhere. `save-brew` rewrites the file, so edits made by hand are lost.
+anywhere. `backup-brewfile` rewrites the file, so edits made by hand are lost.
 
 ## Development
 
@@ -134,7 +133,7 @@ make lint             # make fix to apply fixes
 make test             # Script and mod tests, and a skills build
 make ci               # Both of the above, as CI does
 make build-skills     # Preview built skills and AGENTS.md in build/
-make check-herdr      # Check the installed Herdr App mods
+make verify-herdr     # Check the installed Herdr App mods
 make test-skills-unit # The skills e2e harness's own tests (macOS, free)
 make test-skills      # Run the skills end to end with agents (costs tokens)
 ```
