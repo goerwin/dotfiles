@@ -10,7 +10,8 @@ cd "${scriptPath:h:h}" || exit 1
 
 # Pulls, then reruns the updated installer, which skips this.
 if [[ -z "${DOTFILES_PULLED:-}" ]]; then
-  echo "⬇️  Pulling latest dotfiles"
+  echo "◆ Dotfiles Installer"
+  echo "\n⬇️  Pulling latest dotfiles"
   git pull --ff-only
   DOTFILES_PULLED=1 exec zsh "$scriptPath"
 fi
@@ -52,8 +53,6 @@ mergedConfigs=(
   editors/settings.json
   editors/keybindings.json
 )
-
-echo "◆ Dotfiles Installer"
 
 # The section starts here so clone and generator output lands under it.
 echo "\n📂 Copying dotfiles → $homeDir"

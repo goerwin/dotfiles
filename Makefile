@@ -49,7 +49,7 @@ fix: node_modules
 	$(BIOME) check --write .
 
 install:
-	zsh bin/install.zsh
+	@zsh bin/install.zsh
 
 # Not in make test: it needs Herdr App, which CI doesn't have.
 verify-herdr:
@@ -65,4 +65,4 @@ install-brew:
 	@./bin/install-brew.zsh
 
 install-skills:
-	zsh bin/install-skills.zsh
+	@zsh bin/install-skills.zsh

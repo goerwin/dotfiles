@@ -410,6 +410,8 @@ export function formatResults(
 }
 
 async function main(): Promise<void> {
+  console.log('◆ Repo CI Status Verifier\n');
+
   const isTerminal = process.stdout.isTTY;
   if (isTerminal) process.stdout.write(`Checking ${REPOS.length} repos…`);
   const results = sortResults(

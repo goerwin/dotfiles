@@ -10,7 +10,8 @@ cd "${scriptPath:h:h}" || exit 1
 # Pulls, then reruns the updated installer, which skips this. So does a run from
 # install.zsh, which has already pulled.
 if [[ -z "${DOTFILES_PULLED:-}" ]]; then
-  print -r -- "⬇️  Pulling latest dotfiles"
+  print -r -- "◆ Skills Installer"
+  echo "\n⬇️  Pulling latest dotfiles"
   git pull --ff-only
   DOTFILES_PULLED=1 exec zsh "$scriptPath"
 fi
@@ -19,7 +20,6 @@ skillsInstallHome="${GOERWIN_SKILLS_HOME:-$HOME}"
 # install.zsh runs this as one of its sections, under its own title.
 nested=${DOTFILES_NESTED:-}
 
-[[ -n "$nested" ]] || print -r -- "◆ Skills Installer"
 echo "\n🧠 Installing agent skills"
 
 node lib/build-skills.ts
