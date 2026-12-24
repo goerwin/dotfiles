@@ -1,6 +1,6 @@
 #!/bin/zsh
 # alfred-title: Install Homebrew packages
-# alfred-subtitle: Install or upgrade Brewfile packages · asks before removing unlisted ones
+# alfred-subtitle: Install Brewfile packages · upgrades everything · asks before removing unlisted ones
 
 set -euo pipefail
 
@@ -12,6 +12,10 @@ echo "\n🍺 Installing Brewfile packages"
 brew bundle install --file=home/.Brewfile --upgrade
 install -m 644 home/.Brewfile "$HOME/.Brewfile"
 print -r -- "  ✅ $HOME/.Brewfile"
+
+# brew bundle only upgrades listed packages, not their dependencies.
+echo "\n⬆️  Upgrading everything else"
+HOMEBREW_NO_ASK=1 brew upgrade
 
 echo "\n🧹 Checking for unlisted packages"
 cleanup=(brew bundle cleanup --file=home/.Brewfile --formula --cask --tap --uv)

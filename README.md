@@ -120,7 +120,7 @@ error when it's expired or revoked.
 
 ```sh
 make backup-brewfile # Rewrite home/.Brewfile from installed packages
-make install-brew    # Install or upgrade listed packages, ask to remove the rest
+make install-brew    # Install listed packages, upgrade everything, ask to remove unlisted ones
 ```
 
 `home/.Brewfile` installs as `~/.Brewfile`, so `brew bundle --global` works
