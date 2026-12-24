@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // alfred-title: Install Apps
-// alfred-subtitle: Pull and install changed apps · Tab → an app, ios or mac, --no-update and/or --force
-// alfred-args: e.g. mic-muter, financer ios · ios or mac · --no-update · --force · empty = all · help = list apps
+// alfred-subtitle: Pull and install changed apps · Tab → an app, ios or mac, and/or --force
+// alfred-args: e.g. mic-muter, financer ios · ios or mac · --force · help = list apps
 // alfred-priority: 9
 
 // Pulls the app repos in ~/Projects, then installs the apps whose code changed
@@ -40,7 +40,6 @@ export type Install = {
 };
 
 export type Options = {
-  update: boolean;
   force: boolean;
   help: boolean;
   platform?: Platform;
@@ -165,7 +164,6 @@ export function parseArguments(args: string[]): Options {
   }
   const app = appWords.join(' ') || undefined;
   return {
-    update: !values['no-update'],
     force: values.force ?? false,
     help:
       (values.help ?? false) || (app !== undefined && /^(help|h)$/.test(app)),
@@ -179,7 +177,6 @@ function parseWords(words: string[]) {
     args: words,
     allowPositionals: true,
     options: {
-      'no-update': { type: 'boolean' },
       force: { type: 'boolean' },
       ios: { type: 'boolean' },
       mac: { type: 'boolean' },
@@ -191,10 +188,9 @@ function parseWords(words: string[]) {
 
 export function usage(installs: Install[]): string {
   return [
-    'Usage: install-apps.ts [--no-update] [--force] [app] [ios|mac]',
+    'Usage: install-apps.ts [--force] [app] [ios|mac]',
     `Apps: ${appNames(installs).join(', ')}`,
     'Omit the app to install all. ios or mac installs only that platform.',
-    '--no-update skips pulling the app repos, to install local changes.',
     'Apps already installed from their current commit are skipped; --force reinstalls them.',
     'INSTALL_APPS_JOBS sets how many apps install at once (default 3).',
   ].join('\n');
@@ -440,30 +436,22 @@ async function main(): Promise<void> {
 
   console.log('◆ Apps Installer');
   console.log(dim(`  ${apps.join(', ')}`));
-  const notes = [
-    !options.update && 'Not updating repos',
-    options.force && 'Reinstalling up-to-date apps',
-  ].filter(Boolean);
-  if (notes.length) console.log(dim(`  ${notes.join(' · ')}`));
+  if (options.force) console.log(dim('  Reinstalling up-to-date apps'));
 
   // Pull first: whether an app is up to date depends on the pulled commit, and
   // the preflights only check what the apps left to install need.
-  if (options.update) {
-    const pulls: Step[] = apps.map((app) => ({
-      group: app,
-      name: app,
-      label: 'Updated',
-      run: ({ spawn }) =>
-        spawn(['git', '-C', join(projects, app), 'pull', '--ff-only']),
-    }));
-    const pulled = await section('⬇️  Updating repositories', pulls, {
-      maxJobs: pulls.length,
-      compact: true,
-    });
-    if (!pulled) {
-      return;
-    }
-  }
+  const pulls: Step[] = apps.map((app) => ({
+    group: app,
+    name: app,
+    label: 'Updated',
+    run: ({ spawn }) =>
+      spawn(['git', '-C', join(projects, app), 'pull', '--ff-only']),
+  }));
+  const pulled = await section('⬇️  Updating repositories', pulls, {
+    maxJobs: pulls.length,
+    compact: true,
+  });
+  if (!pulled) return;
 
   const stateOptions: StateOptions = {
     stateDir,

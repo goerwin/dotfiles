@@ -1,22 +1,19 @@
 #!/bin/zsh
 # alfred-title: Install Skills
 # alfred-subtitle: Pull, then install agent skills and AGENTS.md
-# alfred-args: --no-update: skip git pull and install the local skills as is
 # alfred-priority: 8
 
 set -euo pipefail
 scriptPath=${0:A}
 cd "${scriptPath:h:h}" || exit 1
 
-# Pulls, then reruns the updated installer with --no-update.
-case "${1:-}" in
-  --no-update) ;;
-  "")
-    print -r -- "⬇️  Pulling latest dotfiles"
-    git pull --ff-only
-    exec zsh "$scriptPath" --no-update ;;
-  *) print -ru2 -- "Usage: install-skills.zsh [--no-update]"; exit 1 ;;
-esac
+# Pulls, then reruns the updated installer, which skips this. So does a run from
+# install.zsh, which has already pulled.
+if [[ -z "${DOTFILES_PULLED:-}" ]]; then
+  print -r -- "⬇️  Pulling latest dotfiles"
+  git pull --ff-only
+  DOTFILES_PULLED=1 exec zsh "$scriptPath"
+fi
 
 skillsInstallHome="${GOERWIN_SKILLS_HOME:-$HOME}"
 # install.zsh runs this as one of its sections, under its own title.

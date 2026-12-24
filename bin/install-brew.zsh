@@ -6,11 +6,6 @@ set -euo pipefail
 
 cd "${0:A:h:h}" || exit 1
 
-if (( $# )); then
-  print -ru2 -- "install-brew.zsh takes no arguments"
-  exit 1
-fi
-
 print -r -- "◆ Homebrew Installer"
 
 echo "\n🍺 Installing Brewfile packages"

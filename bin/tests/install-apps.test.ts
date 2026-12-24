@@ -26,9 +26,8 @@ const find = (name: string) => {
 };
 
 test('parses flags, the platform and a multi-word app', () => {
-  assert.deepEqual(parseArguments(['--no-update', 'mic muter', 'ios']), {
-    update: false,
-    force: false,
+  assert.deepEqual(parseArguments(['--force', 'mic muter', 'ios']), {
+    force: true,
     help: false,
     platform: 'ios',
     app: 'mic muter',
@@ -37,7 +36,6 @@ test('parses flags, the platform and a multi-word app', () => {
 
 test('parses everything passed as one string, in any case', () => {
   assert.deepEqual(parseArguments(['Financer --FORCE macOS']), {
-    update: true,
     force: true,
     help: false,
     platform: 'mac',
@@ -47,7 +45,6 @@ test('parses everything passed as one string, in any case', () => {
 
 test('ignores the empty arguments the Makefile passes', () => {
   assert.deepEqual(parseArguments(['', '']), {
-    update: true,
     force: false,
     help: false,
     platform: undefined,
@@ -69,7 +66,7 @@ test('rejects two platforms and unknown flags', () => {
 });
 
 test('selects every install, or one platform', () => {
-  const all = { update: true, force: false, help: false };
+  const all = { force: false, help: false };
   assert.equal(selectInstalls(installs, all).length, installs.length);
   assert.deepEqual(
     names(selectInstalls(installs, { ...all, platform: 'ios' })),
@@ -78,7 +75,7 @@ test('selects every install, or one platform', () => {
 });
 
 test('selects one app by name, with optional dashes and spaces', () => {
-  const options = { update: true, force: false, help: false };
+  const options = { force: false, help: false };
   assert.deepEqual(
     names(selectInstalls(installs, { ...options, app: 'mic muter' })),
     ['Mic Muter'],

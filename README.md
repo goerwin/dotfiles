@@ -12,8 +12,8 @@ make install-apps APP=mic-muter             # Local apps; omit APP for all
 make install-apps APP=financer PLATFORM=ios # Only that platform (ios or mac)
 ```
 
-These run `git pull --ff-only` first. Add `NO_UPDATE=1` to install the local
-checkout as is (`--no-update` when running a `bin/` script directly).
+These run `git pull --ff-only` first and stop if it fails. Uncommitted changes
+are installed too.
 
 `install-apps` skips an app when its clean repo is still on the commit it was
 last installed from, and the iOS app's profile isn't near expiry. Add
