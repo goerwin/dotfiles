@@ -146,7 +146,8 @@ export default {
   async run(t) {
     const { sandbox } = t;
 
-    // 1. Define the task from the main checkout: a new branch and worktree.
+    // 1. Define the task from the main checkout: a new branch, in the main
+    // checkout or in its own worktree.
     await t.step('create-task', {
       cwd: sandbox.repo,
       skill: 'goerwin-create-task',
@@ -154,12 +155,13 @@ export default {
       answer: answerWith(yes),
       allow: { worktree: true, taskFiles: true },
     });
-    const tree = worktrees(sandbox).find((w) => w.path !== sandbox.repo);
-    if (
-      !t.check('creates a worktree on a new branch', tree?.branch) ||
-      !tree?.branch
-    ) {
-      throw new Error('no worktree, so the later steps have nothing to run in');
+    const tree = worktrees(sandbox).find(
+      (w) => w.branch && w.branch !== 'main',
+    );
+    if (!t.check('creates a new branch', tree?.branch) || !tree?.branch) {
+      throw new Error(
+        'no new branch, so the later steps have nothing to run in',
+      );
     }
     const cwd = tree.path;
     const taskDir = join(sandbox.taskRoot, 'branches', tree.branch);

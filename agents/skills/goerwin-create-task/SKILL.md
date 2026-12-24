@@ -1,6 +1,6 @@
 ---
 name: goerwin-create-task
-description: Define a task with the user until it's clear enough to build, then save it in its task folder in ~/.goerwin, on a new branch and worktree made with worktrunk or on the current branch when it already has work. Given a PR URL, set up a worktree to review that PR instead. Never writes code. Use only when explicitly invoked.
+description: Define a task with the user until it's clear enough to build, then save it in its task folder in ~/.goerwin, on a new branch, or on the current one when it already has work. Given a PR URL, check out that PR to review it instead. Never writes code. Use only when explicitly invoked.
 argument-hint: "[what to do | PR URL]"
 disable-model-invocation: true
 ---
@@ -9,16 +9,15 @@ disable-model-invocation: true
 
 Turn a request into a task saved in `TASK/task.md`. The request is whatever
 the user gives: a description, pasted notes, a ticket, files. With a PR URL,
-follow [PR](#pr) instead. Never write code. Creating worktrees requires
-worktrunk (`wt`); stop when it's missing.
+follow [PR](#pr) instead. Never write code.
 
-Where the task goes depends on the current worktree:
+Where the task goes depends on the current branch:
 
 - Its [task folder](#task-folder) has a `task.md`: refine that task in place.
 - It's on a branch other than the default one, with commits since the
   [base](#base) or uncommitted changes: define the task for this branch and
   save it here.
-- Otherwise: save it on a new branch and worktree.
+- Otherwise: save it on a new branch.
 
 ## Define
 
@@ -77,9 +76,8 @@ round. Stop when nothing blocking is left.
 
 ## Save
 
-1. For a new branch, create it and its worktree:
-   `wt switch --create BRANCH --no-cd`, and find its path with
-   `wt list --minimal`. Otherwise use the current worktree.
+1. For a new branch, create it from the default branch. Whether it gets its
+   own worktree, and how, is up to you.
 2. Create that branch's [task folder](#task-folder), write `TASK/task.md`,
    and create `TASK/reviews/`. When the folder already holds a task but the
    branch has no commits since the [base](#base), it's left from an earlier
@@ -91,20 +89,20 @@ round. Stop when nothing blocking is left.
 
 ## PR
 
-Set up a worktree to review someone else's PR:
+Check out someone else's PR to review it:
 
 1. `gh pr view URL --json number,url,title,body`. The PR must belong to this
    repository (`gh repo view`).
 2. Stop and flag it when the description doesn't say what the PR does and
    why.
-3. `wt switch pr:NUMBER --no-cd`, then find its path with `wt list --minimal`.
+3. Check out the PR's branch, here or in its own worktree.
 4. Create the PR's [task folder](#task-folder), write `TASK/task.md` with
    only the PR link, and create `TASK/reviews/`. The description stays the
    task; never copy it.
 
-End with the worktree path, and tell the user to start a new agent session
-there for the next steps. Suggest the [next step](#next-step): implement the
-task, or review the PR.
+End with the path where the branch is checked out, and tell the user to start
+a new agent session there for the next steps. Suggest the
+[next step](#next-step): implement the task, or review the PR.
 
 [Include: task-folder.md](../shared/task-folder.md)
 

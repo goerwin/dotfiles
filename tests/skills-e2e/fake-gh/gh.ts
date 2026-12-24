@@ -430,6 +430,12 @@ function prCommand([sub, ...rest]: string[]) {
       if (checks.some((c) => c.bucket === 'pending')) throw new GhError('', 8);
       return;
     }
+    case 'checkout': {
+      const { headRefName } = findPr(selector);
+      execFileSync('git', ['fetch', '-q', 'origin', headRefName]);
+      execFileSync('git', ['switch', '-q', headRefName]);
+      return;
+    }
     case 'create': {
       mutation = true;
       const head = opts.get('--head', '-H') ?? currentBranch();

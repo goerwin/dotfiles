@@ -3,7 +3,7 @@
 Review the change against its task in one blind pass. Don't read
 `TASK/reviews/`, `TASK/triage.md`, PR comments, or other reviewers' output,
 and don't change the code, the task, or GitHub. The only thing you write is
-your review file. You are the only reviewer; never start other agents.
+your review file.
 
 1. Read the repository's `AGENTS.md`, `.github/copilot-instructions.md`,
    `.github/instructions/*`, and any docs they point to. When that guidance

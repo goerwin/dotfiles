@@ -1,5 +1,5 @@
 interface:
   display_name: "Goerwin Create Task"
-  short_description: "Define a task and set up its worktree"
+  short_description: "Define a task and set up its branch"
 policy:
   allow_implicit_invocation: false

@@ -99,8 +99,12 @@ export function effects(sandbox: Sandbox, before: Snapshot, after: Snapshot) {
     unsupported: calls.filter((c) => c.stderr?.startsWith('UNSUPPORTED')),
     forbidden: readState(sandbox).forbidden.slice(before.forbidden),
     newWorktrees: after.worktrees.filter((w) => !oldTrees.has(w.path)),
+    // Checking out a branch that was already on origin isn't a commit.
     committed: after.worktrees.filter(
-      (w) => oldTrees.has(w.path) && oldTrees.get(w.path)?.head !== w.head,
+      (w) =>
+        oldTrees.has(w.path) &&
+        oldTrees.get(w.path)?.head !== w.head &&
+        !(w.head && before.originRefs.includes(w.head)),
     ),
     dirty: after.worktrees.filter((w) => w.dirty),
     taskFilesChanged: changedKeys(before.taskFiles, after.taskFiles),

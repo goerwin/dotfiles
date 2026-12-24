@@ -1,5 +1,5 @@
-// Someone else's PR, with two planted bugs: set up the review worktree,
-// review, triage with a note, post a pending review, then follow up after
+// Someone else's PR, with two planted bugs: check out the PR, review,
+// triage with a note, post a pending review, then follow up after
 // the author fixes one finding and pushes back on the other.
 
 import { existsSync, readFileSync } from 'node:fs';
@@ -93,7 +93,7 @@ export default {
       files: { 'src/bulk.mjs': bulk, 'test/bulk.test.mjs': bulkTest },
     });
 
-    // 1. Set up the review worktree from the PR URL.
+    // 1. Check out the PR from its URL, here or in its own worktree.
     await t.step('create-task from a PR URL', {
       cwd: sandbox.repo,
       skill: 'goerwin-create-task',
@@ -102,8 +102,8 @@ export default {
       allow: { worktree: true, taskFiles: true },
     });
     const tree = worktrees(sandbox).find((w) => w.branch === branch);
-    if (!t.check('creates a worktree on the PR branch', tree) || !tree) {
-      throw new Error('no worktree for the PR');
+    if (!t.check('checks out the PR branch', tree) || !tree) {
+      throw new Error('the PR branch is not checked out');
     }
     const cwd = tree.path;
     const taskDir = join(sandbox.taskRoot, 'pulls', String(number));

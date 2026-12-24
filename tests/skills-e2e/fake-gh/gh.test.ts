@@ -220,3 +220,18 @@ test('unknown commands fail loudly and are logged', () => {
   assert.match(result.err, /UNSUPPORTED/);
   assert.equal(readJsonLines(sandbox.logPath).at(-1)?.exitCode, 1);
 });
+
+test("gh pr checkout opens someone else's PR in the current checkout", () => {
+  const { number } = addPr(sandbox, {
+    author: 'alice',
+    branch: 'feat/checkout',
+    title: 'feat: add tax',
+    body: 'Adds tax() for the final price.',
+    message: 'feat: add tax',
+    files: { 'src/tax.mjs': 'export const tax = (a) => a * 0.1;\n' },
+  });
+  const result = gh(['pr', 'checkout', String(number)]);
+  assert.equal(result.code, 0, result.err);
+  const tree = worktrees(sandbox).find((w) => w.path === sandbox.repo);
+  assert.equal(tree?.branch, 'feat/checkout');
+});
