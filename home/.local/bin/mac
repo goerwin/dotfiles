@@ -113,19 +113,23 @@ case "${1:-}" in
     awk -v b="$current" 'BEGIN {exit !(b > 0)}' && echo "$current" >"$saved_brightness"
     brightness 0
     echo "screen off"
+    status
     ;;
   on)
     caffeinate -u -t 1 # wakes the display if it went to sleep
     brightness "$(cat "$saved_brightness" 2>/dev/null || echo 0.5)"
     echo "screen on"
+    status
     ;;
   coffee)
     awake_on
     echo "☕ on: won't sleep (screen can still turn off)"
+    status
     ;;
   decaf)
     awake_off
     echo "☕ off: normal sleep rules"
+    status
     ;;
   sleep)
     awake_off # so a forgotten session doesn't keep it awake after waking
