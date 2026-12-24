@@ -6,13 +6,17 @@ import {
   age,
   checkRepo,
   counts,
-  formatRepo,
+  duration,
+  formatResults,
   ghError,
+  type Job,
   type RepoResult,
   type Run,
   runState,
   type State,
   sortResults,
+  type WorkflowResult,
+  workedMs,
 } from '../verify-repo-ci-status.ts';
 
 const now = Date.parse('2026-12-23T12:00:00Z');
@@ -27,6 +31,15 @@ const makeRun = (run: Partial<Run> = {}): Run => ({
   run_started_at: '2026-12-23T10:00:00Z',
   html_url: 'https://github.com/runs/1',
   ...run,
+});
+
+// A job that worked between two minutes of the same hour.
+const makeJob = (from: number, to: number, job: Partial<Job> = {}): Job => ({
+  name: 'test',
+  conclusion: 'success',
+  started_at: new Date(now + from * 60_000).toISOString(),
+  completed_at: new Date(now + to * 60_000).toISOString(),
+  ...job,
 });
 
 const workflow = (id: number, name: string, more = {}) => ({
@@ -49,6 +62,9 @@ const repoAnswers = (workflows: unknown[], base = 'repos/goerwin/app') => ({
   [base]: { default_branch: 'main' },
   [`${base}/actions/workflows?per_page=100`]: { workflows },
 });
+
+const jobsPath = (runId: number) =>
+  `repos/goerwin/app/actions/runs/${runId}/jobs?per_page=100`;
 
 const runsPath = (id: number) =>
   `repos/goerwin/app/actions/workflows/${id}/runs?per_page=30`;
@@ -88,11 +104,12 @@ test('uses the last run of each workflow, so an older failure still shows', asyn
           makeRun({ id: 7, head_branch: 'v1.0.0', conclusion: 'failure' }),
         ],
       },
-      'repos/goerwin/app/actions/runs/7/jobs?per_page=100': {
+      [jobsPath(1)]: { jobs: [makeJob(0, 3)] },
+      [jobsPath(7)]: {
         jobs: [
-          { name: 'build', conclusion: 'success' },
-          { name: 'sign', conclusion: 'failure' },
-          { name: 'publish', conclusion: 'cancelled' },
+          makeJob(0, 1, { name: 'build' }),
+          makeJob(1, 2, { name: 'sign', conclusion: 'failure' }),
+          makeJob(2, 2, { name: 'publish', conclusion: 'cancelled' }),
         ],
       },
     }),
@@ -101,12 +118,56 @@ test('uses the last run of each workflow, so an older failure still shows', asyn
   assert.equal(result.error, undefined);
   assert.equal(result.state, 'failed');
   assert.deepEqual(
-    result.workflows.map(({ name, state, jobs }) => ({ name, state, jobs })),
+    result.workflows.map(({ name, state, workedMs, jobs }) => ({
+      name,
+      state,
+      workedMs,
+      jobs,
+    })),
     [
-      { name: 'CI', state: 'passed', jobs: [] },
-      { name: 'Release', state: 'failed', jobs: ['sign failed'] },
+      { name: 'CI', state: 'passed', workedMs: 180_000, jobs: [] },
+      {
+        name: 'Release',
+        state: 'failed',
+        workedMs: 120_000,
+        jobs: ['sign failed'],
+      },
     ],
   );
+});
+
+test('adds up the time when some job was working', () => {
+  assert.equal(workedMs([]), 0);
+  // The two minutes between the jobs were spent waiting for a machine.
+  assert.equal(workedMs([makeJob(3, 4), makeJob(0, 1)]), 120_000);
+  // Jobs that work at the same time count once.
+  assert.equal(
+    workedMs([makeJob(0, 5), makeJob(1, 2), makeJob(4, 6)]),
+    360_000,
+  );
+  assert.equal(
+    workedMs([
+      makeJob(0, 1),
+      makeJob(1, 5, { conclusion: 'skipped' }),
+      makeJob(1, 5, { completed_at: null }),
+      makeJob(3, 2),
+    ]),
+    60_000,
+  );
+});
+
+test("doesn't ask for the jobs of a running workflow", async () => {
+  const result = await checkRepo(
+    fakeApi({
+      ...repoAnswers([workflow(1, 'CI')]),
+      [runsPath(1)]: {
+        workflow_runs: [makeRun({ status: 'in_progress', conclusion: null })],
+      },
+    }),
+    'app',
+  );
+  assert.equal(result.state, 'running');
+  assert.equal(result.workflows[0]?.workedMs, 0);
 });
 
 test('names the cancelled jobs when no job failed', async () => {
@@ -114,9 +175,7 @@ test('names the cancelled jobs when no job failed', async () => {
     fakeApi({
       ...repoAnswers([workflow(1, 'CI')]),
       [runsPath(1)]: { workflow_runs: [makeRun({ conclusion: 'failure' })] },
-      'repos/goerwin/app/actions/runs/1/jobs?per_page=100': {
-        jobs: [{ name: 'test', conclusion: 'cancelled' }],
-      },
+      [jobsPath(1)]: { jobs: [makeJob(0, 1, { conclusion: 'cancelled' })] },
     }),
     'app',
   );
@@ -129,7 +188,7 @@ test('reports an invalid workflow file until a later commit fixes it', async () 
       fakeApi({
         ...repoAnswers([workflow(1, 'CI')]),
         [runsPath(1)]: { workflow_runs: [makeRun({ conclusion: 'failure' })] },
-        'repos/goerwin/app/actions/runs/1/jobs?per_page=100': { jobs: [] },
+        [jobsPath(1)]: { jobs: [] },
         'repos/goerwin/app/commits/main': { sha: latestCommit },
       }),
       'app',
@@ -168,6 +227,7 @@ test('asks for the default branch when a full page has only other runs', async (
       ...repoAnswers([workflow(1, 'CI')]),
       [runsPath(1)]: { workflow_runs: pullRequests },
       [`${runsPath(1)}&branch=main`]: { workflow_runs: [makeRun()] },
+      [jobsPath(1)]: { jobs: [] },
     }),
     'app',
   );
@@ -180,6 +240,7 @@ test('names a workflow without a name after its file', async () => {
     fakeApi({
       ...repoAnswers([workflow(1, path, { path })]),
       [runsPath(1)]: { workflow_runs: [makeRun()] },
+      [jobsPath(1)]: { jobs: [] },
     }),
     'app',
   );
@@ -221,6 +282,7 @@ test('sorts failed repos first, then the rest from newest to oldest', () => {
       state,
       startedAt: `2026-12-${day}T10:00:00Z`,
       url: '',
+      workedMs: 0,
       jobs: [],
     })),
   });
@@ -256,54 +318,99 @@ test('shows how long ago a run started', () => {
   assert.equal(age('2026-12-22T12:00:00Z', now), '1d ago');
 });
 
-test('formats passing and broken repos', () => {
-  const ok = {
-    name: 'CI',
-    state: 'passed' as const,
-    startedAt: '2026-12-23T10:00:00Z',
-    url: 'https://ok',
-    jobs: [],
-  };
-  const format = (result: RepoResult) =>
-    stripVTControlCharacters(formatRepo(result, 5, now));
-  assert.equal(
-    format({ repo: 'app', state: 'passed', workflows: [ok] }),
-    '✅ app    CI · 2h ago',
-  );
-  assert.equal(
-    format({
+test('shows how long a workflow worked', () => {
+  assert.equal(duration(400), '0s');
+  assert.equal(duration(59_000), '59s');
+  assert.equal(duration(59_600), '1m00s');
+  assert.equal(duration(185_000), '3m05s');
+  assert.equal(duration(3_900_000), '1h05m');
+});
+
+const ci: WorkflowResult = {
+  name: 'CI',
+  state: 'passed',
+  startedAt: '2026-12-23T10:00:00Z',
+  url: 'https://ci',
+  workedMs: 90_000,
+  jobs: [],
+};
+
+test('formats the repos as a table', () => {
+  const release = { ...ci, name: 'Release', url: 'https://release' };
+  const results: RepoResult[] = [
+    {
+      repo: 'broken',
+      state: 'failed',
+      workflows: [
+        ci,
+        { ...release, state: 'cancelled' },
+        { ...ci, state: 'failed', workedMs: 8_000, jobs: ['sign failed'] },
+      ],
+    },
+    { repo: 'gone', state: 'failed', workflows: [], error: 'offline' },
+    {
       repo: 'app',
       state: 'passed',
       workflows: [
-        { ...ok, name: 'Publish', startedAt: '2026-12-22T10:00:00Z' },
-        ok,
+        { ...release, startedAt: '2026-12-22T10:00:00Z', workedMs: 5_000 },
+        ci,
       ],
-    }),
-    '✅ app    CI · 2h ago, Publish · 1d ago',
+    },
+    { repo: 'new', state: 'none', workflows: [] },
+  ];
+  const format = (links: boolean) =>
+    stripVTControlCharacters(formatResults(results, now, links)).split('\n');
+  const table = [
+    '❌ broken  CI       8s              2h ago',
+    '             sign failed',
+    '           Release  cancelled       2h ago',
+    "❌ gone    couldn't check: offline",
+    '✅ app     CI       1m30s      ███  2h ago',
+    '           Release  5s         █    1d ago',
+    '⚪ new     no runs',
+  ];
+  assert.deepEqual(format(true), table);
+  assert.deepEqual(
+    format(false),
+    table
+      .toSpliced(3, 0, '             https://release')
+      .toSpliced(2, 0, '             https://ci'),
   );
-  assert.equal(
-    format({
-      repo: 'app',
-      state: 'failed',
-      workflows: [
-        ok,
-        {
-          ...ok,
-          name: 'Release',
-          state: 'failed',
-          url: 'https://bad',
-          jobs: ['sign failed'],
-        },
-      ],
-    }),
+});
+
+test('links the names in a terminal only', () => {
+  const format = (repo: string, links: boolean) =>
+    formatResults([{ repo, state: 'passed', workflows: [ci] }], now, links);
+  const link = (text: string, url: string) =>
+    `\x1b]8;;${url}\x1b\\${text}\x1b]8;;\x1b\\`;
+  const own = format('app', true);
+  assert.ok(own.includes(link('app', 'https://github.com/goerwin/app')));
+  assert.ok(own.includes(link('CI', 'https://ci')));
+  assert.ok(
+    format('someone/app', true).includes(
+      link('someone/app', 'https://github.com/someone/app'),
+    ),
+  );
+  assert.ok(!format('app', false).includes('\x1b]8'));
+});
+
+test('shrinks the bars when a workflow takes very long', () => {
+  const lines = formatResults(
     [
-      '❌ app    Release failed · 2h ago',
-      '          sign failed',
-      '          https://bad',
-    ].join('\n'),
-  );
-  assert.equal(
-    format({ repo: 'app', state: 'failed', workflows: [], error: 'offline' }),
-    "❌ app    couldn't check: offline",
+      {
+        repo: 'app',
+        state: 'passed',
+        workflows: [
+          { ...ci, workedMs: 3_600_000 },
+          { ...ci, workedMs: 1_800_000 },
+        ],
+      },
+    ],
+    now,
+    true,
+  ).split('\n');
+  assert.deepEqual(
+    lines.map((line) => line.split('█').length - 1),
+    [20, 10],
   );
 });

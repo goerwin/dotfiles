@@ -3,7 +3,8 @@
 // alfred-subtitle: GitHub Actions status of my repos, failed ones first, then newest
 
 // Shows the last run of each GitHub Actions workflow in REPOS, on the default
-// branch or a version tag, with the failed jobs and a link for broken ones.
+// branch or a version tag, with how long its jobs worked and the failed jobs of
+// broken ones. In a terminal, repo and workflow names are links.
 // Uses gh and its login. Exits with 1 when a workflow failed or a repo
 // couldn't be read.
 
@@ -29,6 +30,10 @@ const REPOS = [
 const REQUEST_TIMEOUT_MS = 20_000;
 const RUNS_PER_PAGE = 30;
 
+// A bar gets one block per this many ms, or more when the longest wouldn't fit.
+const BLOCK_MS = 30_000;
+const MAX_BLOCKS = 20;
+
 // Worst first: a repo takes the worst state of its workflows.
 const STATES = ['failed', 'cancelled', 'running', 'passed', 'none'] as const;
 export type State = (typeof STATES)[number];
@@ -46,13 +51,20 @@ export type Run = {
   html_url: string;
 };
 
-type Job = { name: string; conclusion: string | null };
+export type Job = {
+  name: string;
+  conclusion: string | null;
+  started_at: string | null;
+  completed_at: string | null;
+};
 
 export type WorkflowResult = {
   name: string;
   state: State;
   startedAt: string;
   url: string;
+  // How long its jobs worked; 0 while running.
+  workedMs: number;
   // The jobs that broke the run, such as "ios failed".
   jobs: string[];
 };
@@ -136,11 +148,35 @@ async function lastRun(
   );
 }
 
-// The jobs that broke a run; none when the run failed before starting any.
-async function brokenJobs(api: Api, runPath: string): Promise<string[]> {
+async function runJobs(api: Api, runPath: string): Promise<Job[]> {
   const { jobs } = (await api(`${runPath}/jobs?per_page=100`)) as {
     jobs: Job[];
   };
+  return jobs;
+}
+
+// How long at least one job was working. Leaves out the time spent waiting for
+// a machine, which GitHub includes in a run's total duration.
+export function workedMs(jobs: Job[]): number {
+  const spans = jobs
+    .filter(({ conclusion }) => conclusion !== 'skipped')
+    .map((job) => ({
+      start: Date.parse(job.started_at ?? ''),
+      end: Date.parse(job.completed_at ?? ''),
+    }))
+    .filter(({ start, end }) => end > start)
+    .sort((a, b) => a.start - b.start);
+  let total = 0;
+  let countedUntil = 0;
+  for (const { start, end } of spans) {
+    total += Math.max(0, end - Math.max(start, countedUntil));
+    countedUntil = Math.max(countedUntil, end);
+  }
+  return total;
+}
+
+// The jobs that broke a run; none when the run failed before starting any.
+function brokenJobs(jobs: Job[]): string[] {
   const broken = jobs.filter(
     ({ conclusion }) =>
       conclusion && !['success', 'neutral', 'skipped'].includes(conclusion),
@@ -169,8 +205,12 @@ async function isFixed(
   return sha !== head_sha;
 }
 
+function fullName(repo: string): string {
+  return repo.includes('/') ? repo : `${OWNER}/${repo}`;
+}
+
 export async function checkRepo(api: Api, repo: string): Promise<RepoResult> {
-  const base = `repos/${repo.includes('/') ? repo : `${OWNER}/${repo}`}`;
+  const base = `repos/${fullName(repo)}`;
   try {
     const [{ default_branch: defaultBranch }, { workflows }] =
       (await Promise.all([
@@ -192,13 +232,14 @@ export async function checkRepo(api: Api, repo: string): Promise<RepoResult> {
           );
           if (!last) return [];
           const state = runState(last);
-          let jobs: string[] = [];
-          if (state === 'failed') {
-            jobs = await brokenJobs(api, `${base}/actions/runs/${last.id}`);
-            if (!jobs.length) {
-              if (await isFixed(api, base, defaultBranch, last)) return [];
-              jobs = ['no job started: check the workflow file'];
-            }
+          const ran =
+            state === 'running'
+              ? []
+              : await runJobs(api, `${base}/actions/runs/${last.id}`);
+          let jobs = state === 'failed' ? brokenJobs(ran) : [];
+          if (state === 'failed' && !jobs.length) {
+            if (await isFixed(api, base, defaultBranch, last)) return [];
+            jobs = ['no job started: check the workflow file'];
           }
           return [
             {
@@ -207,6 +248,7 @@ export async function checkRepo(api: Api, repo: string): Promise<RepoResult> {
               state,
               startedAt: last.run_started_at,
               url: last.html_url,
+              workedMs: workedMs(ran),
               jobs,
             },
           ];
@@ -261,61 +303,108 @@ const LOOKS = {
   none: { icon: '⚪', color: 'dim' },
 } as const;
 
-// A repo's row: its workflows, or only the ones that didn't pass, with their
-// broken jobs and links below.
-export function formatRepo(
-  result: RepoResult,
-  width: number,
-  now: number,
-): string {
-  const { repo, state, workflows, error } = result;
-  const dim = (text: string) => styleText('dim', text);
-  const paint = (of: State, text: string) => styleText(LOOKS[of].color, text);
-  const row = (text: string) =>
-    `${LOOKS[state].icon} ${repo.padEnd(width)}  ${text}`;
+export function duration(ms: number): string {
+  const seconds = Math.round(ms / 1000);
+  const pad = (value: number) => String(value).padStart(2, '0');
+  if (seconds < 60) return `${seconds}s`;
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes}m${pad(seconds % 60)}s`;
+  return `${Math.floor(minutes / 60)}h${pad(minutes % 60)}m`;
+}
 
-  if (error) return row(paint('failed', `couldn't check: ${error}`));
-  if (!workflows.length) return row(dim('no runs'));
-  if (state === 'passed') {
-    // Each with its own age, as they may have run on different commits.
-    const passed = workflows
-      .toSorted((a, b) => newestFirst(a.startedAt, b.startedAt))
-      .map(
-        ({ name, startedAt }) => `${name} ${dim(`· ${age(startedAt, now)}`)}`,
-      );
-    return row(passed.join(', '));
-  }
+// Text that opens a URL when clicked. The terminal reads the URL from an escape
+// code (OSC 8) and shows only the text.
+function link(text: string, url: string): string {
+  return `\x1b]8;;${url}\x1b\\${text}\x1b]8;;\x1b\\`;
+}
 
-  // The icon is two columns wide, then a space, and two after the name.
-  const indent = ' '.repeat(width + 5);
-  const problems = workflows
-    .filter((workflow) => workflow.state !== 'passed')
+// All of a repo's workflows, or only the ones that didn't pass.
+function shownWorkflows({ state, workflows }: RepoResult): WorkflowResult[] {
+  return workflows
+    .filter((workflow) => state === 'passed' || workflow.state !== 'passed')
     .sort(
       (a, b) =>
         STATES.indexOf(a.state) - STATES.indexOf(b.state) ||
         newestFirst(a.startedAt, b.startedAt),
-    )
-    .map((workflow) =>
-      [
-        `${workflow.name} ${paint(workflow.state, workflow.state)} ${dim(`· ${age(workflow.startedAt, now)}`)}`,
-        ...(workflow.jobs.length ? [indent + workflow.jobs.join(', ')] : []),
-        indent + dim(workflow.url),
-      ].join('\n'),
     );
-  return row(problems.join(`\n${indent}`));
+}
+
+// How long the workflow worked, or its state when that says more.
+function timeCell({ state, workedMs }: WorkflowResult): string {
+  const finished = state === 'passed' || state === 'failed';
+  return finished && workedMs ? duration(workedMs) : state;
+}
+
+// A table with a line per workflow, and the broken jobs below theirs. Without
+// links, for output that isn't a terminal, broken workflows show their URL.
+export function formatResults(
+  results: RepoResult[],
+  now: number,
+  links: boolean,
+): string {
+  const dim = (text: string) => styleText('dim', text);
+  const linked = (text: string, url: string) =>
+    links ? link(text, url) : text;
+  const widest = (texts: string[]) =>
+    Math.max(0, ...texts.map((text) => text.length));
+
+  const shown = results.flatMap(shownWorkflows);
+  const longestMs = Math.max(
+    0,
+    ...shown.map(({ state, workedMs }) => (state === 'passed' ? workedMs : 0)),
+  );
+  const blockMs = Math.max(BLOCK_MS, longestMs / MAX_BLOCKS);
+  // Only for runs that passed, as the others stop early.
+  const bar = ({ state, workedMs }: WorkflowResult) =>
+    state === 'passed' && workedMs
+      ? '█'.repeat(Math.max(1, Math.round(workedMs / blockMs)))
+      : '';
+
+  const repoWidth = widest(results.map(({ repo }) => repo));
+  const nameWidth = widest(shown.map(({ name }) => name));
+  const timeWidth = widest(shown.map(timeCell));
+  const barWidth = widest(shown.map(bar));
+  // The icon is two columns wide, then a space, and two after the name.
+  const indent = ' '.repeat(repoWidth + 5);
+
+  const formatWorkflow = (workflow: WorkflowResult): string => {
+    const { name, state, startedAt, url, jobs } = workflow;
+    const { color } = LOOKS[state];
+    const line = [
+      linked(name, url) + ' '.repeat(nameWidth - name.length),
+      styleText(color, timeCell(workflow).padEnd(timeWidth)),
+      styleText(color, bar(workflow).padEnd(barWidth)),
+      dim(age(startedAt, now)),
+    ].join('  ');
+    return [
+      line,
+      ...(jobs.length ? [`${indent}  ${dim(jobs.join(', '))}`] : []),
+      ...(state !== 'passed' && !links ? [`${indent}  ${dim(url)}`] : []),
+    ].join('\n');
+  };
+
+  return results
+    .map((result) => {
+      const { repo, state, error } = result;
+      const name = linked(repo, `https://github.com/${fullName(repo)}`);
+      const start = `${LOOKS[state].icon} ${name}${' '.repeat(repoWidth - repo.length)}  `;
+      if (error) return start + styleText('red', `couldn't check: ${error}`);
+      const workflows = shownWorkflows(result);
+      if (!workflows.length) return start + dim('no runs');
+      return start + workflows.map(formatWorkflow).join(`\n${indent}`);
+    })
+    .join('\n');
 }
 
 async function main(): Promise<void> {
-  const progress = process.stdout.isTTY;
-  if (progress) process.stdout.write(`Checking ${REPOS.length} repos…`);
+  const isTerminal = process.stdout.isTTY;
+  if (isTerminal) process.stdout.write(`Checking ${REPOS.length} repos…`);
   const results = sortResults(
     await Promise.all(REPOS.map((repo) => checkRepo(ghApi, repo))),
   );
-  if (progress) process.stdout.write('\r\x1b[K');
+  if (isTerminal) process.stdout.write('\r\x1b[K');
 
-  const width = Math.max(...REPOS.map((repo) => repo.length));
-  const now = Date.now();
-  for (const result of results) console.log(formatRepo(result, width, now));
+  console.log(formatResults(results, Date.now(), isTerminal));
   if (results.some(({ state }) => state === 'failed')) process.exitCode = 1;
 }
 
