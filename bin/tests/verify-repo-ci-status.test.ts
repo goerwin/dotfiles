@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { stripVTControlCharacters } from 'node:util';
+import { stripVTControlCharacters, styleText } from 'node:util';
 import {
   type Api,
   age,
@@ -392,6 +392,33 @@ test('links the names in a terminal only', () => {
     ),
   );
   assert.ok(!format('app', false).includes('\x1b]8'));
+});
+
+test('colors the time by how slow a passed workflow is', () => {
+  // Colors are off when the tests' output isn't a terminal.
+  const { FORCE_COLOR } = process.env;
+  process.env.FORCE_COLOR = '1';
+  try {
+    const colorOf = (state: State, workedMs: number, time: string) => {
+      const row = formatResults(
+        [{ repo: 'app', state, workflows: [{ ...ci, state, workedMs }] }],
+        now,
+        true,
+      );
+      return (['green', 'yellow', 'red', 'dim'] as const).find((color) =>
+        row.includes(styleText(color, time, { validateStream: false })),
+      );
+    };
+    assert.equal(colorOf('passed', 179_000, '2m59s'), 'green');
+    assert.equal(colorOf('passed', 180_000, '3m00s'), 'yellow');
+    assert.equal(colorOf('passed', 299_000, '4m59s'), 'yellow');
+    assert.equal(colorOf('passed', 300_000, '5m00s'), 'red');
+    assert.equal(colorOf('failed', 300_000, '5m00s'), 'dim');
+    assert.equal(colorOf('cancelled', 300_000, 'cancelled'), 'yellow');
+  } finally {
+    if (FORCE_COLOR === undefined) delete process.env.FORCE_COLOR;
+    else process.env.FORCE_COLOR = FORCE_COLOR;
+  }
 });
 
 test('shrinks the bars when a workflow takes very long', () => {

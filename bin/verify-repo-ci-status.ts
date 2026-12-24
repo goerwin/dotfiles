@@ -34,6 +34,10 @@ const RUNS_PER_PAGE = 30;
 const BLOCK_MS = 30_000;
 const MAX_BLOCKS = 20;
 
+// A workflow that passed turns yellow, then red, when its jobs work this long.
+const SLOW_MS = 3 * 60_000;
+const VERY_SLOW_MS = 5 * 60_000;
+
 // Worst first: a repo takes the worst state of its workflows.
 const STATES = ['failed', 'cancelled', 'running', 'passed', 'none'] as const;
 export type State = (typeof STATES)[number];
@@ -335,6 +339,15 @@ function timeCell({ state, workedMs }: WorkflowResult): string {
   return finished && workedMs ? duration(workedMs) : state;
 }
 
+// The color of a workflow's time and bar. A failed run's time is dim: it stopped
+// early, and red would read as slow.
+function timeColor({ state, workedMs }: WorkflowResult) {
+  if (state === 'failed') return 'dim';
+  if (state !== 'passed') return LOOKS[state].color;
+  if (workedMs >= VERY_SLOW_MS) return 'red';
+  return workedMs >= SLOW_MS ? 'yellow' : 'green';
+}
+
 // A table with a line per workflow, and the broken jobs below theirs. Without
 // links, for output that isn't a terminal, broken workflows show their URL.
 export function formatResults(
@@ -369,7 +382,7 @@ export function formatResults(
 
   const formatWorkflow = (workflow: WorkflowResult): string => {
     const { name, state, startedAt, url, jobs } = workflow;
-    const { color } = LOOKS[state];
+    const color = timeColor(workflow);
     const line = [
       linked(name, url) + ' '.repeat(nameWidth - name.length),
       styleText(color, timeCell(workflow).padEnd(timeWidth)),
