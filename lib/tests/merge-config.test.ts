@@ -47,6 +47,22 @@ test('list items added or removed on both sides', () => {
   assert.deepEqual(merge(base, local, repo), ['ls', 'jq', 'git']);
 });
 
+test("lists keep the machine's order, with new repo items in place", () => {
+  assert.deepEqual(merge(MISSING, ['x', 'a', 'y', 'b'], ['b', 'a']), [
+    'x',
+    'a',
+    'y',
+    'b',
+  ]);
+  assert.deepEqual(merge(['a', 'b'], ['x', 'a', 'y', 'b'], ['a', 'new', 'b']), [
+    'x',
+    'a',
+    'new',
+    'y',
+    'b',
+  ]);
+});
+
 test('a missing key merges like any other value', () => {
   assert.deepEqual(merge({ a: 1 }, { a: 1 }, MISSING), MISSING);
 });

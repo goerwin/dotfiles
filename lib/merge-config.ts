@@ -58,11 +58,23 @@ export function merge(base: unknown, local: unknown, repo: unknown): unknown {
   }
   if (Array.isArray(local) && Array.isArray(repo)) {
     const baseList = Array.isArray(base) ? base : [];
-    const removed = baseList.filter((item) => !includes(local, item));
-    const added = local.filter(
-      (item) => !includes(baseList, item) && !includes(repo, item),
+    // Order matters in lists of shortcuts, where the last match wins, so the
+    // machine's order stays and each new repo item goes after the one it
+    // follows in the repo.
+    const merged = local.filter(
+      (item) => includes(repo, item) || !includes(baseList, item),
     );
-    return [...repo.filter((item) => !includes(removed, item)), ...added];
+    let position = 0;
+    for (const item of repo) {
+      const index = merged.findIndex((other) => equal(other, item));
+      if (index >= 0) {
+        position = index + 1;
+      } else if (!includes(baseList, item)) {
+        merged.splice(position, 0, item);
+        position += 1;
+      }
+    }
+    return merged;
   }
   return local;
 }

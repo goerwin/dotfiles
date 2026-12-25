@@ -42,6 +42,14 @@ on the machine since the last install are kept
 Codex and Grok Build CLI settings are installed: the repo has only some of
 their keys, and the apps keep the rest (login, model, caches) in the same file.
 
+T3 Code's settings (`home/.t3/userdata/`) work the same way: the repo has only
+the preferences I chose and the shortcuts I changed. A changed command has all
+its Mac shortcuts there, because T3 Code only adds the defaults of commands the
+file doesn't have. On a new Mac, install before opening T3 Code for the first
+time, or its defaults count as local changes and win. If it was already opened,
+quit it, delete `keybindings.json` and `client-settings.json` from
+`~/.t3/userdata/`, and install again.
+
 In any installed file, `{{HOME}}` becomes the home folder and `{{NODE}}` the
 absolute path of fnm's default Node, for apps that don't expand `~` or don't
 have Node on their PATH. Install stops if fnm has no default Node.

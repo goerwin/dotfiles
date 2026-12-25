@@ -1,0 +1,37 @@
+[
+  { "key": "mod+n", "command": "chat.new", "when": "!terminalFocus" },
+  { "key": "mod+shift+[", "command": "thread.previous" },
+  { "key": "mod+shift+]", "command": "thread.next" },
+  { "key": "mod+i", "command": "rightPanel.toggle" },
+  { "key": "mod+e", "command": "terminal.toggle" },
+  {
+    "key": "mod+shift+p",
+    "command": "commandPalette.toggle",
+    "when": "!terminalFocus"
+  },
+  { "key": "mod+shift+p", "command": "thread.pin", "when": "false" },
+  { "key": "mod+o", "command": "editor.openFavorite", "when": "false" },
+  { "key": "mod+shift+o", "command": "editor.openFavorite" },
+  { "key": "mod+t", "command": "terminal.new", "when": "terminalFocus" },
+  {
+    "key": "mod+l",
+    "command": "terminal.next",
+    "when": "terminalFocus && isMac"
+  },
+  {
+    "key": "mod+h",
+    "command": "terminal.previous",
+    "when": "terminalFocus && isMac"
+  },
+  { "key": "mod+d", "command": "terminal.split", "when": "false" },
+  {
+    "key": "mod+shift+d",
+    "command": "terminal.splitVertical",
+    "when": "false"
+  },
+  { "key": "mod+h", "command": "thread.previous", "when": "isDesktop" },
+  { "key": "mod+l", "command": "thread.next", "when": "isDesktop" },
+  { "key": "alt+k", "command": "thread.previousTurn" },
+  { "key": "alt+j", "command": "thread.nextTurn" },
+  { "key": "esc", "command": "thread.stop", "when": "false" }
+]

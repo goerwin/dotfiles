@@ -50,6 +50,9 @@ mergedConfigs=(
   home/.config/chatter/config.json
   home/.config/flyder/config.json
   home/.config/herdr-app/settings.json
+  home/.t3/userdata/client-settings.json
+  home/.t3/userdata/keybindings.json
+  home/.t3/userdata/settings.json
   editors/settings.json
   editors/keybindings.json
 )
@@ -157,6 +160,20 @@ node generators/herdr-app/main-custom.ts "$homeDir/.config/herdr-app" \
 
 fill_placeholders build/home
 merge_staged home build/home "$homeDir" home
+
+# rsync copies folder permissions too, and this folder holds T3 Code's chats.
+chmod 700 build/home/.t3/userdata
+# T3 Code reads this file only when it starts and later rewrites it from
+# memory, so a change made while it's open would be lost. The installed file
+# and the old baseline stay until an install with T3 Code closed.
+t3Settings=.t3/userdata/client-settings.json
+if [[ -f "$homeDir/$t3Settings" ]] && pgrep -aq '^T3 Code' \
+  && ! cmp -s "build/home/$t3Settings" "$homeDir/$t3Settings"; then
+  cp -p "$homeDir/$t3Settings" "build/home/$t3Settings"
+  rm -f "build/baselines/home/$t3Settings"
+  print -r -- "  ⚠️  T3 Code is open: quit it and install again to update its client settings"
+fi
+
 sync_files build/home "$homeDir" "$manifestDir/home.txt" || exit 1
 save_baselines
 

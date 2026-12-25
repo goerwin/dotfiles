@@ -1,0 +1,41 @@
+{
+  "usageLimitsShowUsed": true,
+  "appearanceContrast": 90,
+  "threadDetailsItems": {
+    "usage": true,
+    "context": true,
+    "gitActions": true,
+    "tasks": true
+  },
+  "threadDetailsOrder": [
+    "environment",
+    "workspace",
+    "openIn",
+    "scripts",
+    "branch",
+    "git",
+    "usage",
+    "repositories",
+    "servers",
+    "automations",
+    "relationships",
+    "tasks",
+    "context",
+    "machineLoad"
+  ],
+  "sidebarRowLayout": {
+    "top": ["projectIcon", "projectName", "branch:wide", "spacer", "time"],
+    "middle": ["title:truncate"],
+    "bottom": [
+      "environment:wide",
+      "spacer",
+      "terminals",
+      "subagents",
+      "pullRequest",
+      "issues",
+      "agents"
+    ],
+    "hidden": [],
+    "keep": []
+  }
+}
