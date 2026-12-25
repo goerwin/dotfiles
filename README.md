@@ -50,6 +50,10 @@ time, or its defaults count as local changes and win. If it was already opened,
 quit it, delete `keybindings.json` and `client-settings.json` from
 `~/.t3/userdata/`, and install again.
 
+`home/Projects/captain/` has the rules for the captain: a pinned T3 Code thread
+that sends each request to a thread in the right project and does no project work
+itself. The rest of `~/Projects` isn't touched.
+
 In any installed file, `{{HOME}}` becomes the home folder and `{{NODE}}` the
 absolute path of fnm's default Node, for apps that don't expand `~` or don't
 have Node on their PATH. Install stops if fnm has no default Node.
