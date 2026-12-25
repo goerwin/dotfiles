@@ -1,5 +1,5 @@
-/* goerwin-ui kit: dark only. kit.js gives plain tags most of these classes
-   and does the layout; see SKILL.md for what pages write. */
+/* goerwin-ui kit: dark only. kit.js gives plain tags most of these classes;
+   see SKILL.md for what pages write. */
 
 :root {
   color-scheme: dark;
@@ -23,7 +23,11 @@
   --ui-c5: #b892ff;
   --ui-c6: #5fd3d8;
   --ui-radius: 10px;
-  --ui-width: 820px;
+  /* The text column. It's in rem so that everything in it lines up; one line
+     of text in it is about 80 characters, the most WCAG 1.4.8 allows. */
+  --ui-column: 35rem;
+  /* Charts, figures, and a question's tables and code. */
+  --ui-wide: 820px;
   --ui-mono: ui-monospace, "SF Mono", Menlo, monospace;
 }
 
@@ -48,37 +52,26 @@ body {
   padding: 32px 20px 160px;
 }
 
-/* A reading column for text. Pages with questions, mockups, columns or big
-   tables use the whole window. */
 .ui-page,
 body > main {
-  max-width: var(--ui-width);
+  max-width: 1300px;
   margin: 0 auto;
-}
-
-:root:has(
-  .ui-q,
-  .ui-shot > :is(img, iframe, video),
-  .ui-cols,
-  th:nth-child(6)
-) {
-  --ui-width: 1600px;
 }
 
 h1,
 h2,
 h3 {
   line-height: 1.25;
-  margin: 1.6em 0 0.5em;
+  margin-block: 1.6em 0.5em;
 }
 
 h1 {
-  font-size: 1.7rem;
+  font-size: 2rem;
   margin-top: 0;
 }
 
 h2 {
-  font-size: 1.3rem;
+  font-size: 1.5rem;
 }
 
 h3 {
@@ -88,8 +81,15 @@ h3 {
 p,
 ul,
 ol {
-  margin: 0.6em 0;
-  max-width: 80ch;
+  margin-block: 0.6em;
+}
+
+p,
+ul,
+ol,
+figcaption,
+.ui-card > :is(b, span) {
+  max-width: 35em;
 }
 
 a {
@@ -104,7 +104,7 @@ small,
 hr {
   border: 0;
   border-top: 1px solid var(--ui-line);
-  margin: 28px 0;
+  margin-block: 28px;
 }
 
 code,
@@ -126,6 +126,10 @@ pre {
   border-radius: var(--ui-radius);
   padding: 14px 16px;
   overflow-x: auto;
+  width: fit-content;
+  min-width: min(100%, var(--ui-column));
+  max-width: 100%;
+  margin-inline: auto;
 }
 
 pre code {
@@ -136,14 +140,15 @@ pre code {
 /* Tables */
 
 table {
-  width: 100%;
+  min-width: min(100%, var(--ui-column));
   border-collapse: collapse;
-  margin: 1em 0;
+  margin: 1em auto;
   font-size: 0.94em;
 }
 
 th,
 td {
+  max-width: 35em;
   text-align: left;
   padding: 8px 10px;
   border-bottom: 1px solid var(--ui-line);
@@ -159,22 +164,6 @@ td.num,
 th.num {
   text-align: right;
   font-variant-numeric: tabular-nums;
-}
-
-/* Layout */
-
-.ui-grid {
-  display: grid;
-  gap: 12px;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-  margin: 1em 0;
-}
-
-.ui-cols {
-  display: grid;
-  gap: 16px;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  margin: 1em 0;
 }
 
 .ui-box,
@@ -212,7 +201,7 @@ th.num {
   background: var(--ui-accent-soft);
   border-radius: 0 var(--ui-radius) var(--ui-radius) 0;
   padding: 10px 14px;
-  margin: 1em 0;
+  margin-block: 1em;
 }
 
 .ui-warn {
@@ -246,7 +235,7 @@ details {
   border: 1px solid var(--ui-line);
   border-radius: var(--ui-radius);
   padding: 10px 14px;
-  margin: 1em 0;
+  margin-block: 1em;
 }
 
 summary {
@@ -261,59 +250,95 @@ video {
   height: auto;
 }
 
-/* Sections: a heading with the material and questions that belong to it,
-   held together by a rail on the left. */
+/* Layout: text sits in a column in the middle, and what people compare can
+   use the whole page. :where keeps this weaker than a page's own styles. */
 
-.ui-section {
-  margin: 36px 0;
-  padding-left: 18px;
-  border-left: 2px solid var(--ui-line);
-  transition: border-color 0.15s;
+:where(.ui-page, .ui-section, .ui-page > :is(form, div):not([class])) {
+  > :where(:not(form, section, div:not([class^="ui-"]))) {
+    max-width: var(--ui-column);
+    margin-inline: auto;
+  }
+
+  > :is(svg, .ui-shot) {
+    display: block;
+    max-width: var(--ui-wide);
+    margin: 1em auto;
+  }
 }
 
-.ui-section:focus-within {
-  border-left-color: var(--ui-accent);
+.ui-section {
+  margin-block: 72px;
 }
 
 .ui-section > :first-child {
   margin-top: 0;
 }
 
-/* Two halves, made by splitSection in kit.js: the material stays in view on the left while the user answers
-   its questions on the right. */
-.ui-split {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 24px;
-  align-items: start;
+/* Things side by side: as many in a row as fit. */
+.ui-row,
+.ui-q {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  max-width: none;
+  margin-block: 1em;
 }
 
-.ui-split > :first-child {
-  position: sticky;
-  top: 24px;
+/* In a question, everything but the options takes a row of its own: the
+   margins fill what its width leaves. */
+.ui-q > * {
+  --width: var(--ui-column);
+  flex: 0 0 min(100%, var(--width));
+  min-width: 0;
+  margin: 0 max(0px, (100% - var(--width)) / 2);
 }
 
-.ui-split > :first-child,
-.ui-split > * > :first-child {
-  margin-top: 0;
+.ui-q > :is(table:has(td:nth-child(3)), pre, svg, .ui-shot) {
+  --width: var(--ui-wide);
 }
 
-@media (max-width: 1000px) {
-  .ui-split {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .ui-split > :first-child {
-    position: static;
-  }
+.ui-q > :is(.ui-row, div:not([class^="ui-"])) {
+  --width: 100%;
 }
 
-/* Screenshots and mockups: an image, inline SVG, video or iframe in a frame,
-   with an optional figcaption. Clicking one opens it in the modal. */
+.ui-row > *,
+.ui-q > .ui-card:where(:not(.ui-other)) {
+  flex: 1 1 240px;
+  min-width: 0;
+  max-width: 420px;
+  margin: 0;
+}
+
+.ui-row > .ui-stat {
+  flex-basis: 170px;
+  max-width: 240px;
+}
+
+/* Pictures get more room: two in a row. */
+.ui-row > figure,
+.ui-q > .ui-card:has(.ui-shot) {
+  flex-basis: 500px;
+  max-width: 644px;
+}
+
+/* As wide as its longest line. */
+.ui-q > .ui-card:has(pre) {
+  flex-basis: auto;
+  max-width: 100%;
+}
+
+/* A lone option lines up with the text. */
+.ui-q > .ui-card:not(.ui-card + *, :has(+ .ui-card)) {
+  max-width: var(--ui-column);
+}
+
+/* Figures: an image, inline SVG or video in a frame, with an optional
+   figcaption. Clicking one opens it in the modal. */
 
 .ui-shot {
   position: relative;
-  margin: 12px 0;
+  margin-block: 12px;
   border: 1px solid var(--ui-line);
   border-radius: var(--ui-radius);
   background: var(--ui-bg);
@@ -322,8 +347,7 @@ video {
 
 .ui-shot > img,
 .ui-shot > svg,
-.ui-shot > video,
-.ui-shot > iframe {
+.ui-shot > video {
   display: block;
   width: 100%;
 }
@@ -337,13 +361,6 @@ video {
 .ui-shot > img {
   width: auto;
   margin: 0 auto;
-}
-
-.ui-shot > iframe {
-  height: 420px;
-  border: 0;
-  transform-origin: 0 0;
-  background: #fff;
 }
 
 .ui-shot > figcaption {
@@ -494,68 +511,32 @@ button.ui-shot-zoom:focus-visible {
 /* Questions */
 
 .ui-q {
-  border: 1px solid var(--ui-line);
-  border-radius: 14px;
-  background: var(--ui-surface);
-  padding: 18px 20px 20px;
-  margin: 20px 0;
+  border: 0;
+  padding: 0;
+  margin-block: 56px;
   min-width: 0;
   scroll-margin: 24px 0 140px;
-  transition: border-color 0.15s;
-}
-
-.ui-q:focus-within {
-  border-color: #3b4252;
-}
-
-.ui-q > :last-child {
-  margin-bottom: 0;
 }
 
 .ui-q > legend {
-  float: left;
-  width: 100%;
+  max-width: var(--ui-column);
   padding: 0;
-  margin-bottom: 6px;
+  margin-bottom: 10px;
   font-weight: 650;
-  font-size: 1.08rem;
+  font-size: 1.25rem;
   line-height: 1.35;
-}
-
-.ui-q > legend + * {
-  clear: both;
 }
 
 .ui-help {
   color: var(--ui-muted);
-  margin: 0 0 12px;
-  font-size: 0.94em;
 }
 
-.ui-q.ui-invalid {
-  border-color: var(--ui-bad);
-  box-shadow: 0 0 0 3px rgb(255 122 122 / 12%);
+.ui-q.ui-invalid > legend {
+  color: var(--ui-bad);
 }
 
-/* Options, short fields and neighboring figures sit side by side. The kit wraps them in these
-   grids and sets --ui-columns from the width; see fitColumns in kit.js. */
-
-.ui-choices,
-.ui-fields,
-.ui-shots {
-  display: grid;
-  gap: 12px;
-  grid-template-columns: repeat(var(--ui-columns, 1), minmax(0, 1fr));
-  margin: 10px 0;
-}
-
-.ui-fields > .ui-field,
-.ui-shots > .ui-shot {
-  margin: 0;
-}
-
-.ui-shots {
-  align-items: start;
+.ui-q.ui-invalid > legend::after {
+  content: " (check your answer)";
 }
 
 .ui-card {
@@ -565,7 +546,7 @@ button.ui-shot-zoom:focus-visible {
   align-items: start;
   align-content: start;
   padding: 11px 13px;
-  margin: 8px 0;
+  margin-block: 8px;
   border: 1px solid var(--ui-line);
   border-radius: var(--ui-radius);
   background: var(--ui-raised);
@@ -610,11 +591,8 @@ button.ui-shot-zoom:focus-visible {
 }
 
 .ui-card > pre {
+  width: auto;
   min-width: 0;
-}
-
-.ui-choices > .ui-card {
-  margin: 0;
 }
 
 .ui-card[data-recommended] > b::after {
@@ -632,8 +610,7 @@ button.ui-shot-zoom:focus-visible {
 /* One slim row under the options. */
 .ui-card.ui-other {
   grid-template-columns: auto auto 1fr;
-  align-items: center;
-  margin: 12px 0 0;
+  align-items: baseline;
   padding-block: 7px;
 }
 
@@ -644,8 +621,10 @@ button.ui-shot-zoom:focus-visible {
 
 .ui-other > .ui-other-text {
   grid-column: 3;
+  min-height: 0;
   margin: 0;
   padding-block: 6px;
+  resize: none;
 }
 
 input[type="text"],
@@ -667,7 +646,9 @@ select {
 }
 
 textarea {
+  display: block;
   min-height: 90px;
+  field-sizing: content;
   resize: vertical;
 }
 
@@ -706,8 +687,6 @@ input[type="range"] {
 
 label.ui-field {
   display: block;
-  margin: 10px 0;
-  max-width: 640px;
 }
 
 label.ui-field > span:first-child {
@@ -744,7 +723,6 @@ button:disabled {
 .ui-rank {
   list-style: none;
   padding: 0;
-  max-width: 640px;
   counter-reset: rank;
 }
 
@@ -799,7 +777,7 @@ button:disabled {
 }
 
 .ui-bar-inner {
-  max-width: 820px;
+  max-width: var(--ui-column);
   margin: 0 auto;
   pointer-events: auto;
 }
@@ -991,10 +969,6 @@ button:disabled {
   .ui-bar {
     padding-left: 10px;
     padding-right: 10px;
-  }
-
-  .ui-section {
-    padding-left: 12px;
   }
 }
 

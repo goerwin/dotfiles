@@ -1,7 +1,7 @@
 // goerwin-ui kit. Pages are plain HTML with no layout of their own; this
-// turns their tags into components, lays them out, collects every named
-// field, sends the answers, and reloads the page when its files change. See
-// SKILL.md for the markup.
+// turns their tags into components, collects every named field, sends the
+// answers, and reloads the page when its files change. kit.css does the
+// layout. See SKILL.md for the markup.
 
 (() => {
   const ui = window.__UI ?? { view: true, answered: false };
@@ -39,7 +39,7 @@
 
   // Components
 
-  const MEDIA = 'img, svg, video, iframe';
+  const MEDIA = 'img, svg, video';
 
   // Plain tags become components. A tag with a class of the page's own is
   // left alone.
@@ -54,7 +54,7 @@
     name('.ui-q label:has(input[type=radio], input[type=checkbox])', 'ui-card');
     name('.ui-q label:has(input, select, textarea)', 'ui-field');
     name('ol[data-name]', 'ui-rank');
-    name('section:has(fieldset)', 'ui-section');
+    name('section', 'ui-section');
     for (const card of document.querySelectorAll('.ui-card')) {
       nameText(card, card.querySelector('b') ? 'span' : 'b');
     }
@@ -62,7 +62,7 @@
       nameText(field, 'span');
     }
     const loose = [':is(body, main, div, section, fieldset, label)']
-      .map((parent) => `${parent} > :is(img, video, iframe):not([class])`)
+      .map((parent) => `${parent} > :is(img, video):not([class])`)
       .join();
     for (const media of document.querySelectorAll(loose)) {
       const figure = make('figure');
@@ -78,211 +78,6 @@
       if (node.nodeType !== Node.TEXT_NODE || !node.data.trim()) continue;
       const named = make(tag, { text: node.data.trim() });
       node.replaceWith(named);
-    }
-  }
-
-  // Layout
-
-  // A section with a mockup or code and then its questions becomes two
-  // halves, so the material stays in view. Questions with previews of their
-  // own need the full width.
-  function splitSection(section) {
-    const nodes = [...section.children];
-    const first = nodes.findIndex((node) => node.matches('.ui-q'));
-    const questions = nodes.slice(first);
-    const material = nodes
-      .slice(0, Math.max(first, 0))
-      .filter((node) => !node.matches('h1, h2, h3'));
-    if (
-      !material.some((node) => node.matches('.ui-shot, pre')) ||
-      !questions.every((node) => node.matches('.ui-q')) ||
-      questions.some((node) => node.querySelector('.ui-shot, pre'))
-    ) {
-      return;
-    }
-    const left = make('div');
-    const right = make('div');
-    material[0].before(make('div', { class: 'ui-split' }, [left, right]));
-    left.append(...material);
-    right.append(...questions);
-  }
-
-  // Wraps each run of neighboring nodes in a grid.
-  function group(selector, className) {
-    for (const first of document.querySelectorAll(selector)) {
-      if (first.closest(`.${className}`)) continue;
-      const run = [first];
-      while (run.at(-1).nextElementSibling?.matches(selector)) {
-        run.push(run.at(-1).nextElementSibling);
-      }
-      const grid = make('div', { class: className });
-      first.before(grid);
-      grid.append(...run);
-    }
-  }
-
-  // The narrowest a grid's columns can be with their content still readable.
-  function minColumn(grid) {
-    let min = 240;
-    if (grid.querySelector('.ui-shot')) min = 340;
-    for (const image of grid.querySelectorAll('.ui-shot > img')) {
-      // Wide strips keep a readable height.
-      const ratio = image.naturalWidth / image.naturalHeight || 0;
-      min = Math.max(min, Math.min(ratio * 160, image.naturalWidth));
-    }
-    for (const code of grid.querySelectorAll('pre')) {
-      const longest = Math.max(
-        ...code.textContent.split('\n').map((line) => line.length),
-      );
-      min = Math.max(min, longest * 8.5 + 70);
-    }
-    return min;
-  }
-
-  // Puts a grid's items side by side, in as few rows as fit, and evens the
-  // rows out: 4 options where 3 fit become 2 and 2, not 3 and 1.
-  function fitColumns(grid) {
-    const count = grid.children.length;
-    const min = minColumn(grid);
-    const max = grid.querySelector('.ui-shot') ? 3 : count;
-    const gap = Number.parseFloat(getComputedStyle(grid).columnGap) || 0;
-    const fit = Math.floor((grid.clientWidth + gap) / (min + gap));
-    const perRow = Math.max(1, Math.min(fit, max, count));
-    const columns = Math.ceil(count / Math.ceil(count / perRow));
-    grid.style.setProperty('--ui-columns', columns);
-  }
-
-  // Mockup frames. A mockup made for a full window would get cut off in a
-  // narrow option, so it renders at the width it needs and shrinks to fit.
-
-  const frameWidths = [640, 800, 960, 1120, 1280, 1440];
-
-  // Undefined for other sites, which can't be measured.
-  function frameBody(frame) {
-    try {
-      return frame.contentDocument?.body ?? undefined;
-    } catch {
-      return undefined;
-    }
-  }
-
-  // Calls visit with each element and its overflow, except those inside
-  // elements that clip or scroll.
-  function eachVisible(node, visit) {
-    const view = node.ownerDocument.defaultView;
-    for (const child of node.children) {
-      const { overflowX, display } = view.getComputedStyle(child);
-      if (display === 'none') continue;
-      visit(child, overflowX);
-      if (overflowX === 'visible' && child.localName !== 'svg') {
-        eachVisible(child, visit);
-      }
-    }
-  }
-
-  // How many elements the frame's width cuts off.
-  function countCut(frame, body) {
-    const width = frame.clientWidth;
-    let cut =
-      body.ownerDocument.documentElement.scrollWidth > width + 1 ? 1 : 0;
-    eachVisible(body, (node, overflow) => {
-      const box = node.getBoundingClientRect();
-      if (!box.width || !box.height) return;
-      const outside = box.left < -1 || box.right > width + 1;
-      const hides =
-        /hidden|clip/.test(overflow) && node.scrollWidth > node.clientWidth + 1;
-      if (outside || hides) cut++;
-    });
-    return cut;
-  }
-
-  // The narrowest width that cuts off the least.
-  function neededWidth(frame, body, room) {
-    let best = room;
-    let least = Number.POSITIVE_INFINITY;
-    for (const width of [room, ...frameWidths.filter((w) => w > room)]) {
-      frame.style.width = `${width}px`;
-      const cut = countCut(frame, body);
-      if (cut < least) [best, least] = [width, cut];
-      if (!cut) break;
-    }
-    return best;
-  }
-
-  // The content's height, up to what's worth showing outside the modal.
-  function neededHeight(frame, body, scale) {
-    frame.style.height = `${Math.max(420, frame.clientWidth * 0.6)}px`;
-    const { compatMode, defaultView } = body.ownerDocument;
-    const { marginBottom } = defaultView.getComputedStyle(body);
-    // Without a doctype, the body is always as tall as the frame: go by what's
-    // in it, plus some padding.
-    let bottom =
-      compatMode === 'BackCompat'
-        ? 0
-        : body.getBoundingClientRect().bottom + Number.parseFloat(marginBottom);
-    eachVisible(body, (node) => {
-      const box = node.getBoundingClientRect();
-      if (box.width && box.height) bottom = Math.max(bottom, box.bottom);
-    });
-    if (compatMode === 'BackCompat') bottom += 12;
-    return Math.min(Math.max(bottom, 48), 640 / scale);
-  }
-
-  // Frames shown together share one scale, so they compare fairly.
-  function fitFrames(node) {
-    const frames = [...node.querySelectorAll('iframe')]
-      .map((frame) => ({ frame, body: frameBody(frame) }))
-      .filter(({ body }) => body?.childElementCount);
-    if (!frames.length) return;
-    // 1px more than its room, or the white background shows as a line at the
-    // edge when the room isn't a whole number.
-    const roomOf = (frame) => frame.parentElement.clientWidth + 1;
-    for (const { frame } of frames) frame.style.transform = '';
-    const width = Math.max(
-      ...frames.map(({ frame, body }) =>
-        neededWidth(frame, body, roomOf(frame)),
-      ),
-    );
-    for (const { frame, body } of frames) {
-      const scale = Math.min(1, roomOf(frame) / width);
-      frame.dataset.height ??= frame.style.height;
-      frame.style.width = `${width}px`;
-      frame.style.height =
-        frame.dataset.height || `${neededHeight(frame, body, scale)}px`;
-      frame.style.transform = `scale(${scale})`;
-      // A transform doesn't change the space the frame takes: pull it in.
-      frame.style.marginBottom = `${frame.offsetHeight * (scale - 1)}px`;
-    }
-  }
-
-  // Lays a node out now, when its width changes, and when its media loads.
-  function layOut(node, run) {
-    let width;
-    new ResizeObserver(() => {
-      if (node.clientWidth === width) return;
-      width = node.clientWidth;
-      run(node);
-    }).observe(node);
-    // load doesn't bubble, so catch it on the way down.
-    node.addEventListener('load', () => run(node), true);
-    run(node);
-  }
-
-  function layOutPage() {
-    for (const section of document.querySelectorAll('.ui-section')) {
-      splitSection(section);
-    }
-    group('.ui-q .ui-card', 'ui-choices');
-    group('.ui-q .ui-field:not(:has(textarea))', 'ui-fields');
-    group('.ui-shot:not(.ui-card *)', 'ui-shots');
-    group('.ui-stat', 'ui-grid');
-    group('.ui-box', 'ui-cols');
-    const grids = '.ui-choices, .ui-fields, .ui-shots';
-    for (const grid of document.querySelectorAll(grids)) {
-      layOut(grid, () => {
-        fitColumns(grid);
-        fitFrames(grid);
-      });
     }
   }
 
@@ -318,7 +113,7 @@
     const frame = make('iframe', { src });
     // Keys pressed inside the frame don't reach the page.
     frame.addEventListener('load', () => {
-      frameBody(frame)?.ownerDocument.addEventListener('keydown', (event) => {
+      frame.contentDocument?.addEventListener('keydown', (event) => {
         if (event.key === 'Escape') modal?.close();
       });
     });
@@ -395,7 +190,6 @@
         ),
       );
     } else {
-      if (media.localName === 'iframe') media.inert = true;
       shot.append(
         make('button', {
           type: 'button',
@@ -442,8 +236,8 @@
       value: '',
       'data-other': '',
     });
-    const text = make('input', {
-      type: 'text',
+    const text = make('textarea', {
+      rows: '1',
       class: 'ui-other-text',
       placeholder: 'Your own answer, or a change to one of these…',
       [KIT]: '',
@@ -814,7 +608,6 @@
   }
 
   nameComponents();
-  layOutPage();
   for (const question of document.querySelectorAll('.ui-q[data-other]')) {
     addOther(question);
   }

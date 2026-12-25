@@ -89,9 +89,9 @@ markup:
   (`--view`): stats, a chart, notes, a table.
 
 Write plain HTML and say what each thing is; the kit decides how it looks
-and where it goes. It puts options side by side, sizes mockups to fit, and
-adapts to the window and to phones. **Don't write layout**: no grids,
-columns, widths, or heights for the components below.
+and where it goes. It puts options side by side and adapts to the window and
+to phones. **Don't write layout**: no grids, columns, widths, or heights for
+the components below.
 
 - **Keep each question whole.** Everything a question needs (its mockups,
   screenshots, tables, code) goes inside its `fieldset`. Never put the
@@ -113,7 +113,8 @@ To ask:
 - `<fieldset>`: one question. A `<legend>`, then an optional `<p>` that
   explains it. `data-other` adds an "Other" row with a text box.
 - `<label>` with a radio or checkbox: an option. `<b>` is its title and
-  `<span>` its description; a `<figure>` or `<pre>` in it is its preview.
+  `<span>` its description; a `<figure>` or `<pre>` in it is its preview. For
+  an HTML mockup, use a link: `<a href="mockup-a.html">Dark header mockup</a>`.
   `data-recommended` adds a badge; `checked` preselects it.
 - `<label>` with any other input, a textarea, or a select: a field, with its
   name in a `<span>`. `required` works on every field. A range shows its
@@ -123,12 +124,12 @@ To ask:
 
 To show:
 
-- `<figure>`: an `img`, `iframe` (an HTML mockup), `video`, or inline `svg`,
-  with an optional `<figcaption>`. A click opens it large in a modal.
+- `<figure>`: an `img`, `video`, or inline `svg`, never an `iframe`, with an
+  optional `<figcaption>`. A click opens it large in a modal.
 - `<table>` (`class="num"` on number cells), `<details>`, `<pre><code>`.
 - `<div class="ui-stat"><b>42</b><span>label</span></div>`: a number.
-- `<div class="ui-box">`: a box of content. Boxes, stats, and figures next to
-  each other sit side by side.
+- `<div class="ui-box">`: a box of content.
+- `<div class="ui-row">`: puts the boxes, stats, or figures in it side by side.
 - Notes: `ui-note`, `ui-good`, `ui-warn`, `ui-bad`. A small tag: `ui-tag`.
 - Charts: inline SVG, with the series colors `var(--ui-c1)` to `--ui-c6` in
   that order. Other colors: `--ui-fg`, `--ui-muted`, `--ui-line`,
@@ -142,9 +143,9 @@ its named fields.
 ### Files and links
 
 Everything in the page's folder is served next to the page, so link files by
-relative path: `<img src="shot.png">`, `<iframe src="mockup-a.html">`,
-`<a href="mockup-a.html">`. Other HTML files are served as they are, without
-the kit, so a mockup can be a full page of its own. Dotfiles aren't served.
+relative path: `<img src="shot.png">`, `<a href="mockup-a.html">`. Other HTML
+files are served as they are, without the kit, so a mockup can be a full page
+of its own. Dotfiles aren't served.
 
 Links to these files open in the modal, and links to other sites in a new
 tab. External images need a network, so prefer local files.

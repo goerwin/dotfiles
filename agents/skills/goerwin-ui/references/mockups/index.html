@@ -19,40 +19,29 @@
   </label>
 </fieldset>
 
-<!-- Full pages as options: each is an HTML file of its own. The kit renders
-     it at the width it needs, shrinks it to fit, and opens it in a modal on
-     click. -->
+<!-- Full pages as options: each is an HTML file of its own, and its link
+     opens it in a modal. -->
 <fieldset data-other>
   <legend>2. Keep the dark header?</legend>
   <label data-recommended>
     <input type="radio" name="header" value="dark" checked>
     <b>Dark</b><span>Matches the app shell.</span>
-    <figure>
-      <iframe src="mockup-a.html" title="Dark header"></iframe>
-    </figure>
+    <a href="mockup-a.html">Dark header mockup</a>
   </label>
   <label>
     <input type="radio" name="header" value="light">
     <b>Light</b><span>Blends with the page.</span>
-    <figure>
-      <iframe src="mockup-b.html" title="Light header"></iframe>
-    </figure>
+    <a href="mockup-b.html">Light header mockup</a>
   </label>
 </fieldset>
 
-<!-- One mockup shared by a few questions: a section holds them together, and
-     the kit keeps the mockup in view next to them. -->
+<!-- One mockup shared by a few questions: a section holds them together. -->
 <section>
   <h2>What the header shows</h2>
-  <figure>
-    <iframe src="mockup-a.html" title="Mockup A"></iframe>
-    <figcaption>Mockup A, header and profile</figcaption>
-  </figure>
+  <p>Both questions are about the <a href="mockup-a.html">dark mockup</a>.</p>
 
   <fieldset>
     <legend>3. Rank the items</legend>
-    <!-- Links to the page's files open in the modal too. -->
-    <p>Compare it with the <a href="mockup-b.html">light version</a>.</p>
     <ol data-name="header-order">
       <li data-value="logo">Logo</li>
       <li data-value="search">Search</li>

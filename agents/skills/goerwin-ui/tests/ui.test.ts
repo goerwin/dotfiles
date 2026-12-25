@@ -163,7 +163,7 @@ const servedVersion = async (url: string) =>
   (await (await fetch(url)).text()).match(/"version":"(\w+)"/)?.[1];
 
 test('editing a page file tells the open tab to reload', async () => {
-  const page = await open('<iframe src="mocks/a.html"></iframe>', ['--view'], {
+  const page = await open('<a href="mocks/a.html">A</a>', ['--view'], {
     'mocks/a.html': '<p>A</p>',
   });
   const files = join(home, page.id, 'page');
