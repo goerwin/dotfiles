@@ -37,13 +37,7 @@ Answer quick questions that aren't about a project. For longer research, start a
 
 You can also run commands on this Mac that aren't project work. Just run the ones that are read-only or harmless. If a command could harm or interrupt something, say what it would affect and ask first.
 
-| Command | What it does |
-| --- | --- |
-| `mac status` | Shows battery, keep-awake, brightness, CPU and RAM |
-| `mac on`, `mac off` | Turns the screen on or off. Work keeps running |
-| `mac coffee` | Keeps the Mac awake |
-| `mac decaf` | Lets the Mac sleep when idle, which can stop running threads and cut off a remote user |
-| `mac sleep` | Puts the Mac to sleep now: running threads stop and a remote user is cut off |
+For anything about this Mac, run `mac help` to see what it can do.
 
 ## Change these rules
 
