@@ -132,6 +132,12 @@ jobs:
           (cd dist && shasum -a 256 "$name.dmg" > "$name-SHA256SUMS")
           zsh "$DOTFILES_DIR/lib/mac-release/appcast.zsh" "dist/$name.dmg" "$RUNNER_TEMP/notes.md"
 
+      - name: Check the DMG and update feed
+        env:
+          REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+          CODE_SIGNING_IDENTITY: ${{ secrets.MAC_APP_CERTIFICATE }}
+        run: zsh "$DOTFILES_DIR/lib/mac-release/check-dmg.zsh" "dist/${APP_NAME// /}-$VERSION.dmg" dist/appcast.xml
+
       - uses: actions/upload-artifact@v7
         with:
           name: release
@@ -170,3 +176,8 @@ jobs:
           else
             gh release create "$TAG" dist/* --title "$TITLE" --notes-file notes.md --verify-tag
           fi
+
+      - name: Check what people download
+        run: |
+          git clone --quiet --depth 1 --branch "${{ inputs.tools-ref }}" https://github.com/goerwin/dotfiles "$RUNNER_TEMP/dotfiles"
+          "$RUNNER_TEMP/dotfiles/lib/mac-release/check-release.sh" "$TAG" dist

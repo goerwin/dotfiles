@@ -104,9 +104,12 @@ the same way, with `lib/mac-release/`:
    `shared-mac-release.yml`. It runs the app's `checks` (`make ci`), then its
    `build` (`make release`), which builds the signed app and packages it with
    `dmg.zsh`.
-3. It adds the checksum and the Sparkle `appcast.xml` (`appcast.zsh`), then
-   publishes the GitHub release with notes from `changelogithub`. Apps read the
-   feed at `releases/latest/download/appcast.xml` (`SUFeedURL`).
+3. It adds the checksum and the Sparkle `appcast.xml` (`appcast.zsh`), and
+   checks the app's signature and version and the feed (`check-dmg.zsh`).
+4. It publishes the GitHub release with notes from `changelogithub`, then
+   downloads it to check it's what was built and that apps are offered it
+   (`check-release.sh`). Apps read the feed at
+   `releases/latest/download/appcast.xml` (`SUFeedURL`).
 
 Running **Release** from an app's Actions tab is a test: it builds the current
 commit as 0.0.0 and never publishes it. To repeat a release, re-run its jobs.
