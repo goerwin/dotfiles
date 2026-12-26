@@ -4,16 +4,30 @@
 # release notes and, after confirmation, pushes the new tag. The app's
 # .github/workflows/release.yml then builds and publishes it (see shared-mac-release.yml).
 #
-# Usage: tag.zsh patch|minor|major [--preview]
+# With --needs, it refuses unless that workflow's latest full run on the commit
+# passed. It's for checks that are started by hand, like slow UI tests. A run named
+# differently from its workflow (run-name) counts as a partial one and is ignored.
+#
+# Usage: tag.zsh patch|minor|major [--preview] [--needs <workflow file>]
 set -euo pipefail
 
-bump="${1:-}"
-preview=0
-[[ "${2:-}" == --preview ]] && preview=1
-if [[ ! "$bump" =~ '^(patch|minor|major)$' || ( $# -eq 2 && $preview -eq 0 ) || $# -gt 2 ]]; then
-  print -u2 -- "Usage: make release-patch|release-minor|release-major (or tag.zsh patch|minor|major [--preview])"
+usage() {
+  print -u2 -- "Usage: make release-patch|release-minor|release-major (or tag.zsh patch|minor|major [--preview] [--needs <workflow file>])"
   exit 2
-fi
+}
+
+bump="${1:-}"
+[[ "$bump" =~ '^(patch|minor|major)$' ]] || usage
+shift
+preview=0
+needs=""
+while (( $# )); do
+  case "$1" in
+    --preview) preview=1; shift ;;
+    --needs) needs="${2:-}"; [[ -n "$needs" ]] || usage; shift 2 ;;
+    *) usage ;;
+  esac
+done
 
 cd "$(git rev-parse --show-toplevel)"
 if [[ "$(git branch --show-current)" != main ]]; then
@@ -30,6 +44,8 @@ if [[ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]]; then
   exit 1
 fi
 
+repo=$(git remote get-url origin | sed -E 's#(git@|https://)github.com[:/]##; s#\.git$##')
+
 lastTag=$(git tag --list 'v*' --sort=-version:refname | grep -E '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$' | head -1 || true)
 if [[ -n "$lastTag" ]]; then
   if ! git merge-base --is-ancestor "$lastTag" HEAD; then
@@ -40,6 +56,23 @@ if [[ -n "$lastTag" ]]; then
     print -u2 -- "There are no commits since $lastTag."
     exit 1
   fi
+fi
+
+# A preview tags nothing, so it doesn't need the run.
+if [[ -n "$needs" ]] && (( ! preview )); then
+  if ! run=$(gh run list -R "$repo" --workflow "$needs" --commit "$(git rev-parse HEAD)" --limit 100 \
+    --json displayTitle,workflowName,status,conclusion,url \
+    --jq 'map(select(.displayTitle == .workflowName and .conclusion != "cancelled")) | first // empty | "\(.status) \(.conclusion) \(.url)"'); then
+    print -u2 -- "Couldn't check the runs of $needs on GitHub."
+    exit 1
+  fi
+  start="gh workflow run $needs --ref main"
+  case "$run" in
+    "completed success "*) ;;
+    "") print -u2 -- "$needs hasn't had a full run on this commit. Start it with: $start"; exit 1 ;;
+    completed\ *) print -u2 -- "The latest run of $needs on this commit didn't pass: ${run##* }"$'\n'"To start it again: $start"; exit 1 ;;
+    *) print -u2 -- "$needs hasn't finished on this commit yet: ${run##* }"; exit 1 ;;
+  esac
 fi
 
 local major minor patch
@@ -74,5 +107,4 @@ if ! git push --quiet origin "refs/tags/$newTag"; then
   print -u2 -- "The push failed, so the local tag was removed. Fix the problem and try again."
   exit 1
 fi
-repo=$(git remote get-url origin | sed -E 's#(git@|https://)github.com[:/]##; s#\.git$##')
 print -- "Pushed $newTag. Follow the build at https://github.com/$repo/actions"

@@ -98,6 +98,8 @@ the same way, with `lib/mac-release/`:
 1. `make release-patch` (or `-minor`, `-major`) in the app runs `tag.zsh`: from
    a clean `main` that matches `origin`, it previews the notes and pushes the
    next `vMAJOR.MINOR.PATCH` tag.
+   With `--needs <workflow file>` it refuses to tag a commit unless that
+   workflow's latest full run on it passed (for slow checks started by hand).
 2. The tag starts the app's `release.yml`, which calls
    `shared-mac-release.yml`. It runs the app's `checks` (`make ci`), then its
    `build` (`make release`), which builds the signed app and packages it with
