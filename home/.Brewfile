@@ -44,6 +44,8 @@ brew "swiftlint"
 brew "tailscale"
 # Extremely fast Python package installer and resolver, written in Rust
 brew "uv"
+# CLI for Git worktree management, designed for parallel AI agent workflows
+brew "worktrunk"
 # JavaScript package manager
 brew "yarn"
 # Fish-like fast/unobtrusive autosuggestions for zsh
