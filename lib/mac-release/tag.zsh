@@ -5,8 +5,8 @@
 # .github/workflows/release.yml then builds and publishes it (see shared-mac-release.yml).
 #
 # With --needs, it refuses unless that workflow's latest full run on the commit
-# passed. It's for checks that are started by hand, like slow UI tests. A run named
-# differently from its workflow (run-name) counts as a partial one and is ignored.
+# passed (see check-run.sh). The app's release.yml passes it as required-workflow, so
+# a tag pushed by hand is checked too.
 #
 # Usage: tag.zsh patch|minor|major [--preview] [--needs <workflow file>]
 set -euo pipefail
@@ -29,6 +29,7 @@ while (( $# )); do
   esac
 done
 
+tools="${0:A:h}"
 cd "$(git rev-parse --show-toplevel)"
 if [[ "$(git branch --show-current)" != main ]]; then
   print -u2 -- "Releases are made from main."
@@ -60,19 +61,7 @@ fi
 
 # A preview tags nothing, so it doesn't need the run.
 if [[ -n "$needs" ]] && (( ! preview )); then
-  if ! run=$(gh run list -R "$repo" --workflow "$needs" --commit "$(git rev-parse HEAD)" --limit 100 \
-    --json displayTitle,workflowName,status,conclusion,url \
-    --jq 'map(select(.displayTitle == .workflowName and .conclusion != "cancelled")) | first // empty | "\(.status) \(.conclusion) \(.url)"'); then
-    print -u2 -- "Couldn't check the runs of $needs on GitHub."
-    exit 1
-  fi
-  start="gh workflow run $needs --ref main"
-  case "$run" in
-    "completed success "*) ;;
-    "") print -u2 -- "$needs hasn't had a full run on this commit. Start it with: $start"; exit 1 ;;
-    completed\ *) print -u2 -- "The latest run of $needs on this commit didn't pass: ${run##* }"$'\n'"To start it again: $start"; exit 1 ;;
-    *) print -u2 -- "$needs hasn't finished on this commit yet: ${run##* }"; exit 1 ;;
-  esac
+  GH_REPO="$repo" "$tools/check-run.sh" "$needs" "$(git rev-parse HEAD)" main
 fi
 
 local major minor patch

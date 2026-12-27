@@ -101,9 +101,10 @@ the same way, with `lib/mac-release/`:
    With `--needs <workflow file>` it refuses to tag a commit unless that
    workflow's latest full run on it passed (for slow checks started by hand).
 2. The tag starts the app's `release.yml`, which calls
-   `shared-mac-release.yml`. It runs the app's `checks` (`make ci`), then its
-   `build` (`make release`), which builds the signed app and packages it with
-   `dmg.zsh`.
+   `shared-mac-release.yml`. With `required-workflow: <workflow file>` it makes
+   the same check first (`check-run.sh`), so a tag pushed by hand can't skip it.
+   Then it runs the app's `checks` (`make ci`) and its `build` (`make release`),
+   which builds the signed app and packages it with `dmg.zsh`.
 3. It adds the checksum and the Sparkle `appcast.xml` (`appcast.zsh`), and
    checks the app's signature and version and the feed (`check-dmg.zsh`).
 4. It publishes the GitHub release with notes from `changelogithub`, then

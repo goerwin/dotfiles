@@ -28,6 +28,12 @@ on:
         description: The command that builds the DMG, like "make release".
         required: true
         type: string
+      required-workflow:
+        description: |
+          A workflow file, like ui-tests.yml, whose latest full run on the released commit
+          must have passed. For checks started by hand. Not needed by manual runs.
+        default: ""
+        type: string
       tools-ref:
         description: Ref of goerwin/dotfiles to take lib/mac-release from
         default: main
@@ -49,6 +55,16 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
+      # First, so nothing else runs without it.
+      - name: Check that the required workflow passed
+        if: inputs.required-workflow != '' && github.event_name == 'push'
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git clone --quiet --depth 1 --branch "${{ inputs.tools-ref }}" https://github.com/goerwin/dotfiles "$RUNNER_TEMP/dotfiles"
+          "$RUNNER_TEMP/dotfiles/lib/mac-release/check-run.sh" "${{ inputs.required-workflow }}" "$GITHUB_SHA" "$GITHUB_REF_NAME"
+
       - name: Read the version from the tag
         id: version
         run: |
