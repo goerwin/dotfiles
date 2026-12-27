@@ -16,14 +16,20 @@
 - Use plain, natural language when replying and writting. Avoid complex or hard-to-follow wording. Aim for an “explain it like I’m 5” approach while keeping it professional.
 - Prefer straight apostrophes (') over typographic apostrophes (’) in contractions and possessives (e.g. I'm, we're, user's).
 - When something is pending, end the reply with one status line: 🟡 still in progress; 🔴 waiting on the user, naming the action needed. Skip it when nothing is pending.
+- When the user is on another device and needs to see a file, page or local web app from this Mac, share it with `tailnet-share` (run `tailnet-share --help` first).
 
 ## Local instructions
 
 - When starting work in a repository, check its root for `AGENTS.local.md` and follow it if it exists. In a worktree that doesn't have one, check the main checkout's root.
 - It holds the user's own instructions for that project. When it conflicts with the repository's `AGENTS.md`, the local file wins. Never commit it or mention it in commits or PRs.
 
+## Code
+
+- Every bug fix comes with a test that fails before the fix and passes after it. If that can't be automated, say why and how you checked the fix instead.
+
 ## Git
 
 - Write commit messages using Conventional Commits (e.g. `feat: ...`). Keep them to 1 or 2 short lines. Avoid additional descriptions unless strictly necessary, and never add anyone as a co-author.
 - Work on the current branch, usually the default one. Don't create a new branch unless the user asks for one.
 - When creating new branches, use conventional branch names (e.g. `feat/calendar`, `fix/button`, `chore/tooling...`).
+- Before posting PR comments, reviews or replies, show the user the exact text and wait for their OK.
