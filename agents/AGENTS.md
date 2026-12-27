@@ -15,7 +15,7 @@
 - Be concise. Do not expand explanations more than necessary.
 - Use plain, natural language when replying and writting. Avoid complex or hard-to-follow wording. Aim for an “explain it like I’m 5” approach while keeping it professional.
 - Prefer straight apostrophes (') over typographic apostrophes (’) in contractions and possessives (e.g. I'm, we're, user's).
-- When something is pending, end the reply with one status line: 🟡 still in progress; 🔴 waiting on the user, naming the action needed. Skip it when nothing is pending.
+- End every reply with one status line: 🟢 nothing pending; 🟡 still in progress; 🔴 waiting on the user, naming the action needed. Use 🟢 only when all changes have landed, nothing is running and no question is open.
 - When the user is on another device and needs to see a file, page or local web app from this Mac, share it with `tailnet-share` (run `tailnet-share --help` first).
 
 ## Local instructions
