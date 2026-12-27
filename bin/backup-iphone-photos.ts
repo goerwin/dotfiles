@@ -17,8 +17,9 @@
 //
 // Library/ has what the files don't: the dates shown in Photos, favorites,
 // locations and albums in library.json, and the phone's whole Photos database.
-// The year and month folders and the files' dates follow the date in Photos; the
-// date inside each file stays the original. Reading that database isn't
+// The year and month folders and the files' dates follow the date in Photos. When
+// you change it there, the new date is also written inside the copy, and the
+// original isn't kept. Reading that database isn't
 // supported by Apple: when it fails, the photos are still copied.
 //
 // Apple's API doesn't list the Hidden album or Recently Deleted, so a photo you
@@ -46,6 +47,7 @@ import { createInterface as createPrompt } from 'node:readline/promises';
 import { promisify } from 'node:util';
 import {
   type Library,
+  type LibraryPhoto,
   readLibrary,
   saveDatabase,
 } from '../lib/iphone-library.ts';
@@ -77,6 +79,7 @@ export type PhoneFile = {
   modified?: number;
   // The date shown in Photos, which the user can change.
   shown?: number;
+  changed?: boolean;
 };
 
 export type Phone = {
@@ -88,7 +91,14 @@ export type Phone = {
   copy: (index: number, folder: string) => Promise<string>;
 };
 
-type Entry = { path: string; size: number };
+type Entry = {
+  path: string;
+  // On the phone.
+  size: number;
+  // The date written inside the copy, and the size it has since then.
+  dated?: number;
+  datedSize?: number;
+};
 
 // The files this script copied. Any other file in the folder isn't its own.
 type Manifest = { device: string; files: Record<string, Entry> };
@@ -97,6 +107,8 @@ export type Options = {
   now?: Date;
   library?: { data: Library; database: string };
   freeBytes?: number;
+  // Writes a photo's date inside a new copy of the file.
+  writeDate?: (from: string, to: string, photo: LibraryPhoto) => Promise<void>;
   confirm?: (question: string) => Promise<boolean>;
   log?: (line: string) => void;
   progress?: (line: string) => void;
@@ -180,11 +192,22 @@ function moveToRemoved(root: string, path: string, now: Date): void {
 // and can be off by whole quarters of an hour.
 function isSame(path: string, file: PhoneFile): boolean {
   const date = dateOf(file);
-  if (date === undefined || sizeOnDisk(path) !== file.size) return false;
+  const size = sizeOnDisk(path);
+  if (date === undefined || size === undefined) return false;
+  // Writing the date inside changed its size.
+  if (size !== file.size && !file.changed) return false;
   const quarter = 15 * 60_000;
   const off = Math.abs(lstatSync(path).mtimeMs - date);
   const rest = off % quarter;
   return off < DAY_MS + 2000 && Math.min(rest, quarter - rest) < 2000;
+}
+
+// Whether the backup still has the file as it is on the phone.
+function isIntact(root: string, entry: Entry, file: PhoneFile): boolean {
+  return (
+    entry.size === file.size &&
+    sizeOnDisk(join(root, entry.path)) === (entry.datedSize ?? entry.size)
+  );
 }
 
 // Sets the dates Finder shows as created and modified.
@@ -265,6 +288,18 @@ export async function backup(
   }
 }
 
+async function writeDateInside(
+  from: string,
+  to: string,
+  { date, offset }: LibraryPhoto,
+): Promise<void> {
+  const helper = join(import.meta.dirname, '../lib/set-photo-date.swift');
+  const args = [helper, from, to, String(date / 1000), String(offset)];
+  await promisify(execFile)('swift', args).catch((error) => {
+    throw new Error((error.stderr || error.message).trim());
+  });
+}
+
 async function sync(
   phone: Phone,
   root: string,
@@ -272,6 +307,7 @@ async function sync(
     now = new Date(),
     library,
     freeBytes,
+    writeDate = writeDateInside,
     confirm = async () => false,
     log = () => {},
     progress = () => {},
@@ -284,10 +320,10 @@ async function sync(
     );
   }
   const entries = manifest.files;
-  const files = phone.files.map((file) => ({
-    ...file,
-    shown: library?.data.photos[photoId(file)]?.date,
-  }));
+  const files = phone.files.map((file) => {
+    const shown = library?.data.photos[photoId(file)];
+    return { ...file, shown: shown?.date, changed: shown?.changed };
+  });
 
   const used = new Set(
     Object.values(entries).map((entry) => entry.path.toLowerCase()),
@@ -297,15 +333,48 @@ async function sync(
   rmSync(partial, { recursive: true, force: true });
   mkdirSync(partial);
 
+  // Writes the date in Photos inside a file, when the user changed it there.
+  // Returns whether it did. A file that can't have it keeps its own.
+  const undated: string[] = [];
+  const dateInside = async (path: string, file: PhoneFile, entry: Entry) => {
+    const shown = library?.data.photos[photoId(file)];
+    if (!shown || extname(file.name).toUpperCase() === '.AAE') return false;
+    // Also when it was changed back to the original.
+    if (!shown.changed && entry.dated === undefined) return false;
+    if (entry.dated === shown.date) return false;
+    const copy = join(partial, `dated${extname(file.name)}`);
+    try {
+      await writeDate(path, copy, shown);
+    } catch (error) {
+      undated.push(`${entry.path}: ${(error as Error).message}`);
+      return false;
+    }
+    renameSync(copy, path);
+    entry.dated = shown.date;
+    entry.datedSize = sizeOnDisk(path);
+    return true;
+  };
+
   // Follows dates changed in Photos.
-  const redated = files.filter((file) => {
-    const path = entries[fileKey(file)]?.path;
-    if (!path || file.shown === undefined) return false;
-    if (sizeOnDisk(join(root, path)) !== file.size) return false;
-    setDate(join(root, path), file, partial);
-    return dirname(path) !== folderOf(file);
-  });
-  for (const moved of Map.groupBy(redated, (file) => file.asset).values()) {
+  const redated = new Set<PhoneFile>();
+  const moves: PhoneFile[] = [];
+  for (const file of files) {
+    const entry = entries[fileKey(file)];
+    if (!entry || file.shown === undefined || !isIntact(root, entry, file)) {
+      continue;
+    }
+    const path = join(root, entry.path);
+    if (await dateInside(path, file, entry)) {
+      saveManifest(root, manifest);
+      redated.add(file);
+    }
+    setDate(path, file, partial);
+    if (dirname(entry.path) !== folderOf(file)) {
+      moves.push(file);
+      redated.add(file);
+    }
+  }
+  for (const moved of Map.groupBy(moves, (file) => file.asset).values()) {
     newPaths(root, moved, used).forEach((path, i) => {
       const entry = entries[fileKey(moved[i])];
       mkdirSync(dirname(join(root, path)), { recursive: true });
@@ -316,8 +385,8 @@ async function sync(
       saveManifest(root, manifest);
     });
   }
-  if (redated.length) {
-    log(`📅 Moved ${count(redated.length)} whose date changed in Photos`);
+  if (redated.size) {
+    log(`📅 Updated ${count(redated.size)} whose date changed in Photos`);
   }
 
   const copies: { index: number; path: string }[] = [];
@@ -327,10 +396,7 @@ async function sync(
     // Dates don't count: macOS can report them hours off (see isSame).
     if (!entry) {
       newFiles.set(file.asset, [...(newFiles.get(file.asset) ?? []), index]);
-    } else if (
-      entry.size !== file.size ||
-      sizeOnDisk(join(root, entry.path)) !== file.size
-    ) {
+    } else if (!isIntact(root, entry, file)) {
       copies.push({ index, path: entry.path });
     }
   });
@@ -339,7 +405,12 @@ async function sync(
     newPaths(root, added, used).forEach((path, i) => {
       used.add(path.toLowerCase());
       if (existsSync(join(root, path))) {
-        entries[fileKey(added[i])] = { path, size: added[i].size };
+        const { size, changed, shown } = added[i];
+        const datedSize = sizeOnDisk(join(root, path));
+        entries[fileKey(added[i])] =
+          changed && datedSize !== size
+            ? { path, size, dated: shown, datedSize }
+            : { path, size };
       } else {
         copies.push({ index: indexes[i], path });
       }
@@ -373,13 +444,15 @@ async function sync(
       if (got !== file.size) {
         throw new Error(`got ${got ?? 'no'} bytes instead of ${file.size}`);
       }
+      const entry: Entry = { path, size: file.size };
+      await dateInside(copy, file, entry);
       // Photos sorts by the file's date when a photo has none inside.
       setDate(copy, file, partial);
       // An older version, or a file changed on the Mac.
       if (existsSync(join(root, path))) moveToRemoved(root, path, now);
       mkdirSync(dirname(join(root, path)), { recursive: true });
       renameSync(copy, join(root, path));
-      entries[fileKey(file)] = { path, size: file.size };
+      entries[fileKey(file)] = entry;
       saveManifest(root, manifest);
       copied++;
     } catch (error) {
@@ -390,6 +463,13 @@ async function sync(
   }
   progress('');
   log(copied ? `✅ Copied ${count(copied)}` : '✅ Nothing new to copy');
+
+  if (undated.length) {
+    log(
+      `⚠️  Couldn't write the date in Photos inside ${count(undated.length)}, only in Finder:`,
+    );
+    for (const problem of undated.slice(0, 10)) log(`   ${problem}`);
+  }
 
   if (failures.length) {
     log(`❌ ${count(failures.length)} couldn't be copied:`);

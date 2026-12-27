@@ -5,12 +5,20 @@
 import { renameSync, rmSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 
+export type LibraryPhoto = {
+  // Milliseconds since 1970, and the time zone's offset from UTC in seconds.
+  date: number;
+  offset: number;
+  // The user changed the date in Photos, so the file has another one.
+  changed: boolean;
+  favorite: boolean;
+  latitude?: number;
+  longitude?: number;
+};
+
 export type Library = {
-  // By the photo's ID. Dates are milliseconds since 1970.
-  photos: Record<
-    string,
-    { date: number; favorite: boolean; latitude?: number; longitude?: number }
-  >;
+  // By the photo's ID.
+  photos: Record<string, LibraryPhoto>;
   // The user's albums, with their photos in order.
   albums: { name: string; folder?: string; photos: string[] }[];
 };
@@ -20,6 +28,14 @@ const EPOCH_2001 = 978_307_200;
 
 const USER_ALBUM = 2;
 const USER_FOLDER = 4000;
+
+// Compares the local time in Photos with the one the photo came with, which is
+// like "2024:02:09 09:48:00".
+function isChanged(shown: number, original: string | null): boolean {
+  const [day, time] = (original ?? '').slice(0, 19).split(' ');
+  const taken = Date.parse(`${day.replaceAll(':', '-')}T${time}Z`);
+  return Math.abs(shown - taken) > 60_000;
+}
 
 export function readLibrary(path: string): Library {
   const database = new DatabaseSync(path);
@@ -40,15 +56,23 @@ export function readLibrary(path: string): Library {
       favorite: number;
       latitude: number | null;
       longitude: number | null;
+      offset: number | null;
+      original: string | null;
     }>(
-      `SELECT Z_PK AS key, ZUUID AS id, ZDATECREATED AS date, ZFAVORITE AS favorite,
-         ZLATITUDE AS latitude, ZLONGITUDE AS longitude
-       FROM ZASSET WHERE ZTRASHEDSTATE = 0 AND ZHIDDEN = 0 AND ZDATECREATED IS NOT NULL`,
+      `SELECT a.Z_PK AS key, a.ZUUID AS id, a.ZDATECREATED AS date, a.ZFAVORITE AS favorite,
+         a.ZLATITUDE AS latitude, a.ZLONGITUDE AS longitude,
+         x.ZTIMEZONEOFFSET AS offset, x.ZEXIFTIMESTAMPSTRING AS original
+       FROM ZASSET a LEFT JOIN ZADDITIONALASSETATTRIBUTES x ON x.ZASSET = a.Z_PK
+       WHERE a.ZTRASHEDSTATE = 0 AND a.ZHIDDEN = 0 AND a.ZDATECREATED IS NOT NULL`,
     )) {
-      const { key, id, date, favorite, latitude, longitude } = row;
+      const { key, id, favorite, latitude, longitude } = row;
+      const date = Math.round((row.date + EPOCH_2001) * 1000);
+      const offset = row.offset ?? 0;
       ids.set(key, id);
       photos[id] = {
-        date: Math.round((date + EPOCH_2001) * 1000),
+        date,
+        offset,
+        changed: isChanged(date + offset * 1000, row.original),
         favorite: favorite === 1,
         // -180, -180 means no location.
         ...(latitude !== null && longitude !== null && latitude >= -90

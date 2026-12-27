@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import {
   existsSync,
   mkdirSync,
@@ -338,6 +339,8 @@ function makeDatabase(joinTable = 'Z_35ASSETS'): string {
       ZLATITUDE REAL, ZLONGITUDE REAL, ZTRASHEDSTATE INTEGER, ZHIDDEN INTEGER);
     INSERT INTO ZASSET VALUES (1, 'A', 0, 1, 4.6, -74.1, 0, 0), (2, 'B', 86400, 0, -180, -180, 0, 0),
       (3, 'TRASHED', 0, 0, NULL, NULL, 1, 0), (4, 'HIDDEN', 0, 0, NULL, NULL, 0, 1);
+    CREATE TABLE ZADDITIONALASSETATTRIBUTES (ZASSET INTEGER, ZTIMEZONEOFFSET INTEGER, ZEXIFTIMESTAMPSTRING TEXT);
+    INSERT INTO ZADDITIONALASSETATTRIBUTES VALUES (1, -18000, '2000:12:31 19:00:00'), (2, 3600, '2026:11:12 00:48:20');
     CREATE TABLE ZGENERICALBUM (Z_PK INTEGER, ZKIND INTEGER, ZTITLE TEXT, ZTRASHEDSTATE INTEGER,
       ZPARENTFOLDER INTEGER, Z_FOK_PARENTFOLDER INTEGER);
     INSERT INTO ZGENERICALBUM VALUES (9, 3999, NULL, 0, NULL, 0), (8, 4000, 'Trips', 0, 9, 1),
@@ -354,11 +357,18 @@ test('reads dates, favorites, locations and albums from the Photos database', ()
     photos: {
       A: {
         date: Date.parse('2001-01-01T00:00:00Z'),
+        offset: -18000,
+        changed: false,
         favorite: true,
         latitude: 4.6,
         longitude: -74.1,
       },
-      B: { date: Date.parse('2001-01-02T00:00:00Z'), favorite: false },
+      B: {
+        date: Date.parse('2001-01-02T00:00:00Z'),
+        offset: 3600,
+        changed: true,
+        favorite: false,
+      },
     },
     albums: [
       { name: 'Food', photos: ['A'] },
@@ -368,13 +378,13 @@ test('reads dates, favorites, locations and albums from the Photos database', ()
   assert.throws(() => readLibrary(makeDatabase('OTHER')), /the albums moved/);
 });
 
-const makeLibrary = (dates: Record<string, string>) => ({
+const makeLibrary = (dates: Record<string, string>, changed = false) => ({
   database: makeDatabase(),
   data: {
     photos: Object.fromEntries(
       Object.entries(dates).map(([id, date]) => [
         id,
-        { date: Date.parse(date), favorite: false },
+        { date: Date.parse(date), offset: 0, changed, favorite: false },
       ]),
     ),
     albums: [],
@@ -443,6 +453,121 @@ test('Finder shows the date in Photos as created, also after moving it forward',
     assert.equal(readFileSync(path, 'utf8'), 'A IMG_1.HEIC');
   }
   assert.deepEqual(phone.copies, ['IMG_1.HEIC']);
+});
+
+// Stands for the real one, which needs macOS: adds the date to the content.
+const writeDate: Options['writeDate'] = async (from, to, { date }) =>
+  writeFileSync(
+    to,
+    `${readFileSync(from, 'utf8').split('|')[0]}|${new Date(date).getFullYear()}`,
+  );
+
+test('writes a date changed in Photos inside the file, once', async () => {
+  const root = makeRoot();
+  const files = [photo('A', 'IMG_1.HEIC'), photo('A', 'IMG_1.AAE')];
+  const inside = (path: string) => readFileSync(join(root, path), 'utf8');
+  const phone = makePhone(files);
+  const at = (date: string, changed: boolean) =>
+    run(root, phone, { library: makeLibrary({ A: date }, changed), writeDate });
+
+  await at('2025-04-18T12:00:00', false);
+  assert.equal(inside('2025/04/IMG_1.HEIC'), 'A IMG_1.HEIC');
+
+  const changed = await at('2024-02-09T12:00:00', true);
+  assert.match(changed.output, /Updated 2 files whose date changed/);
+  assert.equal(inside('2024/02/IMG_1.HEIC'), 'A IMG_1.HEIC|2024');
+  assert.equal(inside('2024/02/IMG_1.AAE'), 'A IMG_1.AAE');
+
+  const again = await at('2024-02-09T12:00:00', true);
+  assert.doesNotMatch(again.output, /Updated/);
+
+  await at('2025-04-18T12:00:00', false);
+  assert.equal(inside('2025/04/IMG_1.HEIC'), 'A IMG_1.HEIC|2025');
+  assert.deepEqual(phone.copies, ['IMG_1.HEIC', 'IMG_1.AAE']);
+  assert.ok(!existsSync(join(root, 'Removed')));
+});
+
+test('writes the date in new files too, and recognizes them without the manifest', async () => {
+  const root = makeRoot();
+  const phone = makePhone([photo('A', 'IMG_1.HEIC')]);
+  const library = makeLibrary({ A: '2024-02-09T12:00:00' }, true);
+  await run(root, phone, { library, writeDate });
+  rmSync(join(root, '.iphone-backup.json'));
+  await run(root, phone, { library, writeDate });
+  await run(root, phone, { library, writeDate });
+  assert.deepEqual(phone.copies, ['IMG_1.HEIC']);
+  assert.equal(
+    readFileSync(join(root, '2024/02/IMG_1.HEIC'), 'utf8'),
+    'A IMG_1.HEIC|2024',
+  );
+});
+
+test('keeps the photo when its date cannot be written inside', async () => {
+  const root = makeRoot();
+  const result = await run(root, makePhone([photo('A', 'IMG_1.HEIC')]), {
+    library: makeLibrary({ A: '2024-02-09T12:00:00' }, true),
+    writeDate: async () => {
+      throw new Error('not supported');
+    },
+  });
+  assert.deepEqual([result.copied, result.failed], [1, 0]);
+  assert.match(result.output, /IMG_1\.HEIC: not supported/);
+  assert.equal(
+    readFileSync(join(root, '2024/02/IMG_1.HEIC'), 'utf8'),
+    'A IMG_1.HEIC',
+  );
+});
+
+// ImageIO writes the date in a JPEG, but not over the one a HEIC already has.
+test('sets the date inside real images', {
+  skip: process.platform !== 'darwin',
+}, () => {
+  const folder = makeRoot();
+  const path = (name: string) => join(folder, name);
+  const pixel =
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  writeFileSync(path('small.png'), Buffer.from(pixel, 'base64'));
+  // EXIF dates are plain text.
+  const dates = (name: string) => {
+    const text = readFileSync(path(name), 'latin1');
+    return [...new Set(text.match(/\d{4}:\d\d:\d\d \d\d:\d\d:\d\d/g))];
+  };
+  const run = (command: string, ...args: string[]) =>
+    execFileSync(command, args, { encoding: 'utf8', stdio: 'pipe' });
+  const setDate = (from: string, to: string, date: string) =>
+    run(
+      'swift',
+      join(import.meta.dirname, '../../lib/set-photo-date.swift'),
+      path(from),
+      path(to),
+      String(Date.parse(date) / 1000),
+      '-18000',
+    );
+  run(
+    'sips',
+    '-z',
+    '64',
+    '64',
+    '-s',
+    'format',
+    'jpeg',
+    path('small.png'),
+    '--out',
+    path('a.jpg'),
+  );
+  setDate('a.jpg', 'dated.jpg', '2012-03-04T15:00:00Z');
+  run(
+    'sips',
+    '-s',
+    'format',
+    'heic',
+    path('dated.jpg'),
+    '--out',
+    path('b.heic'),
+  );
+  assert.deepEqual(dates('b.heic'), ['2012:03:04 10:00:00']);
+  setDate('b.heic', 'dated.heic', '2024-02-09T14:48:00Z');
+  assert.deepEqual(dates('dated.heic'), ['2024:02:09 09:48:00']);
 });
 
 test('keeps the last saved albums when photos were kept or a copy failed', async () => {
