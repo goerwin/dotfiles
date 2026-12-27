@@ -4,7 +4,7 @@ service_tier = "default"
 approval_policy = "on-request"
 sandbox_mode = "workspace-write"
 
-# Goerwin-* skills task records live outside the worktree.
+# goerwin-ui keeps its pages outside the worktree.
 [sandbox_workspace_write]
 writable_roots = ["{{HOME}}/.goerwin"]
 

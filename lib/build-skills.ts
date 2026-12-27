@@ -4,7 +4,7 @@
 // `[Include: name.md#heading](../shared/name.md#heading)` with just that
 // heading's section. Links resolve from the including file's folder and
 // anchors use GitHub's heading slugs, so the lines also work as links on
-// GitHub. `node lib/build-skills.ts DIR` builds into DIR instead of build/.
+// GitHub.
 
 import {
   mkdirSync,
@@ -13,17 +13,13 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { basename, dirname, join, relative, resolve } from 'node:path';
+import { basename, dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const sourcesDir = join(root, 'agents/skills');
 const sharedDir = join(sourcesDir, 'shared');
-// An optional argument builds into another folder, so parallel test runs
-// don't share build/.
-const buildDir = process.argv[2]
-  ? resolve(process.argv[2])
-  : join(root, 'build');
+const buildDir = join(root, 'build');
 const outputDir = join(buildDir, 'skills');
 const agentsFile = join(root, 'agents/AGENTS.md');
 const includePattern = /^\[Include: ([^\]]+)\]\(([^)]+)\)$/gm;

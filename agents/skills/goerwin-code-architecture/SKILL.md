@@ -1,8 +1,7 @@
 ---
 name: goerwin-code-architecture
-description: Review a codebase or folder for structure, dependency direction, duplication, hacky or unused code, and other design risks, and save the findings in its task folder. Never fixes. Use only when explicitly invoked.
+description: Review a codebase or folder for structure, dependency direction, duplication, hacky or unused code, and other design risks, and report the findings. Never fixes. Use only when the user asks for an architecture review or audit of existing code, by name or in plain words, not for a normal code review or refactor.
 argument-hint: "[folder]"
-disable-model-invocation: true
 ---
 
 # Goerwin Code Architecture
@@ -11,22 +10,15 @@ Review existing code for refactoring opportunities, duplication, hacky
 implementations, unused code, poor design decisions, and other risks that make
 it unstable or fragile. Only report; never change code.
 
-Run it on a branch made for the cleanup, so fixes don't land in unrelated
-work.
-
-1. Read the [task](#task). Stop when there's none, and suggest defining a
-   cleanup task for the area first.
-2. Pick the scope: the folder the user named, or else the area the task
-   describes. When that's still too large, ask for a folder, feature, or
-   layer, or start with the highest-impact areas.
-3. Stop when there are uncommitted changes (`git status --porcelain`): a
-   review must match a commit.
-4. Map the folder structure, entry points, and existing conventions before
+1. Pick the scope: the folder or area the user named, or else the whole
+   repository. When that's too large, start with the highest-impact areas and
+   say what you left out.
+2. Map the folder structure, entry points, and existing conventions before
    judging anything. Read the repository's `AGENTS.md`,
    `.github/copilot-instructions.md`, and `.github/instructions/*`. Respect
    the architecture the project already uses instead of replacing it with a
    different style.
-5. Look for the [issues](#issues), with pre-existing code in scope, plus:
+3. Look for the [issues](#issues), plus:
    - **Iteration drift (top priority):** additive patching piled up over many
      small requests, often by AI. Each step looks fine; together they create
      debt no single step fixes. Look for near-duplicate helpers or
@@ -41,11 +33,45 @@ work.
      isolation with fakes only at its edges.
    - **Unused code:** check indirect usages first (dynamic imports, config
      files, routes, public exports, scripts, tests).
-6. Write the pass to a [review file](#review-files), with `scope` set to the
-   reviewed paths. List every affected path.
+4. Verify each finding against the code before reporting it.
 
-End with the review file's path, a one-line assessment, and the findings
-counted by severity. Suggest the [next step](#next-step): triage the findings.
+## Report
+
+Start with a one-line assessment, then list the findings, most important
+first. Each one has a number, a short title, a severity, every affected path,
+the evidence, and a brief root-cause fix. Severity is high (breaks behavior or
+keeps causing bugs), medium (worth fixing soon), or low (minor or optional).
+Don't pad: when an area is clean, say so. End by asking which findings to fix.
+
+## Issues
+
+- **Bugs:** broken edge cases and missing behavior.
+- **Design:** code that's needlessly complex, hard to follow, or poorly
+  structured when a simpler shape would do; departures from established
+  patterns that harm correctness or maintenance; reimplemented platform,
+  framework, or library features. Show the alternative that removes code.
+- **Testability:** logic that reaches an
+  [edge](#dependencies-and-testability) directly (calls `fetch`, reads
+  `Date.now()` or `process.env`, builds an SDK client) instead of taking it
+  as a dependency, so a test would have to mock modules or hit the real
+  thing. Show the injected shape.
+- **Duplication:** logic, components, or styles repeated instead of reused.
+- **Workarounds:** fixes that hide a cause (sleeps, retries, casts,
+  suppressions, special cases), or test-only changes that force a pass.
+- **Hardcoded values** that should adapt or come from one source: fixed sizes
+  where a fluid layout fits, repeated magic numbers, and literals that bypass
+  the project's design tokens, theme, config, or constants (colors, spacing,
+  breakpoints, URLs, limits, timeouts). Leave clear one-off values alone.
+- **AI slop:** code that adds nothing or exists only because of an earlier
+  pass, such as compatibility shims, fallbacks, aliases, or dual paths for old
+  behavior that nothing uses; comments that break the [code rules](#code).
+- **Docs:** docs that break the [code rules](#code), contradict the code, or
+  are left for removed features.
+- **Tests:** tests that break the [testing rules](#testing): they duplicate
+  coverage, check implementation details, or wouldn't fail when their
+  behavior breaks. Missing coverage for important behavior.
+
+Skip formatting, speculation, praise, and generated files.
 
 ## Structure
 
@@ -83,14 +109,4 @@ lib/          # adapters for external services (api, storage, auth)
 utils/        # small generic helpers (date, format...)
 ```
 
-[Include: read-task.md](../shared/read-task.md)
-
-[Include: task-folder.md](../shared/task-folder.md)
-
-[Include: review.md#issues](../shared/review.md#issues)
-
-[Include: review-file.md](../shared/review-file.md)
-
 [Include: code.md](../shared/code.md)
-
-[Include: next-step.md](../shared/next-step.md)

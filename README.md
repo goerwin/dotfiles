@@ -151,16 +151,14 @@ make test             # Script and mod tests, and a skills build
 make ci               # Both of the above, as CI does
 make build-skills     # Preview built skills and AGENTS.md in build/
 make verify-herdr     # Check the installed Herdr App mods
-make test-skills-unit # The skills e2e harness's own tests (macOS, free)
-make test-skills      # Run the skills end to end with agents (costs tokens)
 ```
 
 ## Skills
 
 [`agents/skills/`](agents/skills) holds the `goerwin-*` skills for day-to-day
-work. They run only when called by name, except `goerwin-ui`, which agents
-pick on their own to show pages and collect answers. It keeps its pages in
-`~/.goerwin/ui/`. A skill's `tests/` run with `make test` and aren't
+work. Agents run them when asked, by name or in plain words. They also pick
+`goerwin-ui` on their own to show pages and collect answers. It keeps its
+pages in `~/.goerwin/ui/`. A skill's `tests/` run with `make test` and aren't
 installed.
 
 A `[Include: name.md](../shared/name.md)` line pulls in

@@ -19,8 +19,7 @@
     "extensions/*/tests",
     "generators",
     "home/.*/**/*.ts",
-    "lib",
-    "tests"
+    "lib"
   ],
   "exclude": [
     // Code that runs inside Hammerspoon: generators/hammerspoon has its own

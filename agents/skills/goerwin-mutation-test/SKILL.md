@@ -1,8 +1,7 @@
 ---
 name: goerwin-mutation-test
-description: Mutation-test the tests of a change, a set of folders or files, or the whole repo, and save the behavior no test protects and the tests that are noise in its task folder. Reports only; restores every mutated file. Use only when explicitly invoked.
+description: Mutation-test the tests of a change, a set of folders or files, or the whole repo, and report the behavior no test protects and the tests that are noise. Reports only; restores every mutated file. Use only when the user asks for mutation testing or whether the tests really catch bugs, by name or in plain words.
 argument-hint: "[change | paths | repo]"
-disable-model-invocation: true
 ---
 
 # Goerwin Mutation Test
@@ -17,8 +16,11 @@ restore every mutated file and never keep changes.
 Read the scope from the user's request first, and ask when it's unclear:
 
 - **Change** (default, or "my changes", "this branch"): the non-test lines
-  changed since the [base](#base). Run the tests the change adds or edits,
-  plus the existing tests for the touched modules. Pick 5 to 20 mutants.
+  changed since the base: the merge base with the PR's base branch, or with
+  the remote default branch when there's no PR (run `git fetch` first). When
+  you're on the default branch, that's the unpushed commits, or the commits
+  the user names. Run the tests the change adds or edits, plus the existing
+  tests for the touched modules. Pick 5 to 20 mutants.
 - **Paths** (folders, files, or a feature by name): all non-test code in
   them.
 - **Repo** ("whole repo", "the project", "everything"): all non-test source
@@ -36,12 +38,8 @@ without asking.
 
 ## Setup
 
-- Read the [task](#task), and stop when there's none. For paths and repo
-  scopes, run this on a branch made for that cleanup, so fixes don't land in
-  unrelated work.
 - Stop when there are uncommitted changes (`git status --porcelain`), so
-  every mutated file can be restored from git and the review matches a
-  commit.
+  every mutated file can be restored from git.
 - Run the scoped tests twice on unmodified code. They must pass both times;
   when they fail or flake, stop and report that instead.
 - Don't run this while another agent is editing the same checkout. Never
@@ -84,10 +82,10 @@ elsewhere counts. When done, confirm `git status` shows no changes.
 
 ## Report
 
-Write the pass to a [review file](#review-files). Every finding is in the
-Tests area, and names the assertion to add, or the test to
-remove or merge, plus the mutants to rerun once it's fixed. For paths and repo
-scopes, set `scope` to the paths. After the findings, add:
+Start with the score and a one-line assessment, then list the findings, most
+important first. Each one has a number, a short title, a severity (high,
+medium or low), the location, the assertion to add or the test to remove or
+merge, and the mutants to rerun once it's fixed. After the findings, add:
 
 ~~~md
 ## Mutants
@@ -107,17 +105,6 @@ Score: 9/11 killed (2 equivalent skipped)
 | `renders cart` | none | none |
 ~~~
 
-End with the review file's path, the score, and the findings counted by
-severity. Suggest the [next step](#next-step): triage the findings.
-
-[Include: read-task.md](../shared/read-task.md)
-
-[Include: task-folder.md](../shared/task-folder.md)
-
-[Include: base.md](../shared/base.md)
-
-[Include: review-file.md](../shared/review-file.md)
+End by asking which findings to fix.
 
 [Include: code.md](../shared/code.md)
-
-[Include: next-step.md](../shared/next-step.md)

@@ -4,7 +4,7 @@ TSC := pnpm exec tsc
 HS2_APP := /Applications/Hammerspoon 2.app
 FORCE_FLAG := $(if $(FORCE),--force)
 
-.PHONY: ci lint fix test test-skills-unit test-skills test-skills-codex build-skills install-skills install verify-herdr install-apps backup-brewfile install-brew
+.PHONY: ci lint fix test build-skills install-skills install verify-herdr install-apps backup-brewfile install-brew
 
 node_modules: pnpm-lock.yaml
 	pnpm install --frozen-lockfile
@@ -25,22 +25,6 @@ test: node_modules build-skills
 	node --experimental-vm-modules --no-warnings=ExperimentalWarning --test \
 		'generators/**/tests/*.test.ts' 'bin/tests/*.test.ts' 'lib/tests/*.test.ts' 'extensions/*/tests/*.test.ts' 'home/.*/**/tests/*.test.ts' \
 		'agents/skills/*/tests/*.test.ts'
-
-# The skills e2e harness's own tests: no agents or tokens, but they need the
-# macOS sandbox and wt, so CI doesn't run them.
-test-skills-unit:
-	node --test tests/skills-e2e/fake-gh/gh.test.ts tests/skills-e2e/lib/sandbox.test.ts
-
-# Runs the goerwin-* skills end to end with headless agents (costs tokens):
-# make test-skills SCENARIOS="own-branch" AGENT=claude MODEL=sonnet RUNS=1
-test-skills: test-skills-unit
-	caffeinate -i node tests/skills-e2e/run.ts $(SCENARIOS) --agent $(or $(AGENT),claude) \
-		$(if $(MODEL),--model $(MODEL)) $(if $(EFFORT),--effort $(EFFORT)) \
-		--runs $(or $(RUNS),1) --parallel
-
-# Optional second opinion: the same scenarios with Codex (gpt-5.6-terra, high).
-test-skills-codex:
-	$(MAKE) test-skills AGENT=codex
 
 build-skills:
 	node lib/build-skills.ts

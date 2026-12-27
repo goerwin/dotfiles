@@ -1,7 +1,6 @@
 ---
 name: goerwin-disk-cleanup
-description: Find what's using disk space on this Mac (macOS only) and delete only what the user approves. Use only when explicitly invoked.
-disable-model-invocation: true
+description: Find what's using disk space on this Mac (macOS only) and delete only what the user approves. Use only when the user asks to free up or check disk space, by name or in plain words.
 ---
 
 # Goerwin Disk Cleanup
