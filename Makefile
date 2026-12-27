@@ -3,6 +3,7 @@ BIOME := pnpm exec biome
 TSC := pnpm exec tsc
 HS2_APP := /Applications/Hammerspoon 2.app
 FORCE_FLAG := $(if $(FORCE),--force)
+PHOTOS_FLAG := $(if $(PHOTOS),--photos)
 
 .PHONY: ci lint fix test build-skills install-skills install verify-herdr install-apps backup-brewfile install-brew
 
@@ -40,7 +41,7 @@ verify-herdr:
 	@./bin/verify-herdr.zsh
 
 install-apps:
-	@node bin/install-apps.ts $(FORCE_FLAG) "$(APP)" "$(PLATFORM)"
+	@node bin/install-apps.ts $(FORCE_FLAG) $(PHOTOS_FLAG) "$(APP)" "$(PLATFORM)"
 
 backup-brewfile:
 	@./bin/backup-brewfile.zsh

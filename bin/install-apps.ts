@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // alfred-title: Install Apps
-// alfred-subtitle: Pull and install changed apps · Tab → an app, ios or mac, and/or --force
-// alfred-args: e.g. mic-muter, financer ios · ios or mac · --force · help = list apps
+// alfred-subtitle: Pull and install changed apps · Tab → an app, ios or mac, --photos and/or --force
+// alfred-args: e.g. mic-muter, financer ios · ios or mac · photos = Photos Backup instead of Flyder on the iPhone · --force · help
 // alfred-priority: 9
 
 // Pulls the app repos in ~/Projects, then installs the apps whose code changed
@@ -37,11 +37,15 @@ export type Install = {
   signing: 'local' | 'apple';
   name: string;
   command: string[];
+  // Removed from the iPhone first, with its data: it has the same place among
+  // the 3 apps a free Apple account can have on a phone.
+  replaces?: { app: string; bundleId: string };
 };
 
 export type Options = {
   force: boolean;
   help: boolean;
+  photos: boolean;
   platform?: Platform;
   app?: string;
 };
@@ -49,8 +53,9 @@ export type Options = {
 // Raised for bad input, which also prints the usage.
 export class UsageError extends Error {}
 
-// Every install, in install order.
-export function appInstalls(projects: string): Install[] {
+// Every install, in install order. Photos Backup takes Flyder's place on the
+// iPhone with `photos`, and Flyder takes it back without it.
+export function appInstalls(projects: string, photos = false): Install[] {
   const make = (dir: string, target: string) => [
     'make',
     '-C',
@@ -114,12 +119,32 @@ export function appInstalls(projects: string): Install[] {
       name: 'Flyder',
       command: make('flyder', 'install'),
     },
+    photos
+      ? {
+          app: 'ios-photos-backup',
+          platform: 'ios',
+          signing: 'apple',
+          name: 'Photos Backup (iOS)',
+          command: make('ios-photos-backup', 'install'),
+          replaces: { app: 'flyder', bundleId: 'com.goerwin.flyder' },
+        }
+      : {
+          app: 'flyder',
+          platform: 'ios',
+          signing: 'apple',
+          name: 'Flyder (iOS)',
+          command: make('flyder', 'ios-install'),
+          replaces: {
+            app: 'ios-photos-backup',
+            bundleId: 'com.goerwin.photosbackup',
+          },
+        },
     {
-      app: 'flyder',
-      platform: 'ios',
-      signing: 'apple',
-      name: 'Flyder (iOS)',
-      command: make('flyder', 'ios-install'),
+      app: 'ios-photos-backup',
+      platform: 'mac',
+      signing: 'local',
+      name: 'Photos Backup (macOS)',
+      command: make('ios-photos-backup', 'install-mac'),
     },
     {
       app: 'agentdesk',
@@ -153,8 +178,10 @@ export function parseArguments(args: string[]): Options {
   const platforms = new Set<Platform>();
   if (values.ios) platforms.add('ios');
   if (values.mac || values.macos) platforms.add('mac');
+  let photos = values.photos ?? false;
   const appWords = positionals.filter((word) => {
-    if (word === 'ios') platforms.add('ios');
+    if (word === 'photos') photos = true;
+    else if (word === 'ios') platforms.add('ios');
     else if (word === 'mac' || word === 'macos') platforms.add('mac');
     else return true;
     return false;
@@ -167,6 +194,7 @@ export function parseArguments(args: string[]): Options {
     force: values.force ?? false,
     help:
       (values.help ?? false) || (app !== undefined && /^(help|h)$/.test(app)),
+    photos,
     platform: [...platforms][0],
     app,
   };
@@ -178,6 +206,7 @@ function parseWords(words: string[]) {
     allowPositionals: true,
     options: {
       force: { type: 'boolean' },
+      photos: { type: 'boolean' },
       ios: { type: 'boolean' },
       mac: { type: 'boolean' },
       macos: { type: 'boolean' },
@@ -188,9 +217,10 @@ function parseWords(words: string[]) {
 
 export function usage(installs: Install[]): string {
   return [
-    'Usage: install-apps.ts [--force] [app] [ios|mac]',
+    'Usage: install-apps.ts [--force] [--photos] [app] [ios|mac]',
     `Apps: ${appNames(installs).join(', ')}`,
     'Omit the app to install all. ios or mac installs only that platform.',
+    '--photos puts Photos Backup on the iPhone in place of Flyder; without it, Flyder comes back.',
     'Apps already installed from their current commit are skipped; --force reinstalls them.',
     'INSTALL_APPS_JOBS sets how many apps install at once (default 3).',
   ].join('\n');
@@ -258,8 +288,10 @@ export type StateOptions = {
   renewDays: number;
 };
 
-const statePath = (stateDir: string, install: Install) =>
-  join(stateDir, `${install.app}-${install.platform}`);
+const statePath = (
+  stateDir: string,
+  install: Pick<Install, 'app' | 'platform'>,
+) => join(stateDir, `${install.app}-${install.platform}`);
 
 // An install is up to date when its repo, clean, is on the commit it was last
 // installed from, with the same committed install files from lib/. An iOS install also needs its
@@ -315,6 +347,19 @@ export function recordInstall(
     statePath(options.stateDir, install),
     `${[commit, options.libTree, expiry].join(' ').trim()}\n`,
   );
+}
+
+// Removes the app this one replaces from the iPhone, if it's there, and forgets
+// its install, so the next run without this one puts it back.
+export function removeReplaced(
+  install: Install,
+  stateDir: string,
+  uninstall: (bundleId: string) => Promise<number>,
+): Promise<number> {
+  if (!install.replaces) return Promise.resolve(0);
+  const { app, bundleId } = install.replaces;
+  rmSync(statePath(stateDir, { app, platform: 'ios' }), { force: true });
+  return uninstall(bundleId);
 }
 
 // The iPhone UDID for the iOS installs: from the environment or this repo's
@@ -382,12 +427,13 @@ async function main(): Promise<void> {
     process.env.XDG_STATE_HOME || join(homedir(), '.local/state'),
     'install-apps',
   );
-  const all = appInstalls(projects);
 
+  let all = appInstalls(projects);
   let options: Options;
   let installs: Install[];
   try {
     options = parseArguments(process.argv.slice(2));
+    all = appInstalls(projects, options.photos);
     if (options.help) {
       console.log(usage(all));
       return;
@@ -551,6 +597,15 @@ async function main(): Promise<void> {
       label: 'Installed',
       run: async ({ spawn }) => {
         rmSync(statePath(stateDir, install), { force: true });
+        const removed = await removeReplaced(install, stateDir, (bundleId) =>
+          spawn([
+            'zsh',
+            join(dotfiles, 'lib/uninstall-ios.zsh'),
+            env.IOS_DEVICE_UDID ?? '',
+            bundleId,
+          ]),
+        );
+        if (removed !== 0) return removed;
         const code = await spawn(install.command, {
           env: { ...env, IOS_INSTALL_RESULT_FILE: resultFile },
         });

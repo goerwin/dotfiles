@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -12,6 +18,7 @@ import {
   libVersion,
   parseArguments,
   recordInstall,
+  removeReplaced,
   type StateOptions,
   selectInstalls,
   UsageError,
@@ -29,6 +36,7 @@ test('parses flags, the platform and a multi-word app', () => {
   assert.deepEqual(parseArguments(['--force', 'mic muter', 'ios']), {
     force: true,
     help: false,
+    photos: false,
     platform: 'ios',
     app: 'mic muter',
   });
@@ -38,6 +46,7 @@ test('parses everything passed as one string, in any case', () => {
   assert.deepEqual(parseArguments(['Financer --FORCE macOS']), {
     force: true,
     help: false,
+    photos: false,
     platform: 'mac',
     app: 'financer',
   });
@@ -47,6 +56,7 @@ test('ignores the empty arguments the Makefile passes', () => {
   assert.deepEqual(parseArguments(['', '']), {
     force: false,
     help: false,
+    photos: false,
     platform: undefined,
     app: undefined,
   });
@@ -58,6 +68,12 @@ test('asks for help with help, h or --help', () => {
   }
 });
 
+test('takes photos as a flag or a word', () => {
+  assert.equal(parseArguments(['--photos', 'ios']).photos, true);
+  assert.equal(parseArguments(['photos']).photos, true);
+  assert.equal(parseArguments(['photos']).app, undefined);
+});
+
 test('rejects two platforms and unknown flags', () => {
   assert.throws(() => parseArguments(['ios', '--mac']), {
     message: 'Choose one platform: ios or mac.',
@@ -66,7 +82,7 @@ test('rejects two platforms and unknown flags', () => {
 });
 
 test('selects every install, or one platform', () => {
-  const all = { force: false, help: false };
+  const all = { force: false, help: false, photos: false };
   assert.equal(selectInstalls(installs, all).length, installs.length);
   assert.deepEqual(
     names(selectInstalls(installs, { ...all, platform: 'ios' })),
@@ -74,8 +90,18 @@ test('selects every install, or one platform', () => {
   );
 });
 
+test('photos puts Photos Backup in the place of Flyder on the iPhone', () => {
+  const options = { force: false, help: false, photos: true };
+  const swapped = appInstalls('/projects', true);
+  assert.deepEqual(
+    names(selectInstalls(swapped, { ...options, platform: 'ios' })),
+    ['Financer (iOS)', 'Daylier (iOS)', 'Photos Backup (iOS)'],
+  );
+  assert.ok(names(swapped).includes('Flyder'), 'Flyder stays on the Mac');
+});
+
 test('selects one app by name, with optional dashes and spaces', () => {
-  const options = { force: false, help: false };
+  const options = { force: false, help: false, photos: false };
   assert.deepEqual(
     names(selectInstalls(installs, { ...options, app: 'mic muter' })),
     ['Mic Muter'],
@@ -177,6 +203,68 @@ test('an iOS install without a profile expiry is not recorded', () => {
   const { repo, options } = setup();
   recordInstall(ios, repo, options, join(repo, 'missing'));
   assert.equal(isCurrent(ios, repo, options), false);
+});
+
+test('replacing an app removes it, and puts it back in the next run', async () => {
+  const { repo, options, resultFile } = setup();
+  const photos = appInstalls('/projects', true).find((install) =>
+    install.name.startsWith('Photos Backup (iOS)'),
+  );
+  assert.ok(photos);
+  recordInstall(ios, repo, options, resultFile);
+  const removed: string[] = [];
+  const uninstall = async (bundleId: string) => {
+    removed.push(bundleId);
+    return 0;
+  };
+  assert.equal(await removeReplaced(photos, options.stateDir, uninstall), 0);
+  assert.equal(isCurrent(ios, repo, options), false, 'Flyder installs again');
+
+  recordInstall(photos, repo, options, resultFile);
+  await removeReplaced(ios, options.stateDir, uninstall);
+  assert.equal(isCurrent(photos, repo, options), false);
+  assert.deepEqual(removed, ['com.goerwin.flyder', 'com.goerwin.photosbackup']);
+
+  await removeReplaced(mac, options.stateDir, uninstall);
+  assert.equal(removed.length, 2, 'other apps replace nothing');
+});
+
+test('uninstall-ios.zsh removes an app only when it is on the iPhone', () => {
+  const bin = mkdtempSync(join(tmpdir(), 'install-apps-bin-'));
+  const calls = join(bin, 'calls');
+  // Fails the first uninstall, like a lost connection.
+  const xcrun = `#!/bin/zsh
+print -r -- "$*" >> ${calls}
+if [[ "$*" == *"info apps"* ]]; then
+  print "Apps installed:"
+  [[ "$*" == *here* ]] && print "App   com.example.here   1.0   1"
+  exit 0
+fi
+(( $(grep -c uninstall ${calls}) > 1 ))
+`;
+  writeFileSync(join(bin, 'xcrun'), xcrun, { mode: 0o755 });
+  const uninstalls = (bundleId: string) => {
+    writeFileSync(calls, '');
+    execFileSync(
+      'zsh',
+      [
+        join(import.meta.dirname, '../../lib/uninstall-ios.zsh'),
+        'udid',
+        bundleId,
+      ],
+      {
+        env: {
+          ...process.env,
+          PATH: `${bin}:${process.env.PATH}`,
+          UNINSTALL_RETRY_DELAY: '0',
+        },
+        stdio: 'ignore',
+      },
+    );
+    return readFileSync(calls, 'utf8').match(/uninstall app/g)?.length ?? 0;
+  };
+  assert.equal(uninstalls('com.example.gone'), 0);
+  assert.equal(uninstalls('com.example.here'), 2);
 });
 
 test('libVersion follows the committed install files only', () => {

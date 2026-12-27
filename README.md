@@ -10,6 +10,7 @@ make install                                # Dotfiles, editor settings, and age
 make install-skills                         # Agent skills and AGENTS.md only
 make install-apps APP=mic-muter             # Local apps; omit APP for all
 make install-apps APP=financer PLATFORM=ios # Only that platform (ios or mac)
+make install-apps PHOTOS=1                  # Photos Backup instead of Flyder on the iPhone
 ```
 
 These run `git pull --ff-only` first and stop if it fails. Uncommitted changes
@@ -18,6 +19,10 @@ are installed too.
 `install-apps` skips an app when its clean repo is still on the commit it was
 last installed from, and the iOS app's profile isn't near expiry. Add
 `FORCE=1` (`--force`) to reinstall anyway, e.g. after deleting an app by hand.
+A free Apple account allows 3 apps on an iPhone, so Photos Backup and Flyder
+share a place: `PHOTOS=1` (`--photos`) removes Flyder and installs Photos
+Backup, and the next run without it does the opposite. Flyder's data on the
+iPhone is lost.
 Apps install 3 at a time; set `INSTALL_APPS_JOBS=1` to install one by one.
 
 ## Layout
