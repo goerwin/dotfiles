@@ -271,6 +271,23 @@ test('recognizes its files after losing the manifest', async () => {
   assert.equal((await run(root, makePhone(many(2)))).removed, 1);
 });
 
+// The phone's dates have no time zone, so macOS can report them hours off.
+test('copies nothing again when all dates shift by hours', async () => {
+  const root = makeRoot();
+  await run(root, makePhone(many(3)));
+  const shifted = many(3).map((file) => ({
+    ...file,
+    created: taken + 2 * 3_600_000,
+    modified: taken + 2 * 3_600_000,
+  }));
+  const phone = makePhone(shifted);
+  await run(root, phone);
+  rmSync(join(root, '.iphone-backup.json'));
+  await run(root, phone);
+  assert.deepEqual(phone.copies, []);
+  assert.equal(tree(root).length, 3);
+});
+
 test('refuses a damaged manifest', async () => {
   const root = makeRoot();
   writeFileSync(join(root, '.iphone-backup.json'), '{"device"');

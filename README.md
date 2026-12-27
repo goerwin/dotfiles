@@ -144,27 +144,6 @@ make install-brew    # Install listed packages, upgrade everything, ask to remov
 `home/.Brewfile` installs as `~/.Brewfile`, so `brew bundle --global` works
 anywhere. `backup-brewfile` rewrites the file, so edits made by hand are lost.
 
-## iPhone photos
-
-```sh
-bin/backup-iphone-photos.ts                     # To ~/Pictures/iPhone Backup
-bin/backup-iphone-photos.ts /Volumes/Disk/Photos # To another folder
-```
-
-With the iPhone connected by cable and unlocked, this makes the folder match the
-photos and videos on the phone. It copies only what's new, as original files in
-year and month folders: a Live Photo is an image and a video, and an edited
-photo also has its `IMG_E` version. When every copy is right, files that are gone
-from the phone move to `Removed/<date>`, which is deleted 30 days later.
-
-Nothing is removed if a copy failed, and it asks before removing a lot at once.
-Each folder belongs to one iPhone: for a new phone, rename the old folder first.
-Files you add to it yourself, the Photos app and the phone aren't touched.
-
-Albums, the Hidden album and Recently Deleted aren't copied, because Apple's API
-doesn't list them, so hiding a photo counts as deleting it. To set up a new
-phone, transfer from the old one or restore a Finder backup, which keeps them.
-
 ## Development
 
 ```sh

@@ -6,10 +6,19 @@
 // Makes ~/Pictures/iPhone Backup, or the folder passed, match the photos and
 // videos on the iPhone. It copies what's new, checks it, and only then moves
 // what's gone from the phone to Removed/<date>, deleted KEEP_REMOVED_DAYS later.
-// Nothing is removed when a copy failed or the phone's list isn't complete.
-// Files you add to the folder yourself are left alone, and nothing on the phone
-// changes. Apple's API doesn't list the Hidden album, Recently Deleted or
-// albums, so a photo you hide counts as gone.
+// Nothing is removed when a copy failed or the phone's list isn't complete, and
+// it asks before removing a lot at once.
+//
+// The copies are the original files, in year and month folders. A Live Photo is
+// an image and a video, and an edited photo also has its IMG_E version. Nothing
+// on the phone or in the Photos app changes, and files you add to the folder
+// yourself are left alone. A folder belongs to one iPhone: for a new phone,
+// rename the old folder first.
+//
+// This isn't a way to put a phone back as it was: Apple's API doesn't give
+// albums, favorites, dates changed in Photos (the original one is used), the
+// Hidden album or Recently Deleted. So a photo you hide counts as gone. A full
+// backup of the iPhone in Finder keeps all of that.
 
 import { spawn } from 'node:child_process';
 import {
@@ -64,7 +73,7 @@ export type Phone = {
   copy: (index: number, folder: string) => Promise<string>;
 };
 
-type Entry = { path: string; size: number; modified?: number };
+type Entry = { path: string; size: number };
 
 // The files this script copied. Any other file in the folder isn't its own.
 type Manifest = { device: string; files: Record<string, Entry> };
@@ -139,14 +148,16 @@ function moveToRemoved(root: string, path: string, now: Date): void {
   renameSync(join(root, path), target);
 }
 
+// Same size and date. The phone sends dates without a time zone, so they can be
+// off by whole quarters of an hour.
 function isSame(path: string, file: PhoneFile): boolean {
-  const stats = lstatSync(path, { throwIfNoEntry: false });
-  return (
-    stats?.isFile() === true &&
-    stats.size === file.size &&
-    file.modified !== undefined &&
-    Math.abs(stats.mtimeMs - file.modified) < 2000
-  );
+  if (file.modified === undefined || sizeOnDisk(path) !== file.size) {
+    return false;
+  }
+  const quarter = 15 * 60_000;
+  const off = Math.abs(lstatSync(path).mtimeMs - file.modified);
+  const rest = off % quarter;
+  return off < DAY_MS + 2000 && Math.min(rest, quarter - rest) < 2000;
 }
 
 // Where the new files of one photo go: <year>/<month>/<name>. They share the
@@ -242,11 +253,11 @@ async function sync(
   const newFiles = new Map<string, number[]>();
   phone.files.forEach((file, index) => {
     const entry = entries[fileKey(file)];
+    // Dates don't count: macOS can report them hours off (see isSame).
     if (!entry) {
       newFiles.set(file.asset, [...(newFiles.get(file.asset) ?? []), index]);
     } else if (
       entry.size !== file.size ||
-      entry.modified !== file.modified ||
       sizeOnDisk(join(root, entry.path)) !== file.size
     ) {
       copies.push({ index, path: entry.path });
@@ -257,8 +268,7 @@ async function sync(
     newPaths(root, files, taken).forEach((path, i) => {
       taken.add(path.toLowerCase());
       if (existsSync(join(root, path))) {
-        const { size, modified } = files[i];
-        entries[fileKey(files[i])] = { path, size, modified };
+        entries[fileKey(files[i])] = { path, size: files[i].size };
       } else {
         copies.push({ index: indexes[i], path });
       }
@@ -307,11 +317,7 @@ async function sync(
       if (existsSync(join(root, path))) moveToRemoved(root, path, now);
       mkdirSync(dirname(join(root, path)), { recursive: true });
       renameSync(copy, join(root, path));
-      entries[fileKey(file)] = {
-        path,
-        size: file.size,
-        modified: file.modified,
-      };
+      entries[fileKey(file)] = { path, size: file.size };
       saveManifest(root, manifest);
       copied++;
     } catch (error) {
