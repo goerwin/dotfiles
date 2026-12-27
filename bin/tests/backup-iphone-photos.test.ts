@@ -1,0 +1,347 @@
+import assert from 'node:assert/strict';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import {
+  backup,
+  connect,
+  type Options,
+  type Phone,
+  PhoneGoneError,
+} from '../backup-iphone-photos.ts';
+
+const now = new Date('2026-12-26T12:00:00');
+const taken = new Date('2025-04-18T12:00:00').getTime();
+
+type Photo = {
+  asset: string;
+  name: string;
+  content?: string;
+  created?: number;
+  modified?: number;
+};
+
+const photo = (asset: string, name: string, more: Partial<Photo> = {}) => ({
+  asset,
+  name,
+  content: `${asset} ${name}`,
+  created: taken,
+  modified: taken,
+  ...more,
+});
+
+// A phone whose files hold their `content`. `broken` ones arrive cut short.
+function makePhone(
+  photos: Photo[],
+  {
+    broken = [] as string[],
+    ...more
+  }: Partial<Phone> & { broken?: string[] } = {},
+): Phone & { copies: string[] } {
+  const copies: string[] = [];
+  return {
+    device: 'my-iphone',
+    icloud: false,
+    files: photos.map(({ content = '', ...file }) => ({
+      ...file,
+      size: content.length,
+    })),
+    copies,
+    copy: async (index, folder) => {
+      const { name, content = '' } = photos[index];
+      copies.push(name);
+      writeFileSync(
+        join(folder, name),
+        broken.includes(name) ? content.slice(1) : content,
+      );
+      return name;
+    },
+    ...more,
+  };
+}
+
+const makeRoot = () => mkdtempSync(join(tmpdir(), 'iphone-photos-'));
+
+const run = async (root: string, phone: Phone, options: Options = {}) => {
+  const lines: string[] = [];
+  const result = await backup(phone, root, {
+    now,
+    log: (line) => lines.push(line),
+    ...options,
+  });
+  return { ...result, output: lines.join('\n') };
+};
+
+// The files of the backup, without the script's own.
+const tree = (root: string) =>
+  readdirSync(root, { recursive: true, withFileTypes: true })
+    .filter((item) => item.isFile() && item.name !== '.iphone-backup.json')
+    .map((item) => join(item.parentPath, item.name).slice(root.length + 1))
+    .sort();
+
+const many = (length: number) =>
+  Array.from({ length }, (_, i) => photo(`P${i}`, `IMG_${i}.HEIC`));
+
+test('copies everything into year and month folders, with its date', async () => {
+  const root = makeRoot();
+  const result = await run(
+    root,
+    makePhone([
+      photo('A', 'IMG_1.HEIC'),
+      photo('A', 'IMG_1.MOV'),
+      photo('B', 'IMG_2.PNG', { created: undefined, modified: undefined }),
+    ]),
+  );
+  assert.equal(result.copied, 3);
+  assert.deepEqual(tree(root), [
+    '2025/04/IMG_1.HEIC',
+    '2025/04/IMG_1.MOV',
+    'No date/IMG_2.PNG',
+  ]);
+  assert.equal(statSync(join(root, '2025/04/IMG_1.HEIC')).mtimeMs, taken);
+});
+
+test('copies only what is new on the next run', async () => {
+  const root = makeRoot();
+  const first = photo('A', 'IMG_1.HEIC');
+  await run(root, makePhone([first]));
+  const phone = makePhone([first, photo('B', 'IMG_2.HEIC')]);
+  await run(root, phone);
+  assert.deepEqual(phone.copies, ['IMG_2.HEIC']);
+});
+
+test('moves what is gone from the phone to Removed', async () => {
+  const root = makeRoot();
+  const kept = photo('A', 'IMG_1.HEIC');
+  await run(root, makePhone([kept, photo('B', 'IMG_2.HEIC')]));
+  const result = await run(root, makePhone([kept]));
+  assert.equal(result.removed, 1);
+  assert.deepEqual(tree(root), [
+    '2025/04/IMG_1.HEIC',
+    'Removed/2026-12-26/2025/04/IMG_2.HEIC',
+  ]);
+  assert.equal((await run(root, makePhone([kept]))).removed, 0);
+});
+
+test('copies a photo again when it comes back from Recently Deleted', async () => {
+  const root = makeRoot();
+  const both = [photo('A', 'IMG_1.HEIC'), photo('B', 'IMG_2.HEIC')];
+  await run(root, makePhone(both));
+  await run(root, makePhone(both.slice(0, 1)));
+  await run(root, makePhone(both));
+  assert.ok(existsSync(join(root, '2025/04/IMG_2.HEIC')));
+});
+
+test('removes nothing when a copy fails, and retries it', async () => {
+  const root = makeRoot();
+  await run(root, makePhone([photo('A', 'IMG_1.HEIC')]));
+  const next = [photo('B', 'IMG_2.HEIC'), photo('C', 'IMG_3.HEIC')];
+  const result = await run(root, makePhone(next, { broken: ['IMG_2.HEIC'] }));
+  assert.deepEqual([result.copied, result.removed, result.failed], [1, 0, 1]);
+  assert.match(result.output, /IMG_2\.HEIC: got 11 bytes instead of 12/);
+  assert.deepEqual(tree(root), ['2025/04/IMG_1.HEIC', '2025/04/IMG_3.HEIC']);
+
+  const phone = makePhone(next);
+  assert.equal((await run(root, phone)).removed, 1);
+  assert.deepEqual(phone.copies, ['IMG_2.HEIC']);
+});
+
+test('stops when the phone is gone, and keeps what it copied', async () => {
+  const root = makeRoot();
+  await run(root, makePhone([photo('A', 'IMG_1.HEIC')]));
+  const next = [photo('B', 'IMG_2.HEIC'), photo('C', 'IMG_3.HEIC')];
+  const phone = makePhone(next);
+  const { copy } = phone;
+  phone.copy = async (index, folder) => {
+    if (index === 1) throw new PhoneGoneError('unplugged');
+    return copy(index, folder);
+  };
+  await assert.rejects(run(root, phone), /unplugged/);
+  assert.deepEqual(tree(root), ['2025/04/IMG_1.HEIC', '2025/04/IMG_2.HEIC']);
+
+  const retry = makePhone(next);
+  await run(root, retry);
+  assert.deepEqual(retry.copies, ['IMG_3.HEIC']);
+});
+
+test('changes nothing when the phone lists no photos', async () => {
+  const root = makeRoot();
+  await run(root, makePhone([photo('A', 'IMG_1.HEIC')]));
+  await assert.rejects(run(root, makePhone([])), /lists no photos/);
+  assert.deepEqual(tree(root), ['2025/04/IMG_1.HEIC']);
+});
+
+test('refuses the backup of another iPhone', async () => {
+  const root = makeRoot();
+  await run(root, makePhone([photo('A', 'IMG_1.HEIC')]));
+  const other = makePhone([photo('B', 'IMG_2.HEIC')], { device: 'new-iphone' });
+  await assert.rejects(run(root, other), /another iPhone/);
+  assert.deepEqual(tree(root), ['2025/04/IMG_1.HEIC']);
+});
+
+test('asks before removing many files', async () => {
+  const root = makeRoot();
+  await run(root, makePhone(many(30)));
+  const few = makePhone(many(5));
+  const kept = await run(root, few);
+  assert.equal(kept.removed, 0);
+  assert.match(kept.output, /25 files no longer on the iPhone: kept/);
+
+  const questions: string[] = [];
+  const confirm = async (question: string) => questions.push(question) > 0;
+  assert.equal((await run(root, few, { confirm })).removed, 25);
+  assert.match(questions[0], /^25 of 30 files/);
+});
+
+test('removes nothing when iCloud Photos is on', async () => {
+  const root = makeRoot();
+  await run(root, makePhone(many(3)));
+  const result = await run(root, makePhone(many(2), { icloud: true }));
+  assert.equal(result.removed, 0);
+  assert.equal(tree(root).length, 3);
+});
+
+test('gives photos with the same name their own number, and keeps pairs together', async () => {
+  const root = makeRoot();
+  const files = [
+    photo('A', 'IMG_1.HEIC'),
+    photo('B', 'IMG_1.heic'),
+    photo('B', 'IMG_1.MOV'),
+  ];
+  await run(root, makePhone(files));
+  assert.deepEqual(tree(root), [
+    '2025/04/IMG_1 (2).MOV',
+    '2025/04/IMG_1 (2).heic',
+    '2025/04/IMG_1.HEIC',
+  ]);
+  assert.equal(
+    readFileSync(join(root, '2025/04/IMG_1.HEIC'), 'utf8'),
+    'A IMG_1.HEIC',
+  );
+});
+
+test('copies an edited photo again and keeps the old version in Removed', async () => {
+  const root = makeRoot();
+  await run(root, makePhone([photo('A', 'IMG_E1.HEIC')]));
+  const edited = photo('A', 'IMG_E1.HEIC', { content: 'a new edit' });
+  await run(root, makePhone([edited]));
+  assert.equal(
+    readFileSync(join(root, '2025/04/IMG_E1.HEIC'), 'utf8'),
+    'a new edit',
+  );
+  assert.ok(existsSync(join(root, 'Removed/2026-12-26/2025/04/IMG_E1.HEIC')));
+});
+
+test('copies again a file that was deleted on the Mac', async () => {
+  const root = makeRoot();
+  const phone = makePhone(many(2));
+  await run(root, phone);
+  rmSync(join(root, '2025/04/IMG_1.HEIC'));
+  assert.equal((await run(root, phone)).copied, 1);
+  assert.equal(tree(root).length, 2);
+});
+
+test("leaves the user's own files alone", async () => {
+  const root = makeRoot();
+  mkdirSync(join(root, '2025/04'), { recursive: true });
+  writeFileSync(join(root, '2025/04/IMG_1.HEIC'), 'mine');
+  await run(root, makePhone([photo('A', 'IMG_1.HEIC'), photo('B', 'b.png')]));
+  await run(root, makePhone([photo('B', 'b.png')]));
+  assert.equal(readFileSync(join(root, '2025/04/IMG_1.HEIC'), 'utf8'), 'mine');
+  assert.ok(existsSync(join(root, '2025/04/IMG_1 (2).HEIC')) === false);
+});
+
+test('recognizes its files after losing the manifest', async () => {
+  const root = makeRoot();
+  await run(root, makePhone(many(3)));
+  rmSync(join(root, '.iphone-backup.json'));
+  const phone = makePhone(many(3));
+  await run(root, phone);
+  assert.deepEqual(phone.copies, []);
+  assert.equal((await run(root, makePhone(many(2)))).removed, 1);
+});
+
+test('refuses a damaged manifest', async () => {
+  const root = makeRoot();
+  writeFileSync(join(root, '.iphone-backup.json'), '{"device"');
+  await assert.rejects(run(root, makePhone(many(1))), /is damaged/);
+});
+
+test('copies nothing when it would fill the disk', async () => {
+  const root = makeRoot();
+  await assert.rejects(
+    run(root, makePhone(many(1)), { freeBytes: 5e9 }),
+    /Not enough space/,
+  );
+  assert.deepEqual(tree(root), []);
+});
+
+test('deletes what was removed over 30 days ago, and nothing else', async () => {
+  const root = makeRoot();
+  for (const folder of ['2026-11-24', '2026-11-26', 'keep', '2020-99-99']) {
+    mkdirSync(join(root, 'Removed', folder), { recursive: true });
+  }
+  await run(root, makePhone(many(1), { broken: ['IMG_0.HEIC'] }));
+  assert.ok(existsSync(join(root, 'Removed/2026-11-24')));
+  await run(root, makePhone(many(1)));
+  assert.deepEqual(readdirSync(join(root, 'Removed')).sort(), [
+    '2020-99-99',
+    '2026-11-26',
+    'keep',
+  ]);
+});
+
+test('does not run twice on the same folder, but ignores an old lock', async () => {
+  const root = makeRoot();
+  writeFileSync(join(root, '.lock'), String(process.pid));
+  await assert.rejects(run(root, makePhone(many(1))), /Another backup/);
+  writeFileSync(join(root, '.lock'), '');
+  assert.equal((await run(root, makePhone(many(1)))).copied, 1);
+  assert.ok(!existsSync(join(root, '.lock')));
+});
+
+// A helper that lists one file, then answers each request with `answer`.
+const helper = (answer: string) => [
+  process.execPath,
+  '-e',
+  `console.log(JSON.stringify({ status: 'Unlock the iPhone' }));
+   console.log(JSON.stringify({ device: 'x', icloud: false, files: [{ asset: 'A', name: 'a', size: 1 }] }));
+   process.stdin.on('data', (data) => { ${answer} });`,
+];
+
+test('talks to the helper: status, list, copies and errors', async () => {
+  const statuses: string[] = [];
+  const { phone, close } = await connect(
+    helper(`const [index, folder] = String(data).trim().split('\\t');
+      console.log(JSON.stringify(folder === '/bad' ? { index, error: 'no' } : { index, name: 'a' }));`),
+    (status) => statuses.push(status),
+  );
+  assert.deepEqual(statuses, ['Unlock the iPhone']);
+  assert.equal(phone.files.length, 1);
+  assert.equal(await phone.copy(0, '/ok folder'), 'a');
+  await assert.rejects(phone.copy(0, '/bad'), /^Error: no$/);
+  close();
+});
+
+test('reports when the helper stops', async () => {
+  const { phone } = await connect(helper('process.exit(1)'), () => {});
+  await assert.rejects(phone.copy(0, '/ok'), PhoneGoneError);
+  await assert.rejects(phone.copy(0, '/ok'), PhoneGoneError);
+  await assert.rejects(
+    connect(
+      [process.execPath, '-e', `console.log('{"fatal":"No iPhone found"}')`],
+      () => {},
+    ),
+    /No iPhone found/,
+  );
+});
