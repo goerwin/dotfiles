@@ -253,7 +253,11 @@ test('replacing an app removes it, and puts it back in the next run', async () =
   assert.equal(removed.length, 2, 'other apps replace nothing');
 });
 
-test('uninstall-ios.zsh removes an app only when it is on the iPhone', () => {
+const needsMac = process.platform !== 'darwin' && 'needs macOS';
+
+test('uninstall-ios.zsh removes an app only when it is on the iPhone', {
+  skip: needsMac,
+}, () => {
   const bin = mkdtempSync(join(tmpdir(), 'install-apps-bin-'));
   const calls = join(bin, 'calls');
   // Fails the first uninstall, like a lost connection.
