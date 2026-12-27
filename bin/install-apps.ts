@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // alfred-title: Install Apps
 // alfred-subtitle: Pull and install changed apps · Tab → an app, ios or mac, --photos and/or --force
-// alfred-args: e.g. mic-muter, financer ios · ios or mac · photos = Photos Backup instead of Flyder on the iPhone · --force · help
+// alfred-args: e.g. mic-muter, financer ios · ios or mac · photos = Photos Backup instead of Financer on the iPhone · --force · help
 // alfred-priority: 9
 
 // Pulls the app repos in ~/Projects, then installs the apps whose code changed
@@ -45,7 +45,12 @@ export type Install = {
 
 type PhoneApp = { app: string; bundleId: string };
 
-const FLYDER: PhoneApp = { app: 'flyder', bundleId: 'com.goerwin.flyder' };
+// Financer is the one that makes room: it keeps its data online and needs no
+// permissions, so little has to be set up again when it comes back.
+const FINANCER: PhoneApp = {
+  app: 'financer',
+  bundleId: 'co.goerwin.ios.financer',
+};
 const PHOTOS_BACKUP: PhoneApp = {
   app: 'ios-photos-backup',
   bundleId: 'com.goerwin.photosbackup',
@@ -62,8 +67,8 @@ export type Options = {
 // Raised for bad input, which also prints the usage.
 export class UsageError extends Error {}
 
-// Every install, in install order. Photos Backup takes Flyder's place on the
-// iPhone with `photos`, and Flyder takes it back without it.
+// Every install, in install order. Photos Backup takes Financer's place on the
+// iPhone with `photos`, and Financer takes it back without it.
 export function appInstalls(projects: string, photos = false): Install[] {
   const make = (dir: string, target: string) => [
     'make',
@@ -79,13 +84,23 @@ export function appInstalls(projects: string, photos = false): Install[] {
       name: 'Financer (macOS)',
       command: make('financer/ios', 'install-mac'),
     },
-    {
-      app: 'financer',
-      platform: 'ios',
-      signing: 'apple',
-      name: 'Financer (iOS)',
-      command: ['zsh', join(projects, 'financer/ios/install.zsh')],
-    },
+    photos
+      ? {
+          app: 'ios-photos-backup',
+          platform: 'ios',
+          signing: 'apple',
+          name: 'Photos Backup (iOS)',
+          command: make('ios-photos-backup', 'install'),
+          swap: { bundleId: PHOTOS_BACKUP.bundleId, replaces: FINANCER },
+        }
+      : {
+          app: 'financer',
+          platform: 'ios',
+          signing: 'apple',
+          name: 'Financer (iOS)',
+          command: ['zsh', join(projects, 'financer/ios/install.zsh')],
+          swap: { bundleId: FINANCER.bundleId, replaces: PHOTOS_BACKUP },
+        },
     {
       app: 'daylier',
       platform: 'mac',
@@ -128,23 +143,13 @@ export function appInstalls(projects: string, photos = false): Install[] {
       name: 'Flyder (macOS)',
       command: make('flyder', 'install'),
     },
-    photos
-      ? {
-          app: 'ios-photos-backup',
-          platform: 'ios',
-          signing: 'apple',
-          name: 'Photos Backup (iOS)',
-          command: make('ios-photos-backup', 'install'),
-          swap: { bundleId: PHOTOS_BACKUP.bundleId, replaces: FLYDER },
-        }
-      : {
-          app: 'flyder',
-          platform: 'ios',
-          signing: 'apple',
-          name: 'Flyder (iOS)',
-          command: make('flyder', 'ios-install'),
-          swap: { bundleId: FLYDER.bundleId, replaces: PHOTOS_BACKUP },
-        },
+    {
+      app: 'flyder',
+      platform: 'ios',
+      signing: 'apple',
+      name: 'Flyder (iOS)',
+      command: make('flyder', 'ios-install'),
+    },
     {
       app: 'ios-photos-backup',
       platform: 'mac',
@@ -226,7 +231,7 @@ export function usage(installs: Install[]): string {
     'Usage: install-apps.ts [--force] [--photos] [app] [ios|mac]',
     `Apps: ${appNames(installs).join(', ')}`,
     'Omit the app to install all. ios or mac installs only that platform.',
-    '--photos puts Photos Backup on the iPhone in place of Flyder; without it, Flyder comes back.',
+    '--photos puts Photos Backup on the iPhone in place of Financer; without it, Financer comes back.',
     'Apps already installed from their current commit are skipped; --force reinstalls them.',
     'INSTALL_APPS_JOBS sets how many apps install at once (default 3).',
   ].join('\n');

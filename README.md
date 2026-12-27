@@ -10,7 +10,7 @@ make install                                # Dotfiles, editor settings, and age
 make install-skills                         # Agent skills and AGENTS.md only
 make install-apps APP=mic-muter             # Local apps; omit APP for all
 make install-apps APP=financer PLATFORM=ios # Only that platform (ios or mac)
-make install-apps PHOTOS=1                  # Photos Backup instead of Flyder on the iPhone
+make install-apps PHOTOS=1                  # Photos Backup instead of Financer on the iPhone
 ```
 
 These run `git pull --ff-only` first and stop if it fails. Uncommitted changes
@@ -19,10 +19,11 @@ are installed too.
 `install-apps` skips an app when its clean repo is still on the commit it was
 last installed from, and the iOS app's profile isn't near expiry. Add
 `FORCE=1` (`--force`) to reinstall anyway, e.g. after deleting an app by hand.
-A free Apple account allows 3 apps on an iPhone, so Photos Backup and Flyder
-share a place: `PHOTOS=1` (`--photos`) removes Flyder and installs Photos
-Backup, and the next run without it does the opposite. Flyder's data on the
-iPhone is lost. The new app takes the old one's position on the Home Screen
+A free Apple account allows 3 apps on an iPhone, so Photos Backup and Financer
+share a place: `PHOTOS=1` (`--photos`) removes Financer and installs Photos
+Backup, and the next run without it does the opposite. Financer's data is online,
+so only what it hadn't synced yet is lost, and its last wallet and list choice.
+The new app takes the old one's position on the Home Screen
 (`lib/ios-icon-position.py`); blank gaps between icons may close. The Mac app of
 the one that's off the iPhone is only listed when it has an update.
 Apps install 3 at a time; set `INSTALL_APPS_JOBS=1` to install one by one.

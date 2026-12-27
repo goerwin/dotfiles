@@ -91,16 +91,16 @@ test('selects every install, or one platform', () => {
   );
 });
 
-test('photos puts Photos Backup in the place of Flyder on the iPhone', () => {
+test('photos puts Photos Backup in the place of Financer on the iPhone', () => {
   const options = { force: false, help: false, photos: true };
   const swapped = appInstalls('/projects', true);
   assert.deepEqual(
     names(selectInstalls(swapped, { ...options, platform: 'ios' })),
-    ['Financer (iOS)', 'Daylier (iOS)', 'Photos Backup (iOS)'],
+    ['Photos Backup (iOS)', 'Daylier (iOS)', 'Flyder (iOS)'],
   );
   assert.ok(
-    names(swapped).includes('Flyder (macOS)'),
-    'Flyder stays on the Mac',
+    names(swapped).includes('Financer (macOS)'),
+    'Financer stays on the Mac',
   );
 });
 
@@ -108,15 +108,15 @@ test('leaves out the app that is off the iPhone, unless it has an install', () =
   const none = () => false;
   const apps = (photos: boolean, options = {}, isPending = none) =>
     names(shownInstalls(appInstalls('/projects', photos), options, isPending))
-      .filter((name) => /Flyder|Photos/.test(name))
+      .filter((name) => /Financer|Photos/.test(name))
       .sort();
   assert.deepEqual(apps(true), [
     'Photos Backup (iOS)',
     'Photos Backup (macOS)',
   ]);
-  assert.deepEqual(apps(false), ['Flyder (iOS)', 'Flyder (macOS)']);
+  assert.deepEqual(apps(false), ['Financer (iOS)', 'Financer (macOS)']);
   assert.equal(apps(true, {}, () => true).length, 3, 'a Mac update shows');
-  assert.equal(apps(true, { app: 'flyder' }).length, 3, 'asked for by name');
+  assert.equal(apps(true, { app: 'financer' }).length, 3, 'asked for by name');
   const mac = selectInstalls(installs, parseArguments(['mac']));
   assert.deepEqual(shownInstalls(mac, {}, none), mac, 'no iPhone in this run');
 });
@@ -180,7 +180,7 @@ function setup() {
 }
 
 const mac = find('Mic Muter');
-const ios = find('Flyder (iOS)');
+const ios = find('Financer (iOS)');
 
 test('an install is current once recorded, until its repo changes', () => {
   const { repo, options, resultFile } = setup();
@@ -239,12 +239,15 @@ test('replacing an app removes it, and puts it back in the next run', async () =
     return 0;
   };
   assert.equal(await removeReplaced(photos, options.stateDir, uninstall), 0);
-  assert.equal(isCurrent(ios, repo, options), false, 'Flyder installs again');
+  assert.equal(isCurrent(ios, repo, options), false, 'Financer installs again');
 
   recordInstall(photos, repo, options, resultFile);
   await removeReplaced(ios, options.stateDir, uninstall);
   assert.equal(isCurrent(photos, repo, options), false);
-  assert.deepEqual(removed, ['com.goerwin.flyder', 'com.goerwin.photosbackup']);
+  assert.deepEqual(removed, [
+    'co.goerwin.ios.financer',
+    'com.goerwin.photosbackup',
+  ]);
 
   await removeReplaced(mac, options.stateDir, uninstall);
   assert.equal(removed.length, 2, 'other apps replace nothing');
