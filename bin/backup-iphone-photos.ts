@@ -15,16 +15,21 @@
 // yourself are left alone. A folder belongs to one iPhone: for a new phone,
 // rename the old folder first.
 //
-// This isn't a way to put a phone back as it was: Apple's API doesn't give
-// albums, favorites, dates changed in Photos (the original one is used), the
-// Hidden album or Recently Deleted. So a photo you hide counts as gone. A full
-// backup of the iPhone in Finder keeps all of that.
+// Library/ has what the files don't: the dates shown in Photos, favorites,
+// locations and albums in library.json, and the phone's whole Photos database.
+// The year and month folders and the files' dates follow the date in Photos; the
+// date inside each file stays the original. Reading that database isn't
+// supported by Apple: when it fails, the photos are still copied.
+//
+// Apple's API doesn't list the Hidden album or Recently Deleted, so a photo you
+// hide counts as gone.
 
-import { spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import {
   existsSync,
   lstatSync,
   mkdirSync,
+  mkdtempSync,
   readdirSync,
   readFileSync,
   renameSync,
@@ -33,10 +38,16 @@ import {
   utimesSync,
   writeFileSync,
 } from 'node:fs';
-import { homedir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { dirname, extname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { createInterface as createPrompt } from 'node:readline/promises';
+import { promisify } from 'node:util';
+import {
+  type Library,
+  readLibrary,
+  saveDatabase,
+} from '../lib/iphone-library.ts';
 
 const KEEP_REMOVED_DAYS = 30;
 
@@ -53,6 +64,7 @@ const MANIFEST = '.iphone-backup.json';
 const PARTIAL = '.partial';
 const LOCK = '.lock';
 const REMOVED = 'Removed';
+const LIBRARY = 'Library';
 
 export type PhoneFile = {
   // The photo it belongs to: a Live Photo or an edited one has several files.
@@ -62,6 +74,8 @@ export type PhoneFile = {
   // Milliseconds since 1970.
   created?: number;
   modified?: number;
+  // The date shown in Photos, which the user can change.
+  shown?: number;
 };
 
 export type Phone = {
@@ -80,6 +94,7 @@ type Manifest = { device: string; files: Record<string, Entry> };
 
 export type Options = {
   now?: Date;
+  library?: { data: Library; database: string };
   freeBytes?: number;
   confirm?: (question: string) => Promise<boolean>;
   log?: (line: string) => void;
@@ -87,6 +102,18 @@ export type Options = {
 };
 
 export type Result = { copied: number; removed: number; failed: number };
+
+// The ID in the Photos database: the phone sends "<id>/L0/001".
+const photoId = (file: PhoneFile) => file.asset.split('/')[0];
+
+const dateOf = (file: PhoneFile) => file.shown ?? file.created ?? file.modified;
+
+function folderOf(file: PhoneFile): string {
+  const date = dateOf(file);
+  if (date === undefined) return 'No date';
+  const at = new Date(date);
+  return join(String(at.getFullYear()), pad(at.getMonth() + 1));
+}
 
 const fileKey = (file: PhoneFile) => `${file.asset}/${file.name}`;
 
@@ -148,16 +175,22 @@ function moveToRemoved(root: string, path: string, now: Date): void {
   renameSync(join(root, path), target);
 }
 
-// Same size and date. The phone sends dates without a time zone, so they can be
-// off by whole quarters of an hour.
+// Same size and date. Without the Photos database, dates come without a time zone
+// and can be off by whole quarters of an hour.
 function isSame(path: string, file: PhoneFile): boolean {
-  if (file.modified === undefined || sizeOnDisk(path) !== file.size) {
-    return false;
-  }
+  const date = dateOf(file);
+  if (date === undefined || sizeOnDisk(path) !== file.size) return false;
   const quarter = 15 * 60_000;
-  const off = Math.abs(lstatSync(path).mtimeMs - file.modified);
+  const off = Math.abs(lstatSync(path).mtimeMs - date);
   const rest = off % quarter;
   return off < DAY_MS + 2000 && Math.min(rest, quarter - rest) < 2000;
+}
+
+function setDate(path: string, file: PhoneFile): void {
+  const date = dateOf(file);
+  if (date === undefined) return;
+  if (Math.abs(lstatSync(path).mtimeMs - date) < 2000) return;
+  utimesSync(path, new Date(date), new Date(date));
 }
 
 // Where the new files of one photo go: <year>/<month>/<name>. They share the
@@ -166,22 +199,16 @@ function isSame(path: string, file: PhoneFile): boolean {
 function newPaths(
   root: string,
   files: PhoneFile[],
-  taken: Set<string>,
+  used: Set<string>,
 ): string[] {
   for (let number = 1; ; number++) {
     const paths = files.map((file) => {
-      const date = file.created ?? file.modified;
-      const at = new Date(date ?? 0);
-      const folder =
-        date === undefined
-          ? 'No date'
-          : join(String(at.getFullYear()), pad(at.getMonth() + 1));
       const name = file.name.replace(/[/:]/g, '_').replace(/^\./, '_');
-      return join(folder, numbered(name, number));
+      return join(folderOf(file), numbered(name, number));
     });
     const free = paths.every(
       (path, i) =>
-        !taken.has(path.toLowerCase()) &&
+        !used.has(path.toLowerCase()) &&
         // An identical file is from a run that lost its manifest.
         (!existsSync(join(root, path)) || isSame(join(root, path), files[i])),
     );
@@ -232,6 +259,7 @@ async function sync(
   root: string,
   {
     now = new Date(),
+    library,
     freeBytes,
     confirm = async () => false,
     log = () => {},
@@ -245,13 +273,41 @@ async function sync(
     );
   }
   const entries = manifest.files;
+  const files = phone.files.map((file) => ({
+    ...file,
+    shown: library?.data.photos[photoId(file)]?.date,
+  }));
 
-  const taken = new Set(
+  const used = new Set(
     Object.values(entries).map((entry) => entry.path.toLowerCase()),
   );
+
+  // Follows dates changed in Photos.
+  const redated = files.filter((file) => {
+    const path = entries[fileKey(file)]?.path;
+    if (!path || file.shown === undefined) return false;
+    if (sizeOnDisk(join(root, path)) !== file.size) return false;
+    setDate(join(root, path), file);
+    return dirname(path) !== folderOf(file);
+  });
+  for (const moved of Map.groupBy(redated, (file) => file.asset).values()) {
+    newPaths(root, moved, used).forEach((path, i) => {
+      const entry = entries[fileKey(moved[i])];
+      mkdirSync(dirname(join(root, path)), { recursive: true });
+      renameSync(join(root, entry.path), join(root, path));
+      used.delete(entry.path.toLowerCase());
+      used.add(path.toLowerCase());
+      entry.path = path;
+      saveManifest(root, manifest);
+    });
+  }
+  if (redated.length) {
+    log(`📅 Moved ${count(redated.length)} whose date changed in Photos`);
+  }
+
   const copies: { index: number; path: string }[] = [];
   const newFiles = new Map<string, number[]>();
-  phone.files.forEach((file, index) => {
+  files.forEach((file, index) => {
     const entry = entries[fileKey(file)];
     // Dates don't count: macOS can report them hours off (see isSame).
     if (!entry) {
@@ -264,21 +320,18 @@ async function sync(
     }
   });
   for (const indexes of newFiles.values()) {
-    const files = indexes.map((index) => phone.files[index]);
-    newPaths(root, files, taken).forEach((path, i) => {
-      taken.add(path.toLowerCase());
+    const added = indexes.map((index) => files[index]);
+    newPaths(root, added, used).forEach((path, i) => {
+      used.add(path.toLowerCase());
       if (existsSync(join(root, path))) {
-        entries[fileKey(files[i])] = { path, size: files[i].size };
+        entries[fileKey(added[i])] = { path, size: added[i].size };
       } else {
         copies.push({ index: indexes[i], path });
       }
     });
   }
 
-  const total = copies.reduce(
-    (sum, { index }) => sum + phone.files[index].size,
-    0,
-  );
+  const total = copies.reduce((sum, { index }) => sum + files[index].size, 0);
   const disk = statfsSync(root);
   const free = freeBytes ?? disk.bavail * disk.bsize;
   if (copies.length && total + SPARE_BYTES > free) {
@@ -298,7 +351,7 @@ async function sync(
   let done = 0;
   const failures: string[] = [];
   for (const { index, path } of copies) {
-    const file = phone.files[index];
+    const file = files[index];
     progress(
       `[${copied + failures.length + 1}/${copies.length}] ${size(done)} of ${size(total)} · ${path}`,
     );
@@ -309,10 +362,7 @@ async function sync(
         throw new Error(`got ${got ?? 'no'} bytes instead of ${file.size}`);
       }
       // Photos sorts by the file's date when a photo has none inside.
-      if (file.modified !== undefined) {
-        const modified = new Date(file.modified);
-        utimesSync(copy, modified, modified);
-      }
+      setDate(copy, file);
       // An older version, or a file changed on the Mac.
       if (existsSync(join(root, path))) moveToRemoved(root, path, now);
       mkdirSync(dirname(join(root, path)), { recursive: true });
@@ -336,13 +386,15 @@ async function sync(
     return { copied, removed: 0, failed: failures.length };
   }
 
-  const present = new Set(phone.files.map(fileKey));
+  const present = new Set(files.map(fileKey));
   const gone = Object.keys(entries).filter((key) => !present.has(key));
   let removed = 0;
+  let kept = false;
   if (gone.length && phone.icloud) {
     log(
       `⚠️  ${count(gone.length)} no longer on the iPhone, but iCloud Photos is on, so they may only be in iCloud: kept`,
     );
+    kept = true;
   } else if (
     gone.length > MANY_FILES &&
     gone.length > Object.keys(entries).length * MANY_SHARE &&
@@ -351,6 +403,7 @@ async function sync(
     ))
   ) {
     log(`⚠️  ${count(gone.length)} no longer on the iPhone: kept`);
+    kept = true;
   } else {
     for (const key of gone) {
       const { path } = entries[key];
@@ -366,6 +419,17 @@ async function sync(
         `🗑️  Moved ${count(removed)}, deleted or hidden on the iPhone, to ${REMOVED}/${dayName(now)}`,
       );
     }
+  }
+
+  // Matches the photos in the folder, so it waits when some were kept.
+  if (library && !kept) {
+    const folder = join(root, LIBRARY);
+    mkdirSync(folder, { recursive: true });
+    saveDatabase(library.database, join(folder, 'Photos.sqlite'));
+    const path = join(folder, 'library.json');
+    writeFileSync(`${path}.new`, JSON.stringify(library.data, null, 1));
+    renameSync(`${path}.new`, path);
+    log(`✅ Saved dates, favorites and ${library.data.albums.length} albums`);
   }
 
   const purged = purge(root, now);
@@ -467,6 +531,22 @@ export async function connect(
   };
 }
 
+// Copies the phone's Photos database to a folder and reads it.
+async function fetchLibrary(phone: Phone, folder: string) {
+  const helper = join(
+    import.meta.dirname,
+    '../lib/iphone-photos-database.swift',
+  );
+  await promisify(execFile)('swift', [helper, folder], { timeout: 120_000 });
+  const database = join(folder, 'Photos.sqlite');
+  const data = readLibrary(database);
+  const known = phone.files.filter((file) => data.photos[photoId(file)]);
+  if (known.length < phone.files.length / 2) {
+    throw new Error("it doesn't have the same photos");
+  }
+  return { data, database };
+}
+
 async function askInTerminal(question: string): Promise<boolean> {
   if (!process.stdin.isTTY) return false;
   const prompt = createPrompt({ input: process.stdin, output: process.stdout });
@@ -493,13 +573,25 @@ async function main(): Promise<void> {
     ['caffeinate', '-i', 'swift', helper],
     (status) => console.log(`  ⏳ ${status}`),
   );
+  const temporary = mkdtempSync(join(tmpdir(), 'iphone-photos-'));
+  // Also after Ctrl-C, so no copy of the Photos database stays behind.
+  process.on('exit', () => rmSync(temporary, { recursive: true, force: true }));
+  process.on('SIGINT', () => process.exit(130));
   try {
     const photos = new Set(phone.files.map((file) => file.asset)).size;
     const bytes = phone.files.reduce((sum, file) => sum + file.size, 0);
     console.log(`  ✅ ${photos} photos and videos (${size(bytes)})`);
+    const library = await fetchLibrary(phone, temporary).catch((error) => {
+      const reason = (error.stderr || error.message).trim();
+      console.log(
+        `  ⚠️  Couldn't read the dates in Photos, favorites and albums: ${reason}`,
+      );
+      return undefined;
+    });
 
     console.log(`\n🖼️  Backing up to ${root}`);
     const { failed } = await backup(phone, root, {
+      library,
       confirm: askInTerminal,
       log: (line) => console.log(`  ${line}`),
       progress: (line) => {

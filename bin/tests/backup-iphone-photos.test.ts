@@ -11,7 +11,9 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
+import { readLibrary } from '../../lib/iphone-library.ts';
 import {
   backup,
   connect,
@@ -325,6 +327,115 @@ test('does not run twice on the same folder, but ignores an old lock', async () 
   writeFileSync(join(root, '.lock'), '');
   assert.equal((await run(root, makePhone(many(1)))).copied, 1);
   assert.ok(!existsSync(join(root, '.lock')));
+});
+
+// A Photos database with the tables and columns the script reads.
+function makeDatabase(joinTable = 'Z_35ASSETS'): string {
+  const path = join(makeRoot(), 'Photos.sqlite');
+  const database = new DatabaseSync(path);
+  database.exec(`
+    CREATE TABLE ZASSET (Z_PK INTEGER, ZUUID TEXT, ZDATECREATED REAL, ZFAVORITE INTEGER,
+      ZLATITUDE REAL, ZLONGITUDE REAL, ZTRASHEDSTATE INTEGER, ZHIDDEN INTEGER);
+    INSERT INTO ZASSET VALUES (1, 'A', 0, 1, 4.6, -74.1, 0, 0), (2, 'B', 86400, 0, -180, -180, 0, 0),
+      (3, 'TRASHED', 0, 0, NULL, NULL, 1, 0), (4, 'HIDDEN', 0, 0, NULL, NULL, 0, 1);
+    CREATE TABLE ZGENERICALBUM (Z_PK INTEGER, ZKIND INTEGER, ZTITLE TEXT, ZTRASHEDSTATE INTEGER,
+      ZPARENTFOLDER INTEGER, Z_FOK_PARENTFOLDER INTEGER);
+    INSERT INTO ZGENERICALBUM VALUES (9, 3999, NULL, 0, NULL, 0), (8, 4000, 'Trips', 0, 9, 1),
+      (7, 2, 'Rome', 0, 8, 3), (6, 2, 'Food', 0, 9, 2), (5, 2, 'Deleted', 1, 9, 1);
+    CREATE TABLE ${joinTable} (Z_35ALBUMS INTEGER, Z_3ASSETS INTEGER, Z_FOK_3ASSETS INTEGER);
+    INSERT INTO ${joinTable} VALUES (7, 1, 20), (7, 2, 10), (7, 3, 5), (6, 1, 1), (5, 1, 1);
+  `);
+  database.close();
+  return path;
+}
+
+test('reads dates, favorites, locations and albums from the Photos database', () => {
+  assert.deepEqual(readLibrary(makeDatabase()), {
+    photos: {
+      A: {
+        date: Date.parse('2001-01-01T00:00:00Z'),
+        favorite: true,
+        latitude: 4.6,
+        longitude: -74.1,
+      },
+      B: { date: Date.parse('2001-01-02T00:00:00Z'), favorite: false },
+    },
+    albums: [
+      { name: 'Food', photos: ['A'] },
+      { name: 'Rome', folder: 'Trips', photos: ['B', 'A'] },
+    ],
+  });
+  assert.throws(() => readLibrary(makeDatabase('OTHER')), /the albums moved/);
+});
+
+const makeLibrary = (dates: Record<string, string>) => ({
+  database: makeDatabase(),
+  data: {
+    photos: Object.fromEntries(
+      Object.entries(dates).map(([id, date]) => [
+        id,
+        { date: Date.parse(date), favorite: false },
+      ]),
+    ),
+    albums: [],
+  },
+});
+
+const pair = [photo('A/L0/001', 'IMG_1.HEIC'), photo('A/L0/001', 'IMG_1.MOV')];
+
+test('uses the date shown in Photos, and saves it with the albums', async () => {
+  const root = makeRoot();
+  const library = makeLibrary({ A: '2024-02-09T12:00:00' });
+  await run(root, makePhone(pair), { library });
+  assert.deepEqual(tree(root), [
+    '2024/02/IMG_1.HEIC',
+    '2024/02/IMG_1.MOV',
+    'Library/Photos.sqlite',
+    'Library/library.json',
+  ]);
+  assert.equal(
+    statSync(join(root, '2024/02/IMG_1.HEIC')).mtimeMs,
+    Date.parse('2024-02-09T12:00:00'),
+  );
+  assert.deepEqual(
+    JSON.parse(readFileSync(join(root, 'Library/library.json'), 'utf8')),
+    library.data,
+  );
+  assert.equal(
+    readLibrary(join(root, 'Library/Photos.sqlite')).albums.length,
+    2,
+  );
+});
+
+test('moves a photo whose date changed in Photos, without copying it again', async () => {
+  const root = makeRoot();
+  await run(root, makePhone(pair));
+  const phone = makePhone(pair);
+  const library = makeLibrary({ A: '2024-02-09T12:00:00' });
+  await run(root, phone, { library });
+  // Without the database, the phone sends the original date again.
+  await run(root, phone);
+  assert.deepEqual(phone.copies, []);
+  assert.deepEqual(
+    tree(root).filter((path) => !path.startsWith('Library')),
+    ['2024/02/IMG_1.HEIC', '2024/02/IMG_1.MOV'],
+  );
+  assert.equal(
+    statSync(join(root, '2024/02/IMG_1.MOV')).mtimeMs,
+    Date.parse('2024-02-09T12:00:00'),
+  );
+});
+
+test('keeps the last saved albums when photos were kept or a copy failed', async () => {
+  const root = makeRoot();
+  const library = makeLibrary({ P0: '2024-02-09T12:00:00' });
+  await run(root, makePhone(many(30)), { library });
+  const path = join(root, 'Library/library.json');
+  const saved = readFileSync(path, 'utf8');
+  const other = { library: makeLibrary({}) };
+  await run(root, makePhone(many(2)), other);
+  await run(root, makePhone(many(31), { broken: ['IMG_30.HEIC'] }), other);
+  assert.equal(readFileSync(path, 'utf8'), saved);
 });
 
 // A helper that lists one file, then answers each request with `answer`.
