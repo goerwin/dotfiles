@@ -18,7 +18,8 @@ file once and renames it to <file>.last.
 
 iOS has no call to move one icon, only to read and write the whole layout. The
 layout doesn't include the blank gaps left between icons, so a write may close
-them.
+them. It doesn't include the apps that are only in the App Library either, and
+iOS puts those on the Home Screen unless the write says to ignore them.
 """
 
 import asyncio
@@ -82,6 +83,17 @@ def place(layout, app, saved_layout, saved_app):
     raise CantPlace("the icons that were next to it aren't on the Home Screen")
 
 
+def to_write(layout, installed):
+    """The layout in the form that iOS keeps on disk, the one with a list of the
+    apps that stay in the App Library."""
+    shown = {icon_id(icon) for icons in icon_lists(layout) for icon in icons}
+    return {
+        "buttonBar": layout[0],
+        "iconLists": layout[1:],
+        "ignored": sorted(set(installed) - shown),
+    }
+
+
 async def until(check, attempts=5):
     """The result of check once it's truthy, or None."""
     for attempt in range(attempts):
@@ -92,7 +104,7 @@ async def until(check, attempts=5):
     return None
 
 
-async def save(springboard, app, file):
+async def save(springboard, _, app, file):
     layout = await springboard.get_icon_state()
     if not find(layout, app):
         print(f"{app} isn't on the Home Screen: no place to save.")
@@ -103,7 +115,7 @@ async def save(springboard, app, file):
     print(f"Saved the place of {app}.")
 
 
-async def restore(springboard, app, saved):
+async def restore(springboard, installation, app, saved):
     async def layout_with_app():
         layout = await springboard.get_icon_state()
         return layout if find(layout, app) else None
@@ -118,7 +130,8 @@ async def restore(springboard, app, saved):
     if wanted == current:
         print(f"{app} is already in its place.")
         return
-    await springboard.set_icon_state(layout)
+    installed = await installation.get_apps()
+    await springboard.set_icon_state(to_write(layout, installed))
 
     async def applied():
         return outline(await springboard.get_icon_state()) == wanted
@@ -130,6 +143,7 @@ async def restore(springboard, app, saved):
 
 async def with_springboard(udid, action, attempts=3):
     from pymobiledevice3.remote.native_tunnel import NativeRemotedTunnel
+    from pymobiledevice3.services.installation_proxy import InstallationProxyService
     from pymobiledevice3.services.springboard import SpringBoardServicesService
 
     # Uses the connection macOS already has with the iPhone, by cable or Wi-Fi.
@@ -137,8 +151,11 @@ async def with_springboard(udid, action, attempts=3):
     for attempt in range(1, attempts + 1):
         try:
             async with NativeRemotedTunnel(serial=udid) as rsd:
-                async with SpringBoardServicesService(lockdown=rsd) as springboard:
-                    return await action(springboard)
+                async with (
+                    SpringBoardServicesService(lockdown=rsd) as springboard,
+                    InstallationProxyService(lockdown=rsd) as installation,
+                ):
+                    return await action(springboard, installation)
         except CantPlace:
             raise
         except Exception as error:
@@ -155,7 +172,7 @@ def main(args):
     command, udid, app, file = args
     try:
         if command == "save":
-            asyncio.run(with_springboard(udid, lambda sb: save(sb, app, file)))
+            asyncio.run(with_springboard(udid, lambda *phone: save(*phone, app, file)))
             return 0
         if not os.path.exists(file):
             print("No saved place.")
@@ -163,7 +180,7 @@ def main(args):
         os.replace(file, f"{file}.last")
         with open(f"{file}.last", "rb") as source:
             saved = plistlib.load(source)
-        asyncio.run(with_springboard(udid, lambda sb: restore(sb, app, saved)))
+        asyncio.run(with_springboard(udid, lambda *phone: restore(*phone, app, saved)))
         return 0
     except CantPlace as error:
         print(f"Couldn't {command} the place of {app}: {error}.", file=sys.stderr)

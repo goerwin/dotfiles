@@ -34,13 +34,34 @@ class SpringBoardServicesService:
     async def __aenter__(self): return self
     async def __aexit__(self, *error): pass
     async def get_icon_state(self): return read()["layout"]
-    async def set_icon_state(self, layout):
+    async def set_icon_state(self, written):
         state = read()
         state["writes"] += 1
+        hidden = []
+        if isinstance(written, dict):
+            hidden = written["ignored"]
+            written = [written["buttonBar"], *written["iconLists"]]
         if not state["ignoresWrites"]:
-            # Like iOS, which drops the pages left empty, but not the Dock.
-            state["layout"] = layout[:1] + [page for page in layout[1:] if page]
+            # Like iOS, which drops the pages left empty, but not the Dock, and
+            # adds the App Library's apps to the end unless told to ignore them.
+            state["layout"] = written[:1] + [page for page in written[1:] if page]
+            shown = [app for app in state["library"] if app not in hidden]
+            state["layout"][-1] += [{"displayIdentifier": app} for app in shown]
+            state["library"] = [app for app in state["library"] if app in hidden]
         json.dump(state, open(os.environ["PHONE"], "w"))
+`;
+const INSTALLATION_PROXY = `
+import json, os
+def apps(icons):
+    for icon in icons:
+        yield from apps(sum(icon["iconLists"], [])) if "iconLists" in icon else [icon["displayIdentifier"]]
+class InstallationProxyService:
+    def __init__(self, lockdown): pass
+    async def __aenter__(self): return self
+    async def __aexit__(self, *error): pass
+    async def get_apps(self):
+        state = json.load(open(os.environ["PHONE"]))
+        return {app: {} for app in [*apps(sum(state["layout"], [])), *state["library"]]}
 `;
 
 const app = (id: string) => ({ bundleIdentifier: id, displayIdentifier: id });
@@ -65,6 +86,7 @@ function phone(layout: Icon[][]) {
   for (const [path, code] of [
     ['remote/native_tunnel.py', TUNNEL],
     ['services/springboard.py', SPRINGBOARD],
+    ['services/installation_proxy.py', INSTALLATION_PROXY],
   ]) {
     const full = join(dir, 'pymobiledevice3', path);
     mkdirSync(join(full, '..'), { recursive: true });
@@ -75,7 +97,12 @@ function phone(layout: Icon[][]) {
     writeFileSync(file, JSON.stringify({ ...read(), ...changes }));
   writeFileSync(
     file,
-    JSON.stringify({ writes: 0, failures: 0, ignoresWrites: false }),
+    JSON.stringify({
+      writes: 0,
+      failures: 0,
+      ignoresWrites: false,
+      library: [],
+    }),
   );
   const setLayout = (next: Icon[][]) =>
     update({ layout: next.map((page) => page.map(toPhone)) });
@@ -107,6 +134,7 @@ function phone(layout: Icon[][]) {
     setLayout,
     update,
     layout: () => read().layout.map((page: object[]) => page.map(fromPhone)),
+    library: () => read().library,
     writes: () => read().writes,
   };
 }
@@ -159,6 +187,17 @@ test('works for the first icon of a page, the Dock and folders', () => {
     const got = JSON.stringify(device.layout()).replace(',"y"', '');
     assert.equal(got, expected);
   }
+});
+
+test('keeps the apps that are only in the App Library there', () => {
+  const device = phone([[], ['a', 'old', 'b']]);
+  device.update({ library: ['hidden', 'other'] });
+  device.run('save', 'old');
+  device.setLayout([[], ['a', 'b', 'new']]);
+  const result = device.run('restore', 'new');
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(device.layout(), [[], ['a', 'new', 'b']]);
+  assert.deepEqual(device.library(), ['hidden', 'other']);
 });
 
 test('keeps icons moved between the two steps where they are now', () => {
