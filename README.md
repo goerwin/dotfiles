@@ -22,7 +22,9 @@ last installed from, and the iOS app's profile isn't near expiry. Add
 A free Apple account allows 3 apps on an iPhone, so Photos Backup and Flyder
 share a place: `PHOTOS=1` (`--photos`) removes Flyder and installs Photos
 Backup, and the next run without it does the opposite. Flyder's data on the
-iPhone is lost.
+iPhone is lost. The new app takes the old one's position on the Home Screen
+(`lib/ios-icon-position.py`); blank gaps between icons may close. The Mac app of
+the one that's off the iPhone is only listed when it has an update.
 Apps install 3 at a time; set `INSTALL_APPS_JOBS=1` to install one by one.
 
 ## Layout

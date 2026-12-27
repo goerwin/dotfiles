@@ -37,9 +37,18 @@ export type Install = {
   signing: 'local' | 'apple';
   name: string;
   command: string[];
-  // Removed from the iPhone first, with its data: it has the same place among
-  // the 3 apps a free Apple account can have on a phone.
-  replaces?: { app: string; bundleId: string };
+  // For the two apps that share a place among the 3 apps a free Apple account
+  // can have on a phone. The other one is removed from the iPhone first, with
+  // its data, and this one takes its position on the Home Screen.
+  swap?: { bundleId: string; replaces: PhoneApp };
+};
+
+type PhoneApp = { app: string; bundleId: string };
+
+const FLYDER: PhoneApp = { app: 'flyder', bundleId: 'com.goerwin.flyder' };
+const PHOTOS_BACKUP: PhoneApp = {
+  app: 'ios-photos-backup',
+  bundleId: 'com.goerwin.photosbackup',
 };
 
 export type Options = {
@@ -116,7 +125,7 @@ export function appInstalls(projects: string, photos = false): Install[] {
       app: 'flyder',
       platform: 'mac',
       signing: 'local',
-      name: 'Flyder',
+      name: 'Flyder (macOS)',
       command: make('flyder', 'install'),
     },
     photos
@@ -126,7 +135,7 @@ export function appInstalls(projects: string, photos = false): Install[] {
           signing: 'apple',
           name: 'Photos Backup (iOS)',
           command: make('ios-photos-backup', 'install'),
-          replaces: { app: 'flyder', bundleId: 'com.goerwin.flyder' },
+          swap: { bundleId: PHOTOS_BACKUP.bundleId, replaces: FLYDER },
         }
       : {
           app: 'flyder',
@@ -134,10 +143,7 @@ export function appInstalls(projects: string, photos = false): Install[] {
           signing: 'apple',
           name: 'Flyder (iOS)',
           command: make('flyder', 'ios-install'),
-          replaces: {
-            app: 'ios-photos-backup',
-            bundleId: 'com.goerwin.photosbackup',
-          },
+          swap: { bundleId: FLYDER.bundleId, replaces: PHOTOS_BACKUP },
         },
     {
       app: 'ios-photos-backup',
@@ -251,6 +257,21 @@ export function selectInstalls(
   return selected;
 }
 
+// The installs to list. The app that isn't on the iPhone in this run is left
+// out, unless its Mac app has something to install or it was asked for by name:
+// "up to date" next to it reads as if it were on the iPhone.
+export function shownInstalls(
+  installs: Install[],
+  options: Pick<Options, 'app'>,
+  isPending: (install: Install) => boolean,
+): Install[] {
+  const swappedOut = installs.find((install) => install.swap)?.swap?.replaces;
+  if (options.app || !swappedOut) return installs;
+  return installs.filter(
+    (install) => install.app !== swappedOut.app || isPending(install),
+  );
+}
+
 function git(repo: string, ...args: string[]): string | undefined {
   try {
     return execFileSync('git', ['-C', repo, ...args], {
@@ -356,8 +377,8 @@ export function removeReplaced(
   stateDir: string,
   uninstall: (bundleId: string) => Promise<number>,
 ): Promise<number> {
-  if (!install.replaces) return Promise.resolve(0);
-  const { app, bundleId } = install.replaces;
+  if (!install.swap) return Promise.resolve(0);
+  const { app, bundleId } = install.swap.replaces;
   rmSync(statePath(stateDir, { app, platform: 'ios' }), { force: true });
   return uninstall(bundleId);
 }
@@ -481,7 +502,8 @@ async function main(): Promise<void> {
   };
 
   console.log('◆ Apps Installer');
-  console.log(dim(`  ${apps.join(', ')}`));
+  const listed = appNames(shownInstalls(installs, options, () => false));
+  console.log(dim(`  ${listed.join(', ')}`));
   if (options.force) console.log(dim('  Reinstalling up-to-date apps'));
 
   // Pull first: whether an app is up to date depends on the pulled commit, and
@@ -582,7 +604,23 @@ async function main(): Promise<void> {
     }
   }
 
-  const steps: Step[] = installs.map((install) => {
+  // Runs with the lock of the installs in lib/install-ios.zsh: reading the
+  // layout takes over the Mac's connection with the iPhone for a moment.
+  const iconPosition = (action: 'save' | 'restore', bundleId: string) => [
+    'lockf',
+    '-k',
+    join(process.env.TMPDIR || '/tmp', 'install-ios-device.lock'),
+    join(dotfiles, 'lib/ios-icon-position.py'),
+    action,
+    env.IOS_DEVICE_UDID ?? '',
+    bundleId,
+    join(stateDir, 'ios-swap-position.plist'),
+  ];
+  const misplaced: string[] = [];
+  const shown = shownInstalls(installs, options, (install) =>
+    pending.includes(install),
+  );
+  const steps: Step[] = shown.map((install) => {
     if (!pending.includes(install)) {
       return { group: install.app, name: install.name, label: 'Up to date' };
     }
@@ -597,6 +635,11 @@ async function main(): Promise<void> {
       label: 'Installed',
       run: async ({ spawn }) => {
         rmSync(statePath(stateDir, install), { force: true });
+        // The position is a nicety: the install goes on without it.
+        if (install.swap) {
+          mkdirSync(stateDir, { recursive: true });
+          await spawn(iconPosition('save', install.swap.replaces.bundleId));
+        }
         const removed = await removeReplaced(install, stateDir, (bundleId) =>
           spawn([
             'zsh',
@@ -609,13 +652,28 @@ async function main(): Promise<void> {
         const code = await spawn(install.command, {
           env: { ...env, IOS_INSTALL_RESULT_FILE: resultFile },
         });
-        if (code === 0) recordInstall(install, repo, stateOptions, resultFile);
-        return code;
+        if (code !== 0) return code;
+        recordInstall(install, repo, stateOptions, resultFile);
+        if (
+          install.swap &&
+          (await spawn(iconPosition('restore', install.swap.bundleId))) !== 0
+        ) {
+          misplaced.push(install.name);
+        }
+        return 0;
       },
     };
   });
   const jobs = Number(process.env.INSTALL_APPS_JOBS) || 3;
-  if (!(await section('📦 Installing apps', steps, { maxJobs: jobs }))) return;
+  const installed = await section('📦 Installing apps', steps, {
+    maxJobs: jobs,
+  });
+  for (const name of misplaced) {
+    console.log(
+      `\n⚠️  ${name} is installed, but couldn't go back to its place on the Home Screen. See its log.`,
+    );
+  }
+  if (!installed) return;
 
   console.log(`\n🎉 Done in ${took()}`);
   console.log(dim(`   Logs: ${logDir.replace(homedir(), '~')}`));

@@ -21,6 +21,7 @@ import {
   removeReplaced,
   type StateOptions,
   selectInstalls,
+  shownInstalls,
   UsageError,
 } from '../install-apps.ts';
 
@@ -97,7 +98,27 @@ test('photos puts Photos Backup in the place of Flyder on the iPhone', () => {
     names(selectInstalls(swapped, { ...options, platform: 'ios' })),
     ['Financer (iOS)', 'Daylier (iOS)', 'Photos Backup (iOS)'],
   );
-  assert.ok(names(swapped).includes('Flyder'), 'Flyder stays on the Mac');
+  assert.ok(
+    names(swapped).includes('Flyder (macOS)'),
+    'Flyder stays on the Mac',
+  );
+});
+
+test('leaves out the app that is off the iPhone, unless it has an install', () => {
+  const none = () => false;
+  const apps = (photos: boolean, options = {}, isPending = none) =>
+    names(shownInstalls(appInstalls('/projects', photos), options, isPending))
+      .filter((name) => /Flyder|Photos/.test(name))
+      .sort();
+  assert.deepEqual(apps(true), [
+    'Photos Backup (iOS)',
+    'Photos Backup (macOS)',
+  ]);
+  assert.deepEqual(apps(false), ['Flyder (iOS)', 'Flyder (macOS)']);
+  assert.equal(apps(true, {}, () => true).length, 3, 'a Mac update shows');
+  assert.equal(apps(true, { app: 'flyder' }).length, 3, 'asked for by name');
+  const mac = selectInstalls(installs, parseArguments(['mac']));
+  assert.deepEqual(shownInstalls(mac, {}, none), mac, 'no iPhone in this run');
 });
 
 test('selects one app by name, with optional dashes and spaces', () => {
@@ -110,7 +131,7 @@ test('selects one app by name, with optional dashes and spaces', () => {
     names(
       selectInstalls(installs, { ...options, app: 'flyder', platform: 'mac' }),
     ),
-    ['Flyder'],
+    ['Flyder (macOS)'],
   );
   assert.throws(
     () => selectInstalls(installs, { ...options, app: 'nope' }),
