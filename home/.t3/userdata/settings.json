@@ -10,5 +10,6 @@
   },
   "enableAgentDeviceAccess": true,
   "enableDeviceSupport": true,
-  "idleCompaction": "onReturn"
+  "idleCompaction": "onReturn",
+  "storageCleanup": { "worktreeSettledAfterDays": 1 }
 }
