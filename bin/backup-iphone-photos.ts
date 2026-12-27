@@ -26,6 +26,7 @@
 
 import { execFile, spawn } from 'node:child_process';
 import {
+  copyFileSync,
   existsSync,
   lstatSync,
   mkdirSync,
@@ -186,11 +187,21 @@ function isSame(path: string, file: PhoneFile): boolean {
   return off < DAY_MS + 2000 && Math.min(rest, quarter - rest) < 2000;
 }
 
-function setDate(path: string, file: PhoneFile): void {
-  const date = dateOf(file);
-  if (date === undefined) return;
-  if (Math.abs(lstatSync(path).mtimeMs - date) < 2000) return;
-  utimesSync(path, new Date(date), new Date(date));
+// Sets the dates Finder shows as created and modified.
+function setDate(path: string, file: PhoneFile, partial: string): void {
+  const time = dateOf(file);
+  if (time === undefined) return;
+  const date = new Date(time);
+  const { mtimeMs, birthtimeMs } = lstatSync(path);
+  if (Math.abs(mtimeMs - time) >= 2000) utimesSync(path, date, date);
+  // On macOS that also moves the creation date, but only back. A copy gets a
+  // new one.
+  if (process.platform === 'darwin' && birthtimeMs < time - 2000) {
+    const copy = join(partial, 'dated');
+    copyFileSync(path, copy);
+    utimesSync(copy, date, date);
+    renameSync(copy, path);
+  }
 }
 
 // Where the new files of one photo go: <year>/<month>/<name>. They share the
@@ -282,12 +293,16 @@ async function sync(
     Object.values(entries).map((entry) => entry.path.toLowerCase()),
   );
 
+  const partial = join(root, PARTIAL);
+  rmSync(partial, { recursive: true, force: true });
+  mkdirSync(partial);
+
   // Follows dates changed in Photos.
   const redated = files.filter((file) => {
     const path = entries[fileKey(file)]?.path;
     if (!path || file.shown === undefined) return false;
     if (sizeOnDisk(join(root, path)) !== file.size) return false;
-    setDate(join(root, path), file);
+    setDate(join(root, path), file, partial);
     return dirname(path) !== folderOf(file);
   });
   for (const moved of Map.groupBy(redated, (file) => file.asset).values()) {
@@ -341,9 +356,6 @@ async function sync(
   }
   saveManifest(root, manifest);
 
-  const partial = join(root, PARTIAL);
-  rmSync(partial, { recursive: true, force: true });
-  mkdirSync(partial);
   if (copies.length) {
     log(`Copying ${count(copies.length)} (${size(total)})`);
   }
@@ -362,7 +374,7 @@ async function sync(
         throw new Error(`got ${got ?? 'no'} bytes instead of ${file.size}`);
       }
       // Photos sorts by the file's date when a photo has none inside.
-      setDate(copy, file);
+      setDate(copy, file, partial);
       // An older version, or a file changed on the Mac.
       if (existsSync(join(root, path))) moveToRemoved(root, path, now);
       mkdirSync(dirname(join(root, path)), { recursive: true });

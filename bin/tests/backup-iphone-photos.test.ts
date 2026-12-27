@@ -426,6 +426,25 @@ test('moves a photo whose date changed in Photos, without copying it again', asy
   );
 });
 
+// Only macOS lets a file's creation date change.
+test('Finder shows the date in Photos as created, also after moving it forward', {
+  skip: process.platform !== 'darwin',
+}, async () => {
+  const root = makeRoot();
+  const phone = makePhone([photo('A', 'IMG_1.HEIC')]);
+  for (const date of ['2024-02-09T12:00:00', '2025-06-01T12:00:00']) {
+    await run(root, phone, { library: makeLibrary({ A: date }) });
+    const path = join(root, date.slice(0, 4), date.slice(5, 7), 'IMG_1.HEIC');
+    const { birthtimeMs, mtimeMs } = statSync(path);
+    assert.deepEqual(
+      [birthtimeMs, mtimeMs],
+      [Date.parse(date), Date.parse(date)],
+    );
+    assert.equal(readFileSync(path, 'utf8'), 'A IMG_1.HEIC');
+  }
+  assert.deepEqual(phone.copies, ['IMG_1.HEIC']);
+});
+
 test('keeps the last saved albums when photos were kept or a copy failed', async () => {
   const root = makeRoot();
   const library = makeLibrary({ P0: '2024-02-09T12:00:00' });
