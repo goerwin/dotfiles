@@ -11,5 +11,15 @@
   "enableAgentDeviceAccess": true,
   "enableDeviceSupport": true,
   "idleCompaction": "onReturn",
-  "storageCleanup": { "worktreeSettledAfterDays": 1 }
+  "storageCleanup": { "worktreeSettledAfterDays": 1 },
+  "defaultProjectScripts": [
+    {
+      "id": "clean-worktree-builds",
+      "name": "Clean worktree builds",
+      "command": "~/.local/bin/clean-worktree-builds",
+      "icon": "configure",
+      "runOnWorktreeCreate": false,
+      "runOnSettle": true
+    }
+  ]
 }
