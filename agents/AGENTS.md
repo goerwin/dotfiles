@@ -26,6 +26,8 @@
 ## Code
 
 - Every bug fix comes with a test that fails before the fix and passes after it. If that can't be automated, say why and how you checked the fix instead.
+- Don't grow the source code without a good reason. Before adding code, even for a fix, check whether you can solve it by changing, reusing, simplifying or deleting what's there. Don't make code harder to read just to save lines.
+- When you finish a change, report the source lines added and removed, not counting tests, docs, lockfiles or generated files. If the total grew, or you added or changed a dependency, say why in one sentence.
 
 ## Git
 
