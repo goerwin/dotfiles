@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 // alfred-title: Verify Repo CI Status
-// alfred-subtitle: GitHub Actions status of my repos, failed ones first, then newest
+// alfred-subtitle: GitHub Actions status and open security alerts of my repos
 
 // Shows the last run of each GitHub Actions workflow in REPOS, on the default
 // branch or a version tag, with how long its jobs worked and the failed jobs of
-// broken ones. In a terminal, repo and workflow names are links.
+// broken ones. Then shows each repo's open security alerts on GitHub. In a
+// terminal, names and alerts are links.
 // Uses gh and its login. Exits with 1 when a workflow failed or a repo
-// couldn't be read.
+// couldn't be read. Security alerts don't change the exit code.
 
 import { execFile } from 'node:child_process';
 import { basename } from 'node:path';
@@ -80,6 +81,48 @@ export type RepoResult = {
   // Why the repo couldn't be read.
   error?: string;
 };
+
+const ALERTS_PER_PAGE = 100;
+
+type Alert = {
+  // Dependabot.
+  security_advisory?: { severity: string };
+  // Code scanning. Only security rules have a security_severity_level.
+  rule?: { severity?: string | null; security_severity_level?: string | null };
+};
+
+const ALERT_KINDS = [
+  { name: 'packages', path: 'dependabot' },
+  { name: 'secrets', path: 'secret-scanning' },
+  { name: 'code', path: 'code-scanning' },
+] as const;
+
+// Worst first. The last ones are from code scanning rules that aren't about
+// security, and from alerts without a severity, such as leaked secrets.
+const SEVERITIES = [
+  'critical',
+  'high',
+  'medium',
+  'low',
+  'error',
+  'warning',
+  'note',
+  'open',
+];
+
+// 'off' means GitHub isn't looking for this kind of problem, and 'unknown' that
+// it couldn't be read. Neither means there are no problems.
+export type AlertsResult = {
+  state: 'open' | 'clear' | 'off' | 'unknown';
+  // The severity of each open alert.
+  severities: string[];
+  url: string;
+  // Why it couldn't be read.
+  error?: string;
+};
+
+// The alerts are in the order of ALERT_KINDS.
+export type SecurityResult = { repo: string; alerts: AlertsResult[] };
 
 // Gets a GitHub REST API path as JSON.
 export type Api = (path: string) => Promise<unknown>;
@@ -270,6 +313,43 @@ export async function checkRepo(api: Api, repo: string): Promise<RepoResult> {
   }
 }
 
+// What GitHub answers when a kind of alert isn't turned on. Any other error,
+// such as a missing permission, isn't known to be that.
+const ALERTS_OFF =
+  /^(Dependabot alerts are disabled|Secret scanning is disabled|Code scanning is not enabled|Advanced Security must be enabled|no analysis found)/i;
+
+export async function checkSecurity(
+  api: Api,
+  repo: string,
+): Promise<SecurityResult> {
+  const alerts = await Promise.all(
+    ALERT_KINDS.map(async ({ path }): Promise<AlertsResult> => {
+      const url = `https://github.com/${fullName(repo)}/security/${path}`;
+      // Keeps the leaked secrets themselves out of the answer.
+      const hide = path === 'secret-scanning' ? '&hide_secret=true' : '';
+      try {
+        const open = (await api(
+          `repos/${fullName(repo)}/${path}/alerts?state=open&per_page=${ALERTS_PER_PAGE}${hide}`,
+        )) as Alert[];
+        const severities = open.map(
+          ({ security_advisory, rule }) =>
+            security_advisory?.severity ??
+            rule?.security_severity_level ??
+            rule?.severity ??
+            'open',
+        );
+        return { state: open.length ? 'open' : 'clear', severities, url };
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        return ALERTS_OFF.test(message)
+          ? { state: 'off', severities: [], url }
+          : { state: 'unknown', severities: [], url, error: message };
+      }
+    }),
+  );
+  return { repo, alerts };
+}
+
 // When the workflows behind the repo's state last ran, which is the first age in
 // its row. Empty without runs.
 function lastStartedAt({ state, workflows }: RepoResult): string {
@@ -409,17 +489,111 @@ export function formatResults(
     .join('\n');
 }
 
+function alertsText({ state, severities }: AlertsResult): string {
+  if (state === 'clear') return 'none';
+  if (state === 'off') return 'off';
+  if (state === 'unknown') return "couldn't check";
+  const known = (severity: string) =>
+    SEVERITIES.includes(severity) ? severity : 'open';
+  const counts = SEVERITIES.map((severity) => ({
+    severity,
+    count: severities.filter((each) => known(each) === severity).length,
+  }))
+    .filter(({ count }) => count)
+    .map(({ severity, count }) => `${count} ${severity}`)
+    .join(', ');
+  // A full page: there may be more, and worse ones.
+  return severities.length < ALERTS_PER_PAGE
+    ? counts
+    : `${ALERTS_PER_PAGE}+ (${counts})`;
+}
+
+function alertsColor({ state }: AlertsResult) {
+  if (state === 'open') return 'red';
+  if (state === 'unknown') return 'yellow';
+  return state === 'clear' ? 'green' : 'dim';
+}
+
+// ✅ only when GitHub looks for every kind of problem and found none.
+function securityIcon({ alerts }: SecurityResult): string {
+  const has = (state: AlertsResult['state']) =>
+    alerts.some((each) => each.state === state);
+  if (has('open')) return '🚨';
+  if (has('unknown')) return '❓';
+  return has('off') ? '⚪' : '✅';
+}
+
+// A table with a line per repo and a column per kind of alert, repos with open
+// alerts first.
+export function formatSecurity(
+  results: SecurityResult[],
+  links: boolean,
+): string {
+  const icons = ['🚨', '❓'];
+  const rank = (result: SecurityResult) => {
+    const index = icons.indexOf(securityIcon(result));
+    return index < 0 ? icons.length : index;
+  };
+  const repoWidth = Math.max(0, ...results.map(({ repo }) => repo.length));
+  const widths = ALERT_KINDS.map(({ name }, kind) =>
+    Math.max(
+      name.length,
+      ...results.map(({ alerts }) => {
+        const each = alerts[kind];
+        return each ? alertsText(each).length : 0;
+      }),
+    ),
+  );
+  const indent = ' '.repeat(repoWidth + 5);
+  const header = ALERT_KINDS.map(({ name }, kind) =>
+    name.padEnd(widths[kind] ?? 0),
+  )
+    .join('  ')
+    .trimEnd();
+
+  const rows = results
+    .toSorted((a, b) => rank(a) - rank(b))
+    .map((result) => {
+      const { repo, alerts } = result;
+      const url = `https://github.com/${fullName(repo)}/security`;
+      const cells = alerts.map((each, kind) => {
+        const text = alertsText(each);
+        const linked =
+          links && each.state === 'open' ? link(text, each.url) : text;
+        return (
+          styleText(alertsColor(each), linked) +
+          ' '.repeat((widths[kind] ?? 0) - text.length)
+        );
+      });
+      const errors = new Set(alerts.flatMap(({ error }) => error ?? []));
+      const urls = links
+        ? []
+        : alerts.filter(({ state }) => state === 'open').map(({ url }) => url);
+      return [
+        `${securityIcon(result)} ${links ? link(repo, url) : repo}${' '.repeat(repoWidth - repo.length)}  ${cells.join('  ').trimEnd()}`,
+        ...[...errors, ...urls].map(
+          (line) => `${indent}  ${styleText('dim', line)}`,
+        ),
+      ].join('\n');
+    });
+  return [indent + styleText('dim', header), ...rows].join('\n');
+}
+
 async function main(): Promise<void> {
   console.log('◆ Repo CI Status Verifier\n');
 
   const isTerminal = process.stdout.isTTY;
   if (isTerminal) process.stdout.write(`Checking ${REPOS.length} repos…`);
-  const results = sortResults(
-    await Promise.all(REPOS.map((repo) => checkRepo(ghApi, repo))),
-  );
+  const [unsorted, security] = await Promise.all([
+    Promise.all(REPOS.map((repo) => checkRepo(ghApi, repo))),
+    Promise.all(REPOS.map((repo) => checkSecurity(ghApi, repo))),
+  ]);
+  const results = sortResults(unsorted);
   if (isTerminal) process.stdout.write('\r\x1b[K');
 
   console.log(formatResults(results, Date.now(), isTerminal));
+  console.log('\n◆ Open security alerts (off: GitHub is not checking)\n');
+  console.log(formatSecurity(security, isTerminal));
   if (results.some(({ state }) => state === 'failed')) process.exitCode = 1;
 }
 

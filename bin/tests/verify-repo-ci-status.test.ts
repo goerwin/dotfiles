@@ -2,12 +2,15 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { stripVTControlCharacters, styleText } from 'node:util';
 import {
+  type AlertsResult,
   type Api,
   age,
   checkRepo,
+  checkSecurity,
   counts,
   duration,
   formatResults,
+  formatSecurity,
   ghError,
   type Job,
   type RepoResult,
@@ -439,5 +442,105 @@ test('shrinks the bars when a workflow takes very long', () => {
   assert.deepEqual(
     lines.map((line) => line.split('█').length - 1),
     [20, 10],
+  );
+});
+
+const alertsPath = (kind: string, more = '') =>
+  `repos/goerwin/app/${kind}/alerts?state=open&per_page=100${more}`;
+
+test('reads the severity of open alerts and never asks for the secrets', async () => {
+  const { alerts } = await checkSecurity(
+    fakeApi({
+      [alertsPath('dependabot')]: [
+        { security_advisory: { severity: 'medium' } },
+      ],
+      [alertsPath('secret-scanning', '&hide_secret=true')]: [{ number: 1 }],
+      [alertsPath('code-scanning')]: [
+        { rule: { severity: 'error', security_severity_level: 'high' } },
+        { rule: { severity: 'warning', security_severity_level: null } },
+      ],
+    }),
+    'app',
+  );
+  assert.deepEqual(
+    alerts.map(({ state, severities }) => ({ state, severities })),
+    [
+      { state: 'open', severities: ['medium'] },
+      { state: 'open', severities: ['open'] },
+      { state: 'open', severities: ['high', 'warning'] },
+    ],
+  );
+});
+
+test('tells apart no alerts, alerts turned off and alerts it cannot read', async () => {
+  const states = async (answer: () => unknown) =>
+    (await checkSecurity(async () => answer(), 'app')).alerts.map(
+      ({ state }) => state,
+    );
+  const failing = (message: string) => () => {
+    throw new Error(message);
+  };
+  const all = (state: string) => [state, state, state];
+  assert.deepEqual(await states(() => []), all('clear'));
+  for (const message of [
+    'Dependabot alerts are disabled for this repository. (HTTP 403)',
+    'Secret scanning is disabled on this repository. (HTTP 404)',
+    'Code scanning is not enabled for this repository. (HTTP 403)',
+    'no analysis found (HTTP 404)',
+  ])
+    assert.deepEqual(await states(failing(message)), all('off'));
+  for (const message of [
+    'Not Found (HTTP 404)',
+    'Resource not accessible by personal access token (HTTP 403)',
+    'no answer after 20s',
+  ])
+    assert.deepEqual(await states(failing(message)), all('unknown'));
+});
+
+const alertsResult = (
+  state: AlertsResult['state'],
+  more: Partial<AlertsResult> = {},
+): AlertsResult => ({ state, severities: [], url: 'https://alerts', ...more });
+
+test('formats the security alerts, repos with open ones first', () => {
+  const [clear, off] = [alertsResult('clear'), alertsResult('off')];
+  const unknown = alertsResult('unknown', { error: 'offline' });
+  const open = alertsResult('open', {
+    severities: ['low', 'critical', 'low', 'new-severity'],
+  });
+  const format = (links: boolean) =>
+    stripVTControlCharacters(
+      formatSecurity(
+        [
+          { repo: 'safe', alerts: [clear, clear, clear] },
+          { repo: 'partly', alerts: [clear, off, off] },
+          { repo: 'gone', alerts: [unknown, unknown, unknown] },
+          { repo: 'risky', alerts: [open, off, clear] },
+        ],
+        links,
+      ),
+    ).split('\n');
+  const table = [
+    '           packages                   secrets         code',
+    '🚨 risky   1 critical, 2 low, 1 open  off             none',
+    "❓ gone    couldn't check             couldn't check  couldn't check",
+    '             offline',
+    '✅ safe    none                       none            none',
+    '⚪ partly  none                       off             off',
+  ];
+  assert.deepEqual(format(true), table);
+  assert.deepEqual(
+    format(false),
+    table.toSpliced(2, 0, '             https://alerts'),
+  );
+});
+
+test('says when there may be more alerts than it read', () => {
+  const alerts = [
+    alertsResult('open', { severities: Array(100).fill('high') }),
+  ];
+  assert.match(
+    formatSecurity([{ repo: 'app', alerts }], true),
+    /100\+ \(100 high\)/,
   );
 });
