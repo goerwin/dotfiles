@@ -1,16 +1,19 @@
 #!/usr/bin/env node
 // alfred-title: Verify Repo CI Status
-// alfred-subtitle: GitHub Actions status and open security alerts of my repos
+// alfred-subtitle: CI, security alerts and local sync of my repos
 
-// Shows the last run of each GitHub Actions workflow in REPOS, on the default
-// branch or a version tag, with how long its jobs worked and the failed jobs of
-// broken ones. Then shows each repo's open security alerts on GitHub. In a
-// terminal, names and alerts are links.
+// Lists REPOS with what needs attention in each: workflows whose last run on
+// the default branch or a version tag didn't pass, open security alerts on
+// GitHub, and a copy in ~/Projects that's out of sync with GitHub. Below, slow
+// workflows and what GitHub isn't checking. In a terminal, names and alerts are
+// links, and a key pulls the repos that are only behind.
 // Uses gh and its login. Exits with 1 when a workflow failed, a security alert
-// is open, or something couldn't be read.
+// is open, or GitHub couldn't be read. Local copies don't count.
 
 import { execFile } from 'node:child_process';
-import { basename } from 'node:path';
+import { existsSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { basename, join } from 'node:path';
 import { promisify, styleText } from 'node:util';
 
 // The repos to check. Add owner/name for one that isn't OWNER's.
@@ -28,16 +31,14 @@ const REPOS = [
   'goerwin.github.io',
 ];
 
+// Where the local copies are, in folders named after their repo.
+const PROJECTS = join(homedir(), 'Projects');
+
 const REQUEST_TIMEOUT_MS = 20_000;
 const RUNS_PER_PAGE = 30;
 
-// A bar gets one block per this many ms, or more when the longest wouldn't fit.
-const BLOCK_MS = 30_000;
-const MAX_BLOCKS = 20;
-
-// A workflow that passed turns yellow, then red, when its jobs work this long.
-const SLOW_MS = 3 * 60_000;
-const VERY_SLOW_MS = 5 * 60_000;
+// A workflow that passed counts as slow when its jobs work this long.
+const SLOW_MS = 5 * 60_000;
 
 // Worst first: a repo takes the worst state of its workflows.
 const STATES = ['failed', 'cancelled', 'running', 'passed', 'none'] as const;
@@ -123,6 +124,23 @@ export type AlertsResult = {
 
 // The alerts are in the order of ALERT_KINDS.
 export type SecurityResult = { repo: string; alerts: AlertsResult[] };
+
+// How the main copy on this Mac compares with GitHub. Worktrees don't count:
+// they're meant to be on other branches.
+export type LocalResult = {
+  repo: string;
+  // Empty when it isn't on a branch.
+  branch: string;
+  defaultBranch: string;
+  // Commits only here, and only on GitHub.
+  ahead: number;
+  behind: number;
+  // Whether GitHub has the branch.
+  pushed: boolean;
+  uncommitted: number;
+  // Why it couldn't be compared.
+  error?: string;
+};
 
 // Gets a GitHub REST API path as JSON.
 export type Api = (path: string) => Promise<unknown>;
@@ -350,6 +368,125 @@ export async function checkSecurity(
   return { repo, alerts };
 }
 
+async function git(folder: string, ...args: string[]): Promise<string> {
+  try {
+    const { stdout } = await run('git', ['-C', folder, ...args], {
+      timeout: REQUEST_TIMEOUT_MS,
+      maxBuffer: 64 * 1024 * 1024,
+      env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
+    });
+    return stdout.trim();
+  } catch (error) {
+    const { killed, stderr, message } = error as {
+      killed?: boolean;
+      stderr?: string;
+      message?: string;
+    };
+    if (killed)
+      throw new Error(`no answer after ${REQUEST_TIMEOUT_MS / 1000}s`);
+    const lines = (stderr?.trim() || message || String(error)).split('\n');
+    // Other lines, such as hints, can come first.
+    const line = lines.find((each) => /^(fatal|error): /.test(each));
+    throw new Error((line ?? lines[0] ?? '').replace(/^(fatal|error): /, ''));
+  }
+}
+
+const localFolder = (repo: string, projects: string) =>
+  join(projects, basename(repo));
+
+// Fetches, so that the counts are right, but changes no branch or file.
+export async function checkLocal(
+  api: Api,
+  repo: string,
+  projects = PROJECTS,
+): Promise<LocalResult> {
+  const folder = localFolder(repo, projects);
+  const result: LocalResult = {
+    repo,
+    branch: '',
+    defaultBranch: '',
+    ahead: 0,
+    behind: 0,
+    pushed: false,
+    uncommitted: 0,
+  };
+  if (!existsSync(join(folder, '.git')))
+    return { ...result, error: 'no copy on this Mac' };
+  try {
+    const [{ default_branch: defaultBranch }, branch, status] =
+      (await Promise.all([
+        api(`repos/${fullName(repo)}`),
+        git(folder, 'branch', '--show-current'),
+        // Without the lock, it can't get in the way of another git command.
+        git(folder, '--no-optional-locks', 'status', '--porcelain'),
+        git(folder, 'fetch', '--quiet', '--no-write-fetch-head', 'origin'),
+      ])) as [{ default_branch: string }, string, string, string];
+    const found = {
+      ...result,
+      branch,
+      defaultBranch,
+      uncommitted: status ? status.split('\n').length : 0,
+    };
+    const remote = `refs/remotes/origin/${branch}`;
+    const known = await git(
+      folder,
+      'for-each-ref',
+      '--format=%(refname)',
+      remote,
+    );
+    if (!branch || known !== remote) return found;
+    const counts = await git(
+      folder,
+      'rev-list',
+      '--left-right',
+      '--count',
+      `HEAD...${remote}`,
+    );
+    const [ahead = 0, behind = 0] = counts.split('\t').map(Number);
+    return { ...found, pushed: true, ahead, behind };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    return { ...result, error: message };
+  }
+}
+
+// Whether a pull can only add GitHub's commits: nothing here to lose or merge.
+export function canPull(local: LocalResult): boolean {
+  const { branch, defaultBranch, ahead, behind, uncommitted, error } = local;
+  return (
+    !error &&
+    branch === defaultBranch &&
+    behind > 0 &&
+    ahead === 0 &&
+    uncommitted === 0
+  );
+}
+
+// Pulls a repo and says how it went, in one line.
+export async function pull(
+  { repo, defaultBranch, behind }: LocalResult,
+  projects = PROJECTS,
+): Promise<string> {
+  try {
+    await git(
+      localFolder(repo, projects),
+      'pull',
+      '--quiet',
+      '--ff-only',
+      'origin',
+      defaultBranch,
+    );
+    return `✅ ${repo}: pulled ${commits(behind)}`;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    return `❌ ${repo}: ${message}`;
+  }
+}
+
+function commits(count: number): string {
+  return `${count} commit${count === 1 ? '' : 's'}`;
+}
+
 // When the workflows behind the repo's state last ran, which is the first age in
 // its row. Empty without runs.
 function lastStartedAt({ state, workflows }: RepoResult): string {
@@ -402,93 +539,6 @@ function link(text: string, url: string): string {
   return `\x1b]8;;${url}\x1b\\${text}\x1b]8;;\x1b\\`;
 }
 
-// All of a repo's workflows, or only the ones that didn't pass.
-function shownWorkflows({ state, workflows }: RepoResult): WorkflowResult[] {
-  return workflows
-    .filter((workflow) => state === 'passed' || workflow.state !== 'passed')
-    .sort(
-      (a, b) =>
-        STATES.indexOf(a.state) - STATES.indexOf(b.state) ||
-        newestFirst(a.startedAt, b.startedAt),
-    );
-}
-
-// How long the workflow worked, or its state when that says more.
-function timeCell({ state, workedMs }: WorkflowResult): string {
-  const finished = state === 'passed' || state === 'failed';
-  return finished && workedMs ? duration(workedMs) : state;
-}
-
-// The color of a workflow's time and bar. A failed run's time is dim: it stopped
-// early, and red would read as slow.
-function timeColor({ state, workedMs }: WorkflowResult) {
-  if (state === 'failed') return 'dim';
-  if (state !== 'passed') return LOOKS[state].color;
-  if (workedMs >= VERY_SLOW_MS) return 'red';
-  return workedMs >= SLOW_MS ? 'yellow' : 'green';
-}
-
-// A table with a line per workflow, and the broken jobs below theirs. Without
-// links, for output that isn't a terminal, broken workflows show their URL.
-export function formatResults(
-  results: RepoResult[],
-  now: number,
-  links: boolean,
-): string {
-  const dim = (text: string) => styleText('dim', text);
-  const linked = (text: string, url: string) =>
-    links ? link(text, url) : text;
-  const widest = (texts: string[]) =>
-    Math.max(0, ...texts.map((text) => text.length));
-
-  const shown = results.flatMap(shownWorkflows);
-  const longestMs = Math.max(
-    0,
-    ...shown.map(({ state, workedMs }) => (state === 'passed' ? workedMs : 0)),
-  );
-  const blockMs = Math.max(BLOCK_MS, longestMs / MAX_BLOCKS);
-  // Only for runs that passed, as the others stop early.
-  const bar = ({ state, workedMs }: WorkflowResult) =>
-    state === 'passed' && workedMs
-      ? '█'.repeat(Math.max(1, Math.round(workedMs / blockMs)))
-      : '';
-
-  const repoWidth = widest(results.map(({ repo }) => repo));
-  const nameWidth = widest(shown.map(({ name }) => name));
-  const timeWidth = widest(shown.map(timeCell));
-  const barWidth = widest(shown.map(bar));
-  // The icon is two columns wide, then a space, and two after the name.
-  const indent = ' '.repeat(repoWidth + 5);
-
-  const formatWorkflow = (workflow: WorkflowResult): string => {
-    const { name, state, startedAt, url, jobs } = workflow;
-    const color = timeColor(workflow);
-    const line = [
-      linked(name, url) + ' '.repeat(nameWidth - name.length),
-      styleText(color, timeCell(workflow).padEnd(timeWidth)),
-      styleText(color, bar(workflow).padEnd(barWidth)),
-      dim(age(startedAt, now)),
-    ].join('  ');
-    return [
-      line,
-      ...(jobs.length ? [`${indent}  ${dim(jobs.join(', '))}`] : []),
-      ...(state !== 'passed' && !links ? [`${indent}  ${dim(url)}`] : []),
-    ].join('\n');
-  };
-
-  return results
-    .map((result) => {
-      const { repo, state, error } = result;
-      const name = linked(repo, `https://github.com/${fullName(repo)}`);
-      const start = `${LOOKS[state].icon} ${name}${' '.repeat(repoWidth - repo.length)}  `;
-      if (error) return start + styleText('red', `couldn't check: ${error}`);
-      const workflows = shownWorkflows(result);
-      if (!workflows.length) return start + dim('no runs');
-      return start + workflows.map(formatWorkflow).join(`\n${indent}`);
-    })
-    .join('\n');
-}
-
 function alertsText({ state, severities }: AlertsResult): string {
   if (state === 'clear') return 'none';
   if (state === 'off') return 'off';
@@ -514,69 +564,194 @@ function alertsColor({ state }: AlertsResult) {
   return state === 'clear' ? 'green' : 'dim';
 }
 
-// ✅ only when GitHub looks for every kind of problem and found none.
-function securityIcon({ alerts }: SecurityResult): string {
-  const has = (state: AlertsResult['state']) =>
-    alerts.some((each) => each.state === state);
-  if (has('open')) return '🚨';
-  if (has('unknown')) return '❓';
-  return has('off') ? '⚪' : '✅';
+// What's out of sync in the local copy, or '' when nothing is.
+export function localText(local: LocalResult): string {
+  const { branch, defaultBranch, ahead, behind, pushed, uncommitted, error } =
+    local;
+  if (error) return `couldn't check: ${error}`;
+  const push = ahead ? `${commits(ahead)} to push` : '';
+  const toPull = ahead ? `${behind} to pull` : `${commits(behind)} to pull`;
+  return [
+    branch ? '' : 'not on a branch',
+    branch && branch !== defaultBranch
+      ? `on ${branch}, not ${defaultBranch}`
+      : '',
+    branch && !pushed ? 'branch not on GitHub' : '',
+    push,
+    behind ? toPull : '',
+    uncommitted
+      ? `${uncommitted} uncommitted file${uncommitted === 1 ? '' : 's'}`
+      : '',
+  ]
+    .filter(Boolean)
+    .join(', ');
 }
 
-// A table with a line per repo and a column per kind of alert, repos with open
-// alerts first.
-export function formatSecurity(
-  results: SecurityResult[],
+// Worst first: a repo takes the first icon that one of its rows has.
+const SUMMARY_ICONS = ['❌', '🚨', '❓', '🟡', '🔨', '🔄', '⚪', '✅'] as const;
+
+// Something to know about a repo, such as a failed workflow.
+type Row = {
+  icon: (typeof SUMMARY_ICONS)[number];
+  name: string;
+  text: string;
+  color: Parameters<typeof styleText>[0];
+  url?: string;
+  startedAt?: string;
+};
+
+function workflowRows({ workflows, error }: RepoResult): Row[] {
+  if (error)
+    return [
+      {
+        icon: '❓',
+        name: 'CI',
+        text: `couldn't check: ${error}`,
+        color: 'yellow',
+      },
+    ];
+  if (!workflows.length)
+    return [{ icon: '⚪', name: 'CI', text: 'no runs', color: 'dim' }];
+  return workflows
+    .filter(({ state }) => state !== 'passed')
+    .sort(
+      (a, b) =>
+        STATES.indexOf(a.state) - STATES.indexOf(b.state) ||
+        newestFirst(a.startedAt, b.startedAt),
+    )
+    .map(({ name, state, startedAt, url, jobs }) => ({
+      ...LOOKS[state],
+      name,
+      text: jobs.join(', ') || state,
+      url,
+      startedAt,
+    }));
+}
+
+function alertRows({ alerts }: SecurityResult): Row[] {
+  const [first] = alerts;
+  // One line when nothing could be read, say without a network.
+  if (first?.error && alerts.every(({ error }) => error === first.error))
+    return [
+      {
+        icon: '❓',
+        name: 'alerts',
+        text: `couldn't check: ${first.error}`,
+        color: 'yellow',
+      },
+    ];
+  return alerts.flatMap((each, kind): Row[] => {
+    const name = ALERT_KINDS[kind]?.name ?? '';
+    const color = alertsColor(each);
+    const text = alertsText(each);
+    if (each.state === 'open')
+      return [{ icon: '🚨', name, text, color, url: each.url }];
+    if (each.state === 'unknown')
+      return [{ icon: '❓', name, text: `${text}: ${each.error}`, color }];
+    return [];
+  });
+}
+
+function localRows(local: LocalResult): Row[] {
+  const text = localText(local);
+  if (!text) return [];
+  return [
+    local.error
+      ? { icon: '❓', name: 'local', text, color: 'yellow' }
+      : { icon: '🔄', name: 'local', text, color: 'blue' },
+  ];
+}
+
+// Every repo, with a line for each thing to know about it, or "ok". Below, the
+// slow workflows and what GitHub isn't checking, as "ok" doesn't cover that.
+// The three lists have the same repos, in any order.
+export function formatSummary(
+  results: RepoResult[],
+  security: SecurityResult[],
+  locals: LocalResult[],
+  now: number,
   links: boolean,
 ): string {
-  const icons = ['🚨', '❓'];
-  const rank = (result: SecurityResult) => {
-    const index = icons.indexOf(securityIcon(result));
-    return index < 0 ? icons.length : index;
-  };
-  const repoWidth = Math.max(0, ...results.map(({ repo }) => repo.length));
-  const widths = ALERT_KINDS.map(({ name }, kind) =>
-    Math.max(
-      name.length,
-      ...results.map(({ alerts }) => {
-        const each = alerts[kind];
-        return each ? alertsText(each).length : 0;
-      }),
-    ),
+  const dim = (text: string) => styleText('dim', text);
+  const linked = (text: string, url?: string) =>
+    links && url ? link(text, url) : text;
+  const widest = (texts: string[]) =>
+    Math.max(0, ...texts.map((text) => text.length));
+
+  const repos = results
+    .map((result) => {
+      const { repo } = result;
+      const rows = [
+        ...workflowRows(result),
+        ...security.filter((each) => each.repo === repo).flatMap(alertRows),
+        ...locals.filter((each) => each.repo === repo).flatMap(localRows),
+      ];
+      const icon =
+        SUMMARY_ICONS.find((each) => rows.some((row) => row.icon === each)) ??
+        '✅';
+      return { repo, rows, icon };
+    })
+    .sort(
+      (a, b) => SUMMARY_ICONS.indexOf(a.icon) - SUMMARY_ICONS.indexOf(b.icon),
+    );
+
+  const allRows = repos.flatMap(({ rows }) => rows);
+  const repoWidth = widest(repos.map(({ repo }) => repo));
+  const nameWidth = widest(allRows.map(({ name }) => name));
+  const textWidth = widest(
+    allRows.filter(({ startedAt }) => startedAt).map(({ text }) => text),
   );
   const indent = ' '.repeat(repoWidth + 5);
-  const header = ALERT_KINDS.map(({ name }, kind) =>
-    name.padEnd(widths[kind] ?? 0),
-  )
-    .join('  ')
-    .trimEnd();
 
-  const rows = results
-    .toSorted((a, b) => rank(a) - rank(b))
-    .map((result) => {
-      const { repo, alerts } = result;
-      const url = `https://github.com/${fullName(repo)}/security`;
-      const cells = alerts.map((each, kind) => {
-        const text = alertsText(each);
-        const linked =
-          links && each.state === 'open' ? link(text, each.url) : text;
-        return (
-          styleText(alertsColor(each), linked) +
-          ' '.repeat((widths[kind] ?? 0) - text.length)
-        );
-      });
-      const errors = new Set(alerts.flatMap(({ error }) => error ?? []));
-      const urls = links
-        ? []
-        : alerts.filter(({ state }) => state === 'open').map(({ url }) => url);
-      return [
-        `${securityIcon(result)} ${links ? link(repo, url) : repo}${' '.repeat(repoWidth - repo.length)}  ${cells.join('  ').trimEnd()}`,
-        ...[...errors, ...urls].map(
-          (line) => `${indent}  ${styleText('dim', line)}`,
-        ),
-      ].join('\n');
-    });
-  return [indent + styleText('dim', header), ...rows].join('\n');
+  const formatRow = ({ name, text, color, url, startedAt }: Row): string => {
+    const start = `${linked(name, url)}${' '.repeat(nameWidth - name.length)}  ${styleText(color, text)}`;
+    const end = startedAt
+      ? `${' '.repeat(textWidth - text.length)}  ${dim(age(startedAt, now))}`
+      : '';
+    const below = url && !links ? `\n${indent}  ${dim(url)}` : '';
+    return start + end + below;
+  };
+
+  const lines = repos.map(({ repo, rows, icon }) => {
+    const name = linked(repo, `https://github.com/${fullName(repo)}`);
+    const cells = rows.length
+      ? rows.map(formatRow).join(`\n${indent}`)
+      : styleText('green', 'ok');
+    return `${icon} ${name}${' '.repeat(repoWidth - repo.length)}  ${cells}`;
+  });
+
+  const slow = results.flatMap(({ repo, workflows }) =>
+    workflows
+      .filter(
+        ({ state, workedMs }) => state === 'passed' && workedMs >= SLOW_MS,
+      )
+      .map(
+        ({ name, url, workedMs }) =>
+          `${linked(`${repo} ${name}`, url)} ${styleText('yellow', duration(workedMs))}`,
+      ),
+  );
+  const off = ALERT_KINDS.map(({ name }, kind) => ({
+    name,
+    repos: security
+      .filter(({ alerts }) => alerts[kind]?.state === 'off')
+      .map(({ repo }) => repo),
+  }))
+    .filter((each) => each.repos.length)
+    .sort((a, b) => b.repos.length - a.repos.length)
+    .map((each) =>
+      each.repos.length === security.length
+        ? `${each.name} (all repos)`
+        : `${each.name} (${each.repos.join(', ')})`,
+    );
+  const notes = [
+    ...(slow.length
+      ? [`🐢 ${styleText('yellow', 'Slow:')} ${slow.join(', ')}`]
+      : []),
+    ...(off.length
+      ? [`⚪ ${dim(`Off, not checked by GitHub: ${off.join(', ')}`)}`]
+      : []),
+  ];
+  return [...lines, ...(notes.length ? ['', ...notes] : [])].join('\n');
 }
 
 // Whether something needs attention. Alerts that are turned off don't count.
@@ -592,22 +767,52 @@ export function hasProblems(
   );
 }
 
+// Waits for a key press, without Enter.
+async function readKey(): Promise<string> {
+  const { stdin } = process;
+  stdin.setRawMode(true);
+  try {
+    return await new Promise((resolve) => {
+      stdin.once('data', (data) => resolve(data.toString()));
+      stdin.resume();
+    });
+  } finally {
+    stdin.setRawMode(false);
+    stdin.pause();
+  }
+}
+
+async function offerPull(locals: LocalResult[]): Promise<void> {
+  const behind = locals.filter(canPull);
+  if (!behind.length) return;
+  const names = behind.map(({ repo }) => repo).join(', ');
+  process.stdout.write(
+    `\nPress p to pull ${names}, or any other key to finish `,
+  );
+  const key = await readKey();
+  process.stdout.write('\r\x1b[K');
+  if (key.toLowerCase() !== 'p') return;
+  process.stdout.write('Pulling…');
+  const lines = await Promise.all(behind.map((local) => pull(local)));
+  process.stdout.write(`\r\x1b[K${lines.join('\n')}\n`);
+}
+
 async function main(): Promise<void> {
   console.log('◆ Repo CI Status Verifier\n');
 
   const isTerminal = process.stdout.isTTY;
   if (isTerminal) process.stdout.write(`Checking ${REPOS.length} repos…`);
-  const [unsorted, security] = await Promise.all([
+  const [unsorted, security, locals] = await Promise.all([
     Promise.all(REPOS.map((repo) => checkRepo(ghApi, repo))),
     Promise.all(REPOS.map((repo) => checkSecurity(ghApi, repo))),
+    Promise.all(REPOS.map((repo) => checkLocal(ghApi, repo))),
   ]);
   const results = sortResults(unsorted);
   if (isTerminal) process.stdout.write('\r\x1b[K');
 
-  console.log(formatResults(results, Date.now(), isTerminal));
-  console.log('\n◆ Open security alerts (off: GitHub is not checking)\n');
-  console.log(formatSecurity(security, isTerminal));
+  console.log(formatSummary(results, security, locals, Date.now(), isTerminal));
   if (hasProblems(results, security)) process.exitCode = 1;
+  if (isTerminal && process.stdin.isTTY) await offerPull(locals);
 }
 
 if (import.meta.main) await main();

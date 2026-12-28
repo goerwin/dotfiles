@@ -1,19 +1,27 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
-import { stripVTControlCharacters, styleText } from 'node:util';
+import { stripVTControlCharacters } from 'node:util';
 import {
   type AlertsResult,
   type Api,
   age,
+  canPull,
+  checkLocal,
   checkRepo,
   checkSecurity,
   counts,
   duration,
-  formatResults,
-  formatSecurity,
+  formatSummary,
   ghError,
   hasProblems,
   type Job,
+  type LocalResult,
+  localText,
+  pull,
   type RepoResult,
   type Run,
   runState,
@@ -339,113 +347,6 @@ const ci: WorkflowResult = {
   jobs: [],
 };
 
-test('formats the repos as a table', () => {
-  const release = { ...ci, name: 'Release', url: 'https://release' };
-  const results: RepoResult[] = [
-    {
-      repo: 'broken',
-      state: 'failed',
-      workflows: [
-        ci,
-        { ...release, state: 'cancelled' },
-        { ...ci, state: 'failed', workedMs: 8_000, jobs: ['sign failed'] },
-      ],
-    },
-    { repo: 'gone', state: 'failed', workflows: [], error: 'offline' },
-    {
-      repo: 'app',
-      state: 'passed',
-      workflows: [
-        { ...release, startedAt: '2026-12-22T10:00:00Z', workedMs: 5_000 },
-        ci,
-      ],
-    },
-    { repo: 'new', state: 'none', workflows: [] },
-  ];
-  const format = (links: boolean) =>
-    stripVTControlCharacters(formatResults(results, now, links)).split('\n');
-  const table = [
-    '❌ broken  CI       8s              2h ago',
-    '             sign failed',
-    '           Release  cancelled       2h ago',
-    "❌ gone    couldn't check: offline",
-    '✅ app     CI       1m30s      ███  2h ago',
-    '           Release  5s         █    1d ago',
-    '⚪ new     no runs',
-  ];
-  assert.deepEqual(format(true), table);
-  assert.deepEqual(
-    format(false),
-    table
-      .toSpliced(3, 0, '             https://release')
-      .toSpliced(2, 0, '             https://ci'),
-  );
-});
-
-test('links the names in a terminal only', () => {
-  const format = (repo: string, links: boolean) =>
-    formatResults([{ repo, state: 'passed', workflows: [ci] }], now, links);
-  const link = (text: string, url: string) =>
-    `\x1b]8;;${url}\x1b\\${text}\x1b]8;;\x1b\\`;
-  const own = format('app', true);
-  assert.ok(own.includes(link('app', 'https://github.com/goerwin/app')));
-  assert.ok(own.includes(link('CI', 'https://ci')));
-  assert.ok(
-    format('someone/app', true).includes(
-      link('someone/app', 'https://github.com/someone/app'),
-    ),
-  );
-  assert.ok(!format('app', false).includes('\x1b]8'));
-});
-
-test('colors the time by how slow a passed workflow is', () => {
-  // Colors are off when the tests' output isn't a terminal.
-  const { FORCE_COLOR } = process.env;
-  process.env.FORCE_COLOR = '1';
-  try {
-    const colorOf = (state: State, workedMs: number, time: string) => {
-      const row = formatResults(
-        [{ repo: 'app', state, workflows: [{ ...ci, state, workedMs }] }],
-        now,
-        true,
-      );
-      return (['green', 'yellow', 'red', 'dim'] as const).find((color) =>
-        row.includes(styleText(color, time, { validateStream: false })),
-      );
-    };
-    assert.equal(colorOf('passed', 179_000, '2m59s'), 'green');
-    assert.equal(colorOf('passed', 180_000, '3m00s'), 'yellow');
-    assert.equal(colorOf('passed', 299_000, '4m59s'), 'yellow');
-    assert.equal(colorOf('passed', 300_000, '5m00s'), 'red');
-    assert.equal(colorOf('failed', 300_000, '5m00s'), 'dim');
-    assert.equal(colorOf('cancelled', 300_000, 'cancelled'), 'yellow');
-  } finally {
-    if (FORCE_COLOR === undefined) delete process.env.FORCE_COLOR;
-    else process.env.FORCE_COLOR = FORCE_COLOR;
-  }
-});
-
-test('shrinks the bars when a workflow takes very long', () => {
-  const lines = formatResults(
-    [
-      {
-        repo: 'app',
-        state: 'passed',
-        workflows: [
-          { ...ci, workedMs: 3_600_000 },
-          { ...ci, workedMs: 1_800_000 },
-        ],
-      },
-    ],
-    now,
-    true,
-  ).split('\n');
-  assert.deepEqual(
-    lines.map((line) => line.split('█').length - 1),
-    [20, 10],
-  );
-});
-
 const alertsPath = (kind: string, more = '') =>
   `repos/goerwin/app/${kind}/alerts?state=open&per_page=100${more}`;
 
@@ -503,49 +404,6 @@ const alertsResult = (
   more: Partial<AlertsResult> = {},
 ): AlertsResult => ({ state, severities: [], url: 'https://alerts', ...more });
 
-test('formats the security alerts, repos with open ones first', () => {
-  const [clear, off] = [alertsResult('clear'), alertsResult('off')];
-  const unknown = alertsResult('unknown', { error: 'offline' });
-  const open = alertsResult('open', {
-    severities: ['low', 'critical', 'low', 'new-severity'],
-  });
-  const format = (links: boolean) =>
-    stripVTControlCharacters(
-      formatSecurity(
-        [
-          { repo: 'safe', alerts: [clear, clear, clear] },
-          { repo: 'partly', alerts: [clear, off, off] },
-          { repo: 'gone', alerts: [unknown, unknown, unknown] },
-          { repo: 'risky', alerts: [open, off, clear] },
-        ],
-        links,
-      ),
-    ).split('\n');
-  const table = [
-    '           packages                   secrets         code',
-    '🚨 risky   1 critical, 2 low, 1 open  off             none',
-    "❓ gone    couldn't check             couldn't check  couldn't check",
-    '             offline',
-    '✅ safe    none                       none            none',
-    '⚪ partly  none                       off             off',
-  ];
-  assert.deepEqual(format(true), table);
-  assert.deepEqual(
-    format(false),
-    table.toSpliced(2, 0, '             https://alerts'),
-  );
-});
-
-test('says when there may be more alerts than it read', () => {
-  const alerts = [
-    alertsResult('open', { severities: Array(100).fill('high') }),
-  ];
-  assert.match(
-    formatSecurity([{ repo: 'app', alerts }], true),
-    /100\+ \(100 high\)/,
-  );
-});
-
 test('fails on a failed repo, an open alert or one it cannot read', () => {
   const problems = (state: State, alerts: AlertsResult['state']) =>
     hasProblems(
@@ -557,4 +415,289 @@ test('fails on a failed repo, an open alert or one it cannot read', () => {
   assert.ok(problems('failed', 'clear'));
   assert.ok(problems('passed', 'open'));
   assert.ok(problems('passed', 'unknown'));
+});
+
+// A GitHub repo with one commit, its copy in projects/app, and a second copy to
+// push from. Each commit adds a file named after it.
+function withCopies(
+  check: (copies: {
+    projects: string;
+    git: (copy: 'app' | 'other', ...args: string[]) => string;
+    commit: (copy: 'app' | 'other', name: string) => void;
+  }) => Promise<void>,
+) {
+  return async () => {
+    const projects = mkdtempSync(join(tmpdir(), 'repo-status-'));
+    const run = (folder: string, ...args: string[]) =>
+      execFileSync(
+        'git',
+        ['-c', 'user.name=t', '-c', 'user.email=t@t', '-C', folder, ...args],
+        {
+          encoding: 'utf8',
+          stdio: ['ignore', 'pipe', 'pipe'],
+          env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null' },
+        },
+      ).trim();
+    const git = (copy: string, ...args: string[]) =>
+      run(join(projects, copy), ...args);
+    const commit = (copy: string, name: string) => {
+      writeFileSync(join(projects, copy, name), name);
+      git(copy, 'add', name);
+      git(copy, 'commit', '-qm', name);
+    };
+    try {
+      run(projects, 'init', '-q', '--bare', '-b', 'main', 'github');
+      run(projects, 'clone', '-q', 'github', 'other');
+      commit('other', 'first');
+      git('other', 'push', '-q', 'origin', 'HEAD:main');
+      run(projects, 'clone', '-q', 'github', 'app');
+      await check({ projects, git, commit });
+    } finally {
+      rmSync(projects, { recursive: true, force: true });
+    }
+  };
+}
+
+const appApi = fakeApi({ 'repos/goerwin/app': { default_branch: 'main' } });
+
+test(
+  'finds and pulls commits that only GitHub has',
+  withCopies(async ({ projects, git, commit }) => {
+    const check = () => checkLocal(appApi, 'app', projects);
+    assert.equal(localText(await check()), '');
+    commit('other', 'second');
+    commit('other', 'third');
+    git('other', 'push', '-q', 'origin', 'HEAD:main');
+    const head = git('app', 'rev-parse', 'HEAD');
+    const behind = await check();
+    assert.equal(localText(behind), '2 commits to pull');
+    assert.equal(git('app', 'rev-parse', 'HEAD'), head);
+    assert.ok(canPull(behind));
+    assert.equal(await pull(behind, projects), '✅ app: pulled 2 commits');
+    assert.equal(readFileSync(join(projects, 'app/third'), 'utf8'), 'third');
+    assert.equal(localText(await check()), '');
+  }),
+);
+
+test(
+  'never merges when both sides have new commits',
+  withCopies(async ({ projects, git, commit }) => {
+    commit('other', 'second');
+    git('other', 'push', '-q', 'origin', 'HEAD:main');
+    commit('app', 'mine');
+    const head = git('app', 'rev-parse', 'HEAD');
+    const both = await checkLocal(appApi, 'app', projects);
+    assert.equal(localText(both), '1 commit to push, 1 to pull');
+    assert.ok(!canPull(both));
+    assert.match(await pull(both, projects), /^❌ app: /);
+    assert.equal(git('app', 'rev-parse', 'HEAD'), head);
+  }),
+);
+
+test(
+  'flags another branch, uncommitted files and no branch',
+  withCopies(async ({ projects, git }) => {
+    const text = async () =>
+      localText(await checkLocal(appApi, 'app', projects));
+    git('app', 'switch', '-qc', 'feat/x');
+    assert.equal(await text(), 'on feat/x, not main, branch not on GitHub');
+    git('app', 'push', '-q', 'origin', 'feat/x');
+    writeFileSync(join(projects, 'app/first'), 'changed');
+    writeFileSync(join(projects, 'app/new'), 'new');
+    assert.equal(await text(), 'on feat/x, not main, 2 uncommitted files');
+    git('app', 'switch', '-q', '--detach');
+    assert.equal(await text(), 'not on a branch, 2 uncommitted files');
+  }),
+);
+
+test(
+  "says why a local copy can't be compared",
+  withCopies(async ({ projects, git }) => {
+    git('app', 'remote', 'set-url', 'origin', join(projects, 'gone'));
+    const broken = await checkLocal(appApi, 'app', projects);
+    assert.match(localText(broken), /^couldn't check: .*gone/);
+    assert.ok(!canPull(broken));
+    assert.equal(
+      localText(await checkLocal(appApi, 'missing', projects)),
+      "couldn't check: no copy on this Mac",
+    );
+  }),
+);
+
+const local = (repo: string, more: Partial<LocalResult> = {}): LocalResult => ({
+  repo,
+  branch: 'main',
+  defaultBranch: 'main',
+  ahead: 0,
+  behind: 0,
+  pushed: true,
+  uncommitted: 0,
+  ...more,
+});
+
+test('offers to pull only a clean default branch that is only behind', () => {
+  const offers = (more: Partial<LocalResult>) =>
+    canPull(local('app', { behind: 2, ...more }));
+  assert.ok(offers({}));
+  assert.ok(!offers({ behind: 0 }));
+  assert.ok(!offers({ ahead: 1 }));
+  assert.ok(!offers({ uncommitted: 1 }));
+  assert.ok(!offers({ branch: 'feat/x' }));
+  assert.ok(!offers({ error: 'offline' }));
+});
+
+test('sums up every repo, worst first, with what to know about it', () => {
+  const [clear, off] = [alertsResult('clear'), alertsResult('off')];
+  const unknown = alertsResult('unknown', { error: 'offline' });
+  const open = alertsResult('open', { severities: ['high'] });
+  const repos: [RepoResult, AlertsResult[], LocalResult][] = [
+    [
+      { repo: 'fine', state: 'passed', workflows: [ci] },
+      [clear, off, off],
+      local('fine'),
+    ],
+    [
+      { repo: 'behind', state: 'passed', workflows: [ci] },
+      [clear, clear, off],
+      local('behind', { behind: 3 }),
+    ],
+    [
+      {
+        repo: 'busy',
+        state: 'running',
+        workflows: [{ ...ci, state: 'running', workedMs: 0 }],
+      },
+      [clear, clear, off],
+      local('busy'),
+    ],
+    [
+      { repo: 'new', state: 'none', workflows: [] },
+      [clear, clear, off],
+      local('new'),
+    ],
+    [
+      { repo: 'gone', state: 'failed', workflows: [], error: 'offline' },
+      [unknown, unknown, unknown],
+      local('gone', { error: 'offline' }),
+    ],
+    [
+      {
+        repo: 'risky',
+        state: 'passed',
+        workflows: [{ ...ci, name: 'UI tests', workedMs: 502_000 }],
+      },
+      [open, unknown, off],
+      local('risky'),
+    ],
+    [
+      {
+        repo: 'broken',
+        state: 'failed',
+        workflows: [
+          ci,
+          { ...ci, name: 'Release', state: 'cancelled' },
+          { ...ci, state: 'failed', jobs: ['sign failed'] },
+        ],
+      },
+      [clear, clear, off],
+      local('broken', { ahead: 1 }),
+    ],
+  ];
+  const format = (links: boolean) =>
+    stripVTControlCharacters(
+      formatSummary(
+        repos.map(([result]) => result),
+        repos.map(([{ repo }, alerts]) => ({ repo, alerts })),
+        repos.map(([, , each]) => each),
+        now,
+        links,
+      ),
+    ).split('\n');
+  const summary = [
+    '❌ broken  CI        sign failed  2h ago',
+    '           Release   cancelled    2h ago',
+    '           local     1 commit to push',
+    '🚨 risky   packages  1 high',
+    "           secrets   couldn't check: offline",
+    "❓ gone    CI        couldn't check: offline",
+    "           alerts    couldn't check: offline",
+    "           local     couldn't check: offline",
+    '🔨 busy    CI        running      2h ago',
+    '🔄 behind  local     3 commits to pull',
+    '⚪ new     CI        no runs',
+    '✅ fine    ok',
+    '',
+    '🐢 Slow: risky UI tests 8m22s',
+    '⚪ Off, not checked by GitHub: code (fine, behind, busy, new, risky, broken), secrets (fine)',
+  ];
+  assert.deepEqual(format(true), summary);
+  assert.deepEqual(
+    format(false),
+    summary
+      .toSpliced(9, 0, '             https://ci')
+      .toSpliced(4, 0, '             https://alerts')
+      .toSpliced(2, 0, '             https://ci')
+      .toSpliced(1, 0, '             https://ci'),
+  );
+});
+
+test('says when a check is off in every repo', () => {
+  const summary = formatSummary(
+    [{ repo: 'app', state: 'passed', workflows: [ci] }],
+    [{ repo: 'app', alerts: [alertsResult('clear'), alertsResult('off')] }],
+    [local('app')],
+    now,
+    true,
+  );
+  assert.match(summary, /Off, not checked by GitHub: secrets \(all repos\)/);
+});
+
+// The summary of one repo.
+const summaryOf = (
+  repo: string,
+  workflow: Partial<WorkflowResult>,
+  alerts: AlertsResult,
+  links = true,
+) =>
+  formatSummary(
+    [{ repo, state: 'passed', workflows: [{ ...ci, ...workflow }] }],
+    [{ repo, alerts: [alerts] }],
+    [local(repo)],
+    now,
+    links,
+  );
+
+test('links the names in a terminal only', () => {
+  const failed: Partial<WorkflowResult> = { state: 'failed' };
+  const open = alertsResult('open', { severities: ['high'] });
+  const link = (text: string, url: string) =>
+    `\x1b]8;;${url}\x1b\\${text}\x1b]8;;\x1b\\`;
+  const own = summaryOf('app', failed, open);
+  assert.ok(own.includes(link('app', 'https://github.com/goerwin/app')));
+  assert.ok(own.includes(link('CI', 'https://ci')));
+  assert.ok(own.includes(link('packages', 'https://alerts')));
+  assert.ok(
+    summaryOf('someone/app', failed, open).includes(
+      link('someone/app', 'https://github.com/someone/app'),
+    ),
+  );
+  assert.ok(!summaryOf('app', failed, open, false).includes('\x1b]8'));
+});
+
+test('lists a passed workflow as slow from 5 minutes', () => {
+  const summary = (more: Partial<WorkflowResult>) =>
+    summaryOf('app', more, alertsResult('clear'));
+  assert.doesNotMatch(summary({ workedMs: 299_000 }), /Slow/);
+  assert.match(summary({ workedMs: 300_000 }), /Slow/);
+  assert.doesNotMatch(summary({ workedMs: 300_000, state: 'failed' }), /Slow/);
+});
+
+test('counts open alerts by severity, and says when there may be more', () => {
+  const summary = (severities: string[]) =>
+    summaryOf('app', {}, alertsResult('open', { severities }));
+  assert.match(
+    summary(['low', 'critical', 'low', 'new-severity']),
+    /1 critical, 2 low, 1 open/,
+  );
+  assert.match(summary(Array(100).fill('high')), /100\+ \(100 high\)/);
 });
