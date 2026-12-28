@@ -7,6 +7,7 @@ set -euo pipefail
 
 scriptPath=${0:A}
 cd "${scriptPath:h:h}" || exit 1
+source lib/sync-files.zsh
 
 # Pulls, then reruns the updated installer, which skips this.
 if [[ -z "${DOTFILES_PULLED:-}" ]]; then
@@ -90,33 +91,6 @@ fill_placeholders() {
   done
 }
 
-# Copies a staged folder into destination. Files the previous sync with the
-# same manifest copied but the folder no longer has are removed.
-sync_files() {
-  local source=$1 destination=$2 manifest=$3 file entry folder
-  local -a files previous
-  files=("${(@f)$(cd "$source" && find . -type f -o -type l | sed 's#^\./##' | sort)}")
-  [[ -f "$manifest" ]] && previous=("${(@f)$(<"$manifest")}")
-
-  rsync -a "$source/" "$destination/" || return 1
-  for entry in "$source"/*(DN); do
-    print -r -- "  ✅ $destination/${entry:t}"
-  done
-
-  for file in ${previous:|files}; do
-    [[ -n "$file" && ( -e "$destination/$file" || -L "$destination/$file" ) ]] || continue
-    rm -f "$destination/$file"
-    print -r -- "  🗑️  $destination/$file"
-    folder="$destination/${file:h}"
-    while [[ "$folder" != "$destination" ]] && rmdir "$folder" 2>/dev/null; do
-      folder=${folder:h}
-    done
-  done
-
-  mkdir -p "${manifest:h}"
-  print -rl -- "${files[@]}" >"$manifest"
-}
-
 # Merges the mergedConfigs of a repo folder into their staged copies, with the
 # installed file's permissions. The repo versions
 # wait in build/baselines until save_baselines keeps them for the next install.
@@ -174,7 +148,7 @@ if [[ -f "$homeDir/$t3Settings" ]] && pgrep -aq '^T3 Code' \
   print -r -- "  ⚠️  T3 Code is open: quit it and install again to update its client settings"
 fi
 
-sync_files build/home "$homeDir" "$manifestDir/home.txt" || exit 1
+sync_files build/home "$homeDir" "$manifestDir/home.txt" "$baselineDir/home" || exit 1
 save_baselines
 
 if command -v hs2 &>/dev/null && pgrep -xq 'Hammerspoon 2'; then
@@ -201,7 +175,8 @@ for editor in Code Cursor; do
   stage_files editors "build/editors/$editor"
   fill_placeholders "build/editors/$editor"
   merge_staged editors "build/editors/$editor" "$editorDir" "${(L)editor}"
-  sync_files "build/editors/$editor" "$editorDir" "$manifestDir/${(L)editor}.txt" || exit 1
+  sync_files "build/editors/$editor" "$editorDir" "$manifestDir/${(L)editor}.txt" \
+    "$baselineDir/${(L)editor}" || exit 1
   save_baselines
 done
 

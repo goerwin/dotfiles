@@ -41,7 +41,8 @@ Apps install 3 at a time; set `INSTALL_APPS_JOBS=1` to install one by one.
 | `bin/`        | Executables, run by `make` or Alfred                           |
 | `lib/`        | Code loaded by `bin/` scripts and the app repos                |
 
-Install removes files it copied before that the repo no longer has.
+Install removes files it copied before that the repo no longer has, except
+merged configs (below), where apps keep their own settings.
 
 Files in `home/` and `editors/` replace the installed copy, unless they're in
 `mergedConfigs` (`bin/install.zsh`). Those are merged instead: values changed
