@@ -63,6 +63,11 @@ and keeps what the user already filled in, so don't run `open` again. Use
 this when the user asks for a change in the chat while the page is open,
 then run `wait` again.
 
+**When the user moves to another device** with a page open, run
+`open <id> --tailnet` and follow step 5 for that device. It gives the same
+page a link that works there, and the tab they left stays open. What they
+filled in on that tab doesn't move with them.
+
 **After a page is sent**, it depends on what you ask next:
 
 - New questions, including ones that come from the answers: make a new page

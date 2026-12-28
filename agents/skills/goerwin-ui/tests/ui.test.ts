@@ -239,6 +239,27 @@ test('open says how the user gets the link', async () => {
   assert.equal((await open('<p>Hi</p>', ['--view'])).next, undefined);
 });
 
+test('a page open here can move to another device', async () => {
+  const here = await open('<input name="x">', ['--title', 'Pick']);
+  const waiting = run('wait', here.id, '--timeout', '10');
+  const there = await openId(here.id, ['--tailnet']);
+  assert.notEqual(there.url, here.url);
+  assert.match(there.next ?? '', /in the background/);
+  assert.ok(there.next?.includes(there.url));
+  // Asking again gives the same link.
+  assert.equal((await openId(here.id, ['--tailnet'])).url, there.url);
+
+  // The tab at the computer keeps working, and so does the wait.
+  assert.equal((await fetch(here.url)).status, 200);
+  assert.equal((await fetch(there.url)).status, 200);
+  await answer(there.url, { fields: { x: 'from the phone' } });
+  const result = await waiting;
+  assert.equal(result.code, 0, result.stderr);
+  assert.equal(JSON.parse(result.stdout).fields.x, 'from the phone');
+  assert.ok(await stopped(here.url));
+  assert.ok(await stopped(there.url));
+});
+
 test('a reopened page keeps its old answers and waits for new ones', async () => {
   const first = await open('<input name="x">', ['--title', 'Pick']);
   await answer(first.url, { fields: { x: 'one' } });

@@ -48,7 +48,8 @@ Usage:
       in "next" what to do now.
       Run it again to reopen a stopped page: its answers move to
       answers-1.json (-2, …) and wait waits for new ones. If the page is
-      still open, prints its URL.
+      still open, prints its URL; with --tailnet, one for the user's other
+      devices, and the tab already open keeps working.
       --view: nothing to answer (no Send button).
       --tailnet: serve on the Tailscale IP, for the user's other devices,
       and don't open a browser: end your turn with the URL, and wait in the
@@ -191,6 +192,23 @@ function opened(page: Page, url: string) {
   return { id: page.id, url, next };
 }
 
+// Gives an open page a link for the user's other devices.
+async function share(page: Page, localUrl: string) {
+  const hosts = tailnetHosts();
+  const response = await fetch(`${localUrl}api/share`, {
+    method: 'POST',
+    body: JSON.stringify(hosts),
+  });
+  const { url, error } = (await response.json().catch(() => ({}))) as {
+    url?: string;
+    error?: string;
+  };
+  if (!url) {
+    throw new Exit(`couldn't share the open page: ${error ?? response.status}`);
+  }
+  return opened({ ...page, tailnet: true }, url);
+}
+
 async function open(
   id: string | undefined,
   options: { title?: string; view: boolean; tailnet: boolean; open: boolean },
@@ -206,7 +224,9 @@ async function open(
       !existsSync(join(dir, 'stopped.json')) &&
       isAlive(running.pid)
     ) {
-      return opened(before, running.url);
+      if (!options.tailnet || before.tailnet)
+        return opened(before, running.url);
+      return share(before, running.url);
     }
   }
   checkIndex(id);

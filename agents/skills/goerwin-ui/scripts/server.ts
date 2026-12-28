@@ -5,6 +5,7 @@
 // lives under /<token>/, so other local programs can't read or post.
 
 import { createHash } from 'node:crypto';
+import { once } from 'node:events';
 import {
   existsSync,
   readdirSync,
@@ -237,7 +238,7 @@ async function answer(req: IncomingMessage, res: ServerResponse) {
   sendJson(res, 200, { ok: true });
 }
 
-const server = createServer((req, res) => {
+function handle(req: IncomingMessage, res: ServerResponse) {
   lastActivity = Date.now();
   const path = new URL(req.url ?? '/', 'http://x').pathname;
   if (path === base.slice(0, -1)) {
@@ -256,6 +257,12 @@ const server = createServer((req, res) => {
     const file = join(kitDir, route.slice(1));
     return send(res, 200, `${type}; charset=utf-8`, readFileSync(file, 'utf8'));
   }
+  if (req.method === 'POST' && route === 'api/share') {
+    share(req, res).catch((error: Error) =>
+      sendJson(res, 400, { error: error.message }),
+    );
+    return;
+  }
   if (req.method === 'POST' && route === 'api/answer') {
     answer(req, res).catch((error: Error) =>
       sendJson(res, 400, { error: error.message }),
@@ -270,7 +277,7 @@ const server = createServer((req, res) => {
     return res.end(readFileSync(file));
   }
   send(res, 404, 'text/plain', 'not found');
-});
+}
 
 process.on('SIGTERM', () => stop('terminated'));
 process.on('SIGINT', () => stop('interrupted'));
@@ -281,10 +288,36 @@ setInterval(() => {
   }
 }, 60_000).unref();
 
-server.listen(0, page.host, () => {
+// Listens on page.host, and makes that address the page's URL.
+async function start() {
+  const server = createServer(handle).listen(0, page.host);
+  await once(server, 'listening');
   const address = server.address();
   const port = typeof address === 'object' && address ? address.port : 0;
   const url = `http://${page.urlHost}:${port}${base}`;
   writeJson(join(dir, 'server.json'), { pid: process.pid, port, url });
   log(dir, `listening on ${page.host}:${port}`);
-});
+  return url;
+}
+
+// The user moved to another device while the page is open: also listens on
+// the tailnet. The first address stays, so the tab they left keeps working.
+// Only for ui.ts open, which runs on this computer.
+async function share(req: IncomingMessage, res: ServerResponse) {
+  if (req.socket.remoteAddress !== '127.0.0.1') {
+    return sendJson(res, 403, { error: 'only from this computer' });
+  }
+  const { host, urlHost } = JSON.parse(await readBody(req)) as Page;
+  const before = { ...page };
+  Object.assign(page, { host, urlHost, tailnet: true });
+  try {
+    const url = await start();
+    writeJson(join(dir, 'page.json'), page);
+    sendJson(res, 200, { url });
+  } catch (error) {
+    Object.assign(page, before);
+    throw error;
+  }
+}
+
+await start();
