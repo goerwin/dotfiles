@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import {
+  chmodSync,
   cpSync,
   existsSync,
   mkdirSync,
@@ -10,13 +11,26 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
-import { after, test } from 'node:test';
+import { delimiter, dirname, join } from 'node:path';
+import { after, describe, test } from 'node:test';
+import { findChrome } from '../scripts/shot.ts';
 
 const cli = join(import.meta.dirname, '../scripts/ui.ts');
 const references = join(import.meta.dirname, '../references');
 const home = mkdtempSync(join(tmpdir(), 'goerwin-ui-test-'));
-const env = { ...process.env, GOERWIN_UI_HOME: home };
+// A tailscale that's always connected, on this computer's own address.
+const bin = join(home, 'bin');
+mkdirSync(bin);
+writeFileSync(
+  join(bin, 'tailscale'),
+  '#!/bin/sh\n[ "$1" = ip ] && echo 127.0.0.1 || echo "{}"\n',
+);
+chmodSync(join(bin, 'tailscale'), 0o755);
+const env = {
+  ...process.env,
+  GOERWIN_UI_HOME: home,
+  PATH: `${bin}${delimiter}${process.env.PATH}`,
+};
 const pids: number[] = [];
 
 type Result = { code: number; stdout: string; stderr: string };
@@ -52,7 +66,11 @@ async function make(files: Record<string, string> = {}) {
 async function openId(id: string, flags: string[] = []) {
   const result = await run('open', id, '--no-open', ...flags);
   assert.equal(result.code, 0, result.stderr);
-  const page = JSON.parse(result.stdout) as { id: string; url: string };
+  const page = JSON.parse(result.stdout) as {
+    id: string;
+    url: string;
+    next?: string;
+  };
   pids.push(serverPid(page.id));
   return page;
 }
@@ -202,6 +220,22 @@ test('open on a page still open prints its URL', async () => {
   assert.equal(JSON.parse(again.stdout).url, page.url);
 });
 
+test('open says what to tell the user before waiting', async () => {
+  const phone = await open('<input name="x">', ['--tailnet']);
+  assert.match(phone.next ?? '', /send the user this link.*before.* wait /i);
+  assert.ok(phone.next?.includes(phone.url));
+  // The same page, still open, gives the same reminder.
+  assert.equal((await openId(phone.id, ['--tailnet'])).next, phone.next);
+
+  const report = await open('<p>Hi</p>', ['--tailnet', '--view']);
+  assert.match(report.next ?? '', /send the user this link/i);
+  assert.doesNotMatch(report.next ?? '', / wait /);
+
+  const local = await open('<input name="x">');
+  assert.match(local.next ?? '', /tell the user.*before.* wait /i);
+  assert.equal((await open('<p>Hi</p>', ['--view'])).next, undefined);
+});
+
 test('a reopened page keeps its old answers and waits for new ones', async () => {
   const first = await open('<input name="x">', ['--title', 'Pick']);
   await answer(first.url, { fields: { x: 'one' } });
@@ -246,7 +280,16 @@ for (const name of ['questions.html', 'report.html', 'mockups']) {
     const links = [...html.matchAll(/(?:src|href)="([^"#:]+)"/g)]
       .map((match) => match[1])
       .filter((link) => !link.startsWith('_kit'));
-    if (name === 'mockups') assert.ok(links.length >= 3, 'mockups link files');
+    if (name === 'mockups') {
+      for (const [option] of html.matchAll(/<label[\s\S]*?<\/label>/g)) {
+        if (!option.includes('.html')) continue;
+        assert.match(
+          option,
+          /<a href="[^"]+\.html"><img src=/,
+          'has a picture',
+        );
+      }
+    }
     for (const link of links) {
       const response = await fetch(new URL(link, page.url));
       assert.equal(response.status, 200, link);
@@ -311,4 +354,85 @@ test('wait fails when the server stopped with no answer', async () => {
   const wait = await run('wait', page.id, '--timeout', '5');
   assert.equal(wait.code, 1);
   assert.match(wait.stderr, /stopped before the user answered/);
+});
+
+type Shots = { shots: string[]; problems: string[] };
+const skip = findChrome() ? false : 'Chrome is not installed';
+
+async function shoot(...args: string[]) {
+  const result = await run('shot', ...args);
+  assert.equal(result.code, 0, result.stderr);
+  return JSON.parse(result.stdout) as Shots;
+}
+
+// Width and height from a PNG's header.
+function pngSize(path: string) {
+  const png = readFileSync(path);
+  assert.equal(png.toString('latin1', 1, 4), 'PNG');
+  return [png.readUInt32BE(16), png.readUInt32BE(20)];
+}
+
+// Each starts its own Chrome, so together they take as long as one.
+describe('shot', { concurrency: true }, () => {
+  test('shot takes a page on a computer and a phone', { skip }, async () => {
+    const { id } = await make({
+      'index.html': '<h1>Hi</h1><div style="height: 2000px">Tall</div>',
+    });
+    const { shots, problems } = await shoot(id);
+    assert.deepEqual(problems, []);
+    assert.equal(shots.length, 2);
+    const [computer, phone] = shots.map(pngSize);
+    assert.equal(computer?.[0], 1440);
+    assert.ok((computer?.[1] ?? 0) > 2000, 'the whole page');
+    assert.equal(phone?.[0], 390);
+    // It isn't open for the user: that's up to open.
+    assert.equal(existsSync(join(home, id, 'page.json')), false);
+    assert.equal(existsSync(join(home, id, 'server.json')), false);
+  });
+
+  test('shot lists what is broken on a page', { skip }, async () => {
+    const { id } = await make({
+      'index.html': `<img src="missing.png">
+      <div style="width: 700px">Wide</div>
+      <script>throw new Error('oops')</script>`,
+    });
+    const text = (await shoot(id)).problems.join('\n');
+    assert.match(text, /404.*missing\.png/);
+    assert.match(text, /oops/);
+    assert.match(text, /phone: scrolls sideways by \d+px/);
+    assert.doesNotMatch(text, /computer: scrolls sideways/);
+  });
+
+  test('shot turns mockups into pictures next to them', { skip }, async () => {
+    const { id, dir } = await make({
+      'a.html': '<h1>A</h1>',
+      'mocks/b.html': '<h1>B</h1>',
+    });
+    const wide = await shoot(id, 'a.html', 'mocks/b.html');
+    assert.deepEqual(wide.shots, [
+      join(dir, 'a.png'),
+      join(dir, 'mocks/b.png'),
+    ]);
+    assert.deepEqual(pngSize(join(dir, 'a.png')), [1280, 800]);
+    const phone = await shoot(id, 'a.html', '--phone');
+    assert.deepEqual(phone.shots, [join(dir, 'a-phone.png')]);
+    assert.deepEqual(pngSize(join(dir, 'a-phone.png')), [780, 1688]);
+  });
+
+  test('shot leaves an open page alone', { skip }, async () => {
+    const page = await open('<input name="x">');
+    await shoot(page.id);
+    assert.equal((await fetch(page.url)).status, 200);
+    await answer(page.url, { fields: { x: 'still here' } });
+    const wait = await run('wait', page.id, '--timeout', '5');
+    assert.equal(JSON.parse(wait.stdout).fields.x, 'still here');
+  });
+
+  test('shot needs an HTML file that exists', async () => {
+    const { id } = await make({ 'index.html': '<p>Hi</p>' });
+    const missing = await run('shot', id, 'nope.html');
+    assert.equal(missing.code, 1);
+    assert.match(missing.stderr, /nope\.html/);
+    assert.match((await run('shot', id, '../page.json')).stderr, /page\.json/);
+  });
 });

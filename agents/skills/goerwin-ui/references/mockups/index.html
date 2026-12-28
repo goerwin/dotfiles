@@ -19,19 +19,24 @@
   </label>
 </fieldset>
 
-<!-- Full pages as options: each is an HTML file of its own, and its link
-     opens it in a modal. -->
+<!-- Full pages as options: each is an HTML file of its own. Its picture shows
+     in the option and opens the live page in a modal. Make the pictures with
+     `ui.ts shot <id> mockup-a.html mockup-b.html`, again after each edit. -->
 <fieldset data-other>
   <legend>2. Keep the dark header?</legend>
   <label data-recommended>
     <input type="radio" name="header" value="dark" checked>
     <b>Dark</b><span>Matches the app shell.</span>
-    <a href="mockup-a.html">Dark header mockup</a>
+    <figure>
+      <a href="mockup-a.html"><img src="mockup-a.png" alt="Dark header mockup"></a>
+    </figure>
   </label>
   <label>
     <input type="radio" name="header" value="light">
     <b>Light</b><span>Blends with the page.</span>
-    <a href="mockup-b.html">Light header mockup</a>
+    <figure>
+      <a href="mockup-b.html"><img src="mockup-b.png" alt="Light header mockup"></a>
+    </figure>
   </label>
 </fieldset>
 

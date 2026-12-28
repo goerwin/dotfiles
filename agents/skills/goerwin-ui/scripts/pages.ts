@@ -4,12 +4,13 @@
 // ~/.goerwin/ui/<id>/
 //   page/          the agent's files, served as is
 //     index.html   the page, served with the kit added
-//   page.json      id, title, view, token, hosts, cwd, createdAt (on open)
+//   page.json      id, title, view, token, hosts, tailnet, cwd, createdAt (on open)
 //   server.json    pid, port, url (written once the server listens)
 //   answers.json   the user's answers
 //   answers-<n>.json  earlier answers, kept when the page is reopened
 //   stopped.json   when and why the server stopped
 //   server.log     what happened, one line each
+//   shots/         pictures of the page (from ui.ts shot)
 
 import { randomBytes } from 'node:crypto';
 import {
@@ -29,6 +30,7 @@ export type Page = {
   token: string;
   host: string;
   urlHost: string;
+  tailnet: boolean;
   cwd: string;
   createdAt: string;
   idleHours: number;

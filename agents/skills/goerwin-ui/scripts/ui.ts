@@ -4,13 +4,17 @@
 import { execFileSync, spawn } from 'node:child_process';
 import {
   existsSync,
+  mkdirSync,
+  mkdtempSync,
   openSync,
   readdirSync,
   readFileSync,
   renameSync,
   rmSync,
+  symlinkSync,
 } from 'node:fs';
-import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { join, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
 import {
   type Answers,
@@ -26,6 +30,7 @@ import {
   uiHome,
   writeJson,
 } from './pages.ts';
+import { type Shot, takeShots } from './shot.ts';
 
 const keepDays = 30;
 
@@ -37,16 +42,26 @@ Usage:
       files it links (mockups, images, other pages). Also deletes pages
       older than ${keepDays} days.
   ui.ts open <id> [--view] [--title T] [--tailnet] [--no-open]
-      Serve the page and open it in the browser. Prints {"id", "url"}.
+      Serve the page and open it in the browser. Prints {"id", "url"}, and
+      in "next" what to do now.
       Run it again to reopen a stopped page: its answers move to
       answers-1.json (-2, …) and wait waits for new ones. If the page is
       still open, prints its URL.
       --view: nothing to answer (no Send button).
       --tailnet: serve on the Tailscale IP, for the user's other devices,
-      and don't open a browser: give the user the URL.
+      and don't open a browser: send the user the URL.
   ui.ts wait <id> [--timeout 540]
       Wait until the user sends the page, then print the answers as JSON.
       --timeout is in seconds; 0 waits forever.
+  ui.ts shot <id> [--view]
+      Take pictures of the page on a computer and a phone, open or not.
+      Prints {"shots", "problems"}: the PNGs to look at, and any broken
+      files, script errors or sideways scrolling.
+  ui.ts shot <id> <file.html>... [--phone]
+      Take a picture of each mockup's first screen, saved next to it to use
+      in the page: mockup-a.html gives mockup-a.png, or mockup-a-phone.png
+      at a phone's size with --phone.
+      Both need Chrome; set CHROME_PATH if it isn't found.
 
 Exit codes: 0 done, 1 error, 2 timed out with no answer yet (run wait again).
 Pages, answers and logs are kept in ${uiHome()}/<id>/.`;
@@ -129,13 +144,53 @@ function reset(dir: string) {
   log(dir, 'reopened');
 }
 
+function checkIndex(id: string) {
+  const index = join(contentDir(id), 'index.html');
+  if (!existsSync(index)) throw new Exit(`write the page to ${index} first`);
+  if (!readFileSync(index, 'utf8').trim()) throw new Exit(`${index} is empty`);
+}
+
+// Starts the page's server and waits until it listens.
+async function startServer(dir: string) {
+  const logFile = openSync(join(dir, 'server.log'), 'a');
+  const script = join(import.meta.dirname, 'server.ts');
+  const child = spawn(process.execPath, [script, dir], {
+    detached: true,
+    stdio: ['ignore', logFile, logFile],
+  });
+  child.unref();
+  for (let waited = 0; waited < 10_000; waited += 50) {
+    const running = readJson<Server>(join(dir, 'server.json'));
+    if (running) return { url: running.url, child };
+    if (child.exitCode !== null) break;
+    await sleep(50);
+  }
+  throw new Exit(`the server didn't start; see ${join(dir, 'server.log')}`);
+}
+
+const waitCommand = (id: string) =>
+  `node ${join(import.meta.dirname, 'ui.ts')} wait ${id}`;
+
+// What open prints. wait blocks the agent, so what it doesn't say first, the
+// user only reads after answering, and on another device they can't answer
+// without the link.
+function opened(page: Page, url: string) {
+  const tell = page.tailnet
+    ? `Send the user this link in a message, with one line on what's on the page: ${url}`
+    : "Tell the user in one line what's on the page";
+  if (!page.view) {
+    const next = `${tell}. Do it before you run: ${waitCommand(page.id)}`;
+    return { id: page.id, url, next };
+  }
+  return { id: page.id, url, next: page.tailnet ? tell : undefined };
+}
+
 async function open(
   id: string | undefined,
   options: { title?: string; view: boolean; tailnet: boolean; open: boolean },
 ) {
   if (!id) throw new Exit('missing page id (run new first)');
   const dir = pageDir(id);
-  const index = join(contentDir(id), 'index.html');
   if (!existsSync(dir)) throw new Exit(`no page ${id} (run new first)`);
   const before = readJson<Page>(join(dir, 'page.json'));
   if (before) {
@@ -145,11 +200,10 @@ async function open(
       !existsSync(join(dir, 'stopped.json')) &&
       isAlive(running.pid)
     ) {
-      return { id, url: running.url };
+      return opened(before, running.url);
     }
   }
-  if (!existsSync(index)) throw new Exit(`write the page to ${index} first`);
-  if (!readFileSync(index, 'utf8').trim()) throw new Exit(`${index} is empty`);
+  checkIndex(id);
   const hosts = options.tailnet
     ? tailnetHosts()
     : { host: '127.0.0.1', urlHost: '127.0.0.1' };
@@ -160,32 +214,97 @@ async function open(
     view: options.view,
     token: newToken(),
     ...hosts,
+    tailnet: options.tailnet,
     cwd: process.cwd(),
     createdAt: before?.createdAt ?? new Date().toISOString(),
     idleHours: 4,
   };
   writeJson(join(dir, 'page.json'), page);
-  const logFile = openSync(join(dir, 'server.log'), 'a');
-  const server = join(import.meta.dirname, 'server.ts');
-  const child = spawn(process.execPath, [server, dir], {
-    detached: true,
-    stdio: ['ignore', logFile, logFile],
-  });
-  child.unref();
-  for (let waited = 0; waited < 10_000; waited += 50) {
-    const running = readJson<Server>(join(dir, 'server.json'));
-    if (running) {
-      if (options.open && !options.tailnet) {
-        spawn('open', [running.url], { stdio: 'ignore', detached: true })
-          .on('error', () => {})
-          .unref();
-      }
-      return { id, url: running.url };
-    }
-    if (child.exitCode !== null) break;
-    await sleep(50);
+  const { url } = await startServer(dir);
+  if (options.open && !options.tailnet) {
+    spawn('open', [url], { stdio: 'ignore', detached: true })
+      .on('error', () => {})
+      .unref();
   }
-  throw new Exit(`the server didn't start; see ${join(dir, 'server.log')}`);
+  return opened(page, url);
+}
+
+// Pictures of the page, or of mockups in its folder. They come from a server
+// of their own, so the user's open page and its answers are left alone.
+async function shot(
+  id: string | undefined,
+  files: string[],
+  options: { view: boolean; phone: boolean },
+) {
+  if (!id) throw new Exit('missing page id (run new first)');
+  const dir = pageDir(id);
+  const content = contentDir(id);
+  if (!existsSync(dir)) throw new Exit(`no page ${id} (run new first)`);
+  for (const file of files) {
+    const path = resolve(content, file);
+    const inside = path.startsWith(content + sep) && existsSync(path);
+    if (!inside || !/\.html?$/i.test(file)) {
+      throw new Exit(`${file} is not an HTML file in ${content}`);
+    }
+  }
+  if (!files.length) checkIndex(id);
+
+  const temp = mkdtempSync(join(tmpdir(), 'goerwin-ui-shot-'));
+  symlinkSync(content, join(temp, 'page'));
+  const page: Page = {
+    id,
+    title: id,
+    view: readJson<Page>(join(dir, 'page.json'))?.view ?? options.view,
+    token: newToken(),
+    host: '127.0.0.1',
+    urlHost: '127.0.0.1',
+    tailnet: false,
+    cwd: process.cwd(),
+    createdAt: new Date().toISOString(),
+    idleHours: 1,
+  };
+  writeJson(join(temp, 'page.json'), page);
+  const { url, child } = await startServer(temp);
+  const computer = { width: 1440, height: 900, scale: 1, mobile: false };
+  const phone = { width: 390, height: 844, scale: 1, mobile: true };
+  let shots: Shot[];
+  if (files.length) {
+    // Twice a phone's size, and a computer's shrunk to fit: both look sharp
+    // in an option.
+    const size = options.phone
+      ? { ...phone, scale: 2 }
+      : { ...computer, width: 1280, height: 800 };
+    const ending = options.phone ? '-phone.png' : '.png';
+    shots = files.map((name) => ({
+      ...size,
+      name,
+      size: '',
+      url: new URL(name, url).href,
+      path: resolve(content, name.replace(/\.html?$/i, ending)),
+      full: false,
+    }));
+  } else {
+    const shotsDir = join(dir, 'shots');
+    mkdirSync(shotsDir, { recursive: true });
+    shots = Object.entries({ computer, phone }).map(([size, window]) => ({
+      ...window,
+      name: 'index.html',
+      size,
+      url,
+      path: join(shotsDir, `${size}.png`),
+      full: true,
+    }));
+  }
+  try {
+    const problems = await takeShots(shots);
+    return { shots: shots.map(({ path }) => path), problems };
+  } finally {
+    const exited = new Promise((resolve) => child.on('exit', resolve));
+    child.ref();
+    child.kill();
+    await Promise.race([exited, sleep(2000)]);
+    rmSync(temp, { recursive: true, force: true, maxRetries: 3 });
+  }
 }
 
 async function wait(id: string | undefined, timeoutSeconds: number) {
@@ -209,8 +328,7 @@ async function wait(id: string | undefined, timeoutSeconds: number) {
       }
     }
     if (Date.now() > deadline) {
-      const cli = join(import.meta.dirname, 'ui.ts');
-      throw new Exit(`no answer yet; run: node ${cli} wait ${id}`, 2);
+      throw new Exit(`no answer yet; run: ${waitCommand(id)}`, 2);
     }
     await sleep(250);
   }
@@ -225,11 +343,12 @@ async function main(argv: string[]) {
       view: { type: 'boolean', default: false },
       tailnet: { type: 'boolean', default: false },
       'no-open': { type: 'boolean', default: false },
+      phone: { type: 'boolean', default: false },
       timeout: { type: 'string', default: '540' },
       help: { type: 'boolean', short: 'h' },
     },
   });
-  const [command, arg] = positionals;
+  const [command, arg, ...rest] = positionals;
   if (values.help || command === undefined || command === 'help') {
     console.log(usage);
     return undefined;
@@ -244,6 +363,8 @@ async function main(argv: string[]) {
         tailnet: values.tailnet,
         open: !values['no-open'],
       });
+    case 'shot':
+      return shot(arg, rest, { view: values.view, phone: values.phone });
     case 'wait': {
       const timeout = Number(values.timeout);
       if (!Number.isFinite(timeout) || timeout < 0) {

@@ -346,6 +346,7 @@ video {
 }
 
 .ui-shot > img,
+.ui-shot > a > img,
 .ui-shot > svg,
 .ui-shot > video {
   display: block;
@@ -353,14 +354,22 @@ video {
 }
 
 /* Tall media doesn't take over the page: the modal shows it in full. */
-.ui-shot > :is(img, svg, video) {
+.ui-shot > :is(img, svg, video),
+.ui-shot > a > img {
   max-height: 640px;
 }
 
 /* Never blown up past its real size. */
-.ui-shot > img {
+.ui-shot > img,
+.ui-shot > a > img {
   width: auto;
   margin: 0 auto;
+}
+
+/* A picture of a mockup, linked to the live one. */
+.ui-shot > a:has(> img) {
+  display: block;
+  cursor: zoom-in;
 }
 
 .ui-shot > figcaption {

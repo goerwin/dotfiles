@@ -7,7 +7,8 @@ description: Show the user a local web page instead of plain text, and get their
 
 Show the user one HTML page in their browser and, when it asks something,
 wait for their answers. Each page is on its own: once the user sends it, its
-server stops and they come back to you. More questions later mean a new page.
+server stops and they come back to you. The next round of questions is a new
+page.
 
 Run the script with Node from this skill's folder, writing its full path in
 every command (shell variables don't carry between commands):
@@ -17,7 +18,7 @@ node <this skill's folder>/scripts/ui.ts new
 # {"id": "20261219-143005-a1b2", "dir": "/Users/me/.goerwin/ui/20261219-143005-a1b2/page"}
 
 node <this skill's folder>/scripts/ui.ts open 20261219-143005-a1b2 --title "DB choices"
-# {"id": "20261219-143005-a1b2", "url": "http://127.0.0.1:52144/…/"}
+# {"id": "20261219-143005-a1b2", "url": "http://127.0.0.1:52144/…/", "next": "Tell the user…"}
 
 node <this skill's folder>/scripts/ui.ts wait 20261219-143005-a1b2
 # Blocks until the user sends the page, then prints the answers.
@@ -31,15 +32,25 @@ node <this skill's folder>/scripts/ui.ts wait 20261219-143005-a1b2
    links (mockups, images, other pages). Write only the content, as an HTML
    fragment: the kit adds the document, styles, the Send bar, and the answer
    collection. See [Pages](#pages).
-3. **Open it** with `open <id>`. Add `--view` when there's nothing to answer
-   (a report, a chart), and stop there. Add `--tailnet` when the user is on
-   another device (a phone, or driving this session remotely); it opens no
-   browser, so give them the printed URL.
-4. **Say in one line** what's on the page, then run `wait` with a command
-   timeout of at least 10 minutes (Claude Code: `timeout: 600000`). It exits
-   2 after 9 minutes with no answer: run `wait` again. After 6 waits in a
-   row, stop and tell the user the page is still open.
-5. **Use the answers** like a chat reply from the user. If they answer in
+3. **Check it** with `shot <id>` when it has mockups, charts, or your own CSS
+   or scripts; a page of plain questions doesn't need it. It works before
+   `open`, prints the problems it found, and saves pictures of the page on a
+   computer and a phone: look at them. Don't write your own screenshot
+   script.
+4. **Open it** with `open <id>`. Add `--view` when there's nothing to answer
+   (a report, a chart). Add `--tailnet` when the user is on another device (a
+   phone, or driving this session remotely); it opens no browser.
+5. **Send the user a message** with one line on what's on the page and, with
+   `--tailnet`, its link. Do it before `wait`, which blocks you: what you
+   haven't sent by then, the user can't read until they answer, and without
+   the link they can't answer at all. If your app may hide text written
+   between commands, use its tool for messaging the user. For a `--view`
+   page, your final reply is that message, and you're done.
+6. **Wait** with `wait <id>` and a command timeout of at least 10 minutes
+   (Claude Code: `timeout: 600000`). It exits 2 after 9 minutes with no
+   answer: run `wait` again. After 6 waits in a row, stop and tell the user
+   the page is still open.
+7. **Use the answers** like a chat reply from the user. If they answer in
    the chat instead, use that and stop waiting.
 
 **Changing an open page:** edit its files. The open tab reloads by itself
@@ -47,10 +58,14 @@ and keeps what the user already filled in, so don't run `open` again. Use
 this when the user asks for a change in the chat while the page is open,
 then run `wait` again.
 
-To ask again on a page that was sent (the user forgot something, or you
-want to check an answer), edit its `index.html` if needed, then run
-`open <id>` again and `wait`. It opens as new; the earlier answers are kept
-in `answers-1.json` (`-2`, …). Don't run `new` and rewrite the page.
+**After a page is sent**, it depends on what you ask next:
+
+- New questions, including ones that come from the answers: make a new page
+  with `new`.
+- The same questions again (the user forgot something or wants to change an
+  answer): edit its `index.html` if needed, then run `open <id>` again, send
+  the message, and `wait`. It opens as new; the earlier answers are kept in
+  `answers-1.json` (`-2`, …).
 
 Exit codes: 0 done, 1 error (read stderr), 2 no answer yet. Each page keeps
 its files, answers, and logs in `~/.goerwin/ui/<id>/`; `new` deletes pages
@@ -103,6 +118,11 @@ the components below.
   several.
 - **Recommend on the page.** Preselect your recommendation and badge it,
   not only in the chat.
+- **Show mockups, don't only link them.** The user compares designs side by
+  side, so each option needs its picture. Write each mockup as its own HTML
+  file, then `shot <id> mockup-a.html mockup-b.html` saves `mockup-a.png` and
+  `mockup-b.png` next to them. For mobile designs add `--phone`, which gives
+  `mockup-a-phone.png`. Run it again after editing a mockup.
 - **Keep options short**, a line or two each, so they're easy to compare.
   When they differ in more than 3 ways, add a table.
 
@@ -114,7 +134,10 @@ To ask:
   explains it. `data-other` adds an "Other" row with a text box.
 - `<label>` with a radio or checkbox: an option. `<b>` is its title and
   `<span>` its description; a `<figure>` or `<pre>` in it is its preview. For
-  an HTML mockup, use a link: `<a href="mockup-a.html">Dark header mockup</a>`.
+  an HTML mockup, link its picture to the live page:
+  `<figure><a href="mockup-a.html"><img src="mockup-a.png" alt="Dark header"></a></figure>`.
+  Give each `value` a short name like `postgres`, not the option's text: a
+  `"` in the text would cut the value short.
   `data-recommended` adds a badge; `checked` preselects it.
 - `<label>` with any other input, a textarea, or a select: a field, with its
   name in a `<span>`. `required` works on every field. A range shows its
