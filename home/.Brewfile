@@ -1,5 +1,6 @@
 tap "cameroncooke/axe"
 tap "hammerspoon/tap"
+tap "hk-vk/tap"
 # Native desktop automation CLI for AI agents
 brew "agent-desktop"
 # Improved shell history for zsh, bash, fish and nushell
@@ -58,6 +59,8 @@ brew "zsh-syntax-highlighting"
 brew "cameroncooke/axe/axe", trusted: true
 # Terminal interface for Antigravity agents
 cask "antigravity-cli"
+# Shows Dock badge counts in the menu bar
+cask "hk-vk/tap/badgebar", trusted: true
 # Terminal-based AI coding assistant
 cask "claude-code@latest"
 # OpenAI's coding agent that runs in your terminal
