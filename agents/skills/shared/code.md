@@ -47,6 +47,8 @@ The repository's own guidance (`AGENTS.md`, `.github/copilot-instructions.md`,
   services. Define an interface for what the code needs from an edge,
   implement it in an adapter, and inject it (constructor, function params,
   props, context, or environment). Wire the real adapters at the entry point.
+  In small scripts, passing a plain function or value is enough; skip the
+  interface and adapter.
 - In tests, swap adapters for simple in-memory fakes instead of mocking
   modules or internals.
 - Don't add interfaces around pure logic, internal code, or pure libraries
