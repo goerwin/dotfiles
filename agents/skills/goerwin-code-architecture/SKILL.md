@@ -91,5 +91,13 @@ first. Each one has a number, a short title, a severity, every affected path,
 the evidence, and a brief root-cause fix. Severity is high (breaks behavior or
 keeps causing bugs), medium (worth fixing soon), or low (minor or optional).
 A fix that adds folders, layers, or files must say what concrete problem it
-solves. Don't pad: when an area is clean, say so. End by asking which findings
-to fix.
+solves. Don't pad: when an area is clean, say so.
+
+Rank only what you confirmed, by running it or by reading code that shows every
+step. When a finding depends on how a shell, language, framework, or service
+behaves, reading isn't enough: run a small example. What you couldn't confirm
+goes in a short "Not confirmed" list after the findings, without a severity,
+saying how to check it. A wrong finding at the top costs the user more than a
+missing one.
+
+End by asking which findings to fix.

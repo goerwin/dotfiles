@@ -62,6 +62,9 @@ The repository's own guidance (`AGENTS.md`, `.github/copilot-instructions.md`,
   functions, or view structure.
 - Fake only at the [edges](#dependencies-and-testability), never the code
   under test. Something that's hard to test this way is a design problem.
+
+### Writing tests
+
 - New behavior has a test, or a named manual check when it can't be automated.
   A bug fix has a test that fails before the fix and passes after it.
 - Prefer extending an existing test over adding one that duplicates its
