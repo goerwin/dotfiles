@@ -552,7 +552,14 @@ test('sums up every repo, worst first, with what to know about it', () => {
   const open = alertsResult('open', { severities: ['high'] });
   const repos: [RepoResult, AlertsResult[], LocalResult][] = [
     [
-      { repo: 'fine', state: 'passed', workflows: [ci] },
+      {
+        repo: 'fine',
+        state: 'passed',
+        workflows: [
+          { ...ci, name: 'Site', startedAt: '2026-12-19T10:00:00Z' },
+          ci,
+        ],
+      },
       [clear, off, off],
       local('fine'),
     ],
@@ -616,16 +623,19 @@ test('sums up every repo, worst first, with what to know about it', () => {
   const summary = [
     '❌ broken  CI        sign failed  2h ago',
     '           Release   cancelled    2h ago',
+    '           CI 2h ago',
     '           local     1 commit to push',
-    '🚨 risky   packages  1 high',
+    '🚨 risky   UI tests 2h ago',
+    '           packages  1 high',
     "           secrets   couldn't check: offline",
     "❓ gone    CI        couldn't check: offline",
     "           alerts    couldn't check: offline",
     "           local     couldn't check: offline",
     '🔨 busy    CI        running      2h ago',
-    '🔄 behind  local     3 commits to pull',
+    '🔄 behind  CI 2h ago',
+    '           local     3 commits to pull',
     '⚪ new     CI        no runs',
-    '✅ fine    ok',
+    '✅ fine    CI 2h ago · Site 4d ago',
     '',
     '🐢 Slow: risky UI tests 8m22s',
     '⚪ Off, not checked by GitHub: code (fine, behind, busy, new, risky, broken), secrets (fine)',
@@ -634,8 +644,8 @@ test('sums up every repo, worst first, with what to know about it', () => {
   assert.deepEqual(
     format(false),
     summary
-      .toSpliced(9, 0, '             https://ci')
-      .toSpliced(4, 0, '             https://alerts')
+      .toSpliced(11, 0, '             https://ci')
+      .toSpliced(6, 0, '             https://alerts')
       .toSpliced(2, 0, '             https://ci')
       .toSpliced(1, 0, '             https://ci'),
   );
@@ -676,6 +686,7 @@ test('links the names in a terminal only', () => {
   assert.ok(own.includes(link('app', 'https://github.com/goerwin/app')));
   assert.ok(own.includes(link('CI', 'https://ci')));
   assert.ok(own.includes(link('packages', 'https://alerts')));
+  assert.ok(summaryOf('app', {}, open).includes(link('CI', 'https://ci')));
   assert.ok(
     summaryOf('someone/app', failed, open).includes(
       link('someone/app', 'https://github.com/someone/app'),

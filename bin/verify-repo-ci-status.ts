@@ -2,9 +2,9 @@
 // alfred-title: Verify Repo CI Status
 // alfred-subtitle: CI, security alerts and local sync of my repos
 
-// Lists REPOS with what needs attention in each: workflows whose last run on
-// the default branch or a version tag didn't pass, open security alerts on
-// GitHub, and a copy in ~/Projects that's out of sync with GitHub. Below, slow
+// Lists REPOS with the last run of each workflow, on the default branch or a
+// version tag, and what needs attention: runs that didn't pass, open security
+// alerts on GitHub, and a copy in ~/Projects that's out of sync. Below, slow
 // workflows and what GitHub isn't checking. In a terminal, names and alerts are
 // links, and a key pulls the repos that are only behind.
 // Uses gh and its login. Exits with 1 when a workflow failed, a security alert
@@ -662,8 +662,8 @@ function localRows(local: LocalResult): Row[] {
   ];
 }
 
-// Every repo, with a line for each thing to know about it, or "ok". Below, the
-// slow workflows and what GitHub isn't checking, as "ok" doesn't cover that.
+// Every repo, with its passed workflows on one line and a line for each thing to
+// know about it. Below, the slow workflows and what GitHub isn't checking.
 // The three lists have the same repos, in any order.
 export function formatSummary(
   results: RepoResult[],
@@ -681,15 +681,19 @@ export function formatSummary(
   const repos = results
     .map((result) => {
       const { repo } = result;
-      const rows = [
-        ...workflowRows(result),
+      const runs = workflowRows(result);
+      const others = [
         ...security.filter((each) => each.repo === repo).flatMap(alertRows),
         ...locals.filter((each) => each.repo === repo).flatMap(localRows),
       ];
+      const rows = [...runs, ...others];
       const icon =
         SUMMARY_ICONS.find((each) => rows.some((row) => row.icon === each)) ??
         '✅';
-      return { repo, rows, icon };
+      const passed = result.workflows
+        .filter(({ state }) => state === 'passed')
+        .sort((a, b) => newestFirst(a.startedAt, b.startedAt));
+      return { repo, runs, passed, others, rows, icon };
     })
     .sort(
       (a, b) => SUMMARY_ICONS.indexOf(a.icon) - SUMMARY_ICONS.indexOf(b.icon),
@@ -712,11 +716,21 @@ export function formatSummary(
     return start + end + below;
   };
 
-  const lines = repos.map(({ repo, rows, icon }) => {
+  const formatPassed = (workflows: WorkflowResult[]): string =>
+    workflows
+      .map(
+        ({ name, url, startedAt }) =>
+          `${styleText('green', linked(name, url))} ${dim(age(startedAt, now))}`,
+      )
+      .join(dim(' · '));
+
+  const lines = repos.map(({ repo, runs, passed, others, icon }) => {
     const name = linked(repo, `https://github.com/${fullName(repo)}`);
-    const cells = rows.length
-      ? rows.map(formatRow).join(`\n${indent}`)
-      : styleText('green', 'ok');
+    const cells = [
+      ...runs.map(formatRow),
+      ...(passed.length ? [formatPassed(passed)] : []),
+      ...others.map(formatRow),
+    ].join(`\n${indent}`);
     return `${icon} ${name}${' '.repeat(repoWidth - repo.length)}  ${cells}`;
   });
 
