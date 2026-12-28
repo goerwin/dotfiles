@@ -134,13 +134,15 @@ for (const skill of readdirSync(sourcesDir, { withFileTypes: true })) {
   if (!skill.isDirectory() || skill.name === 'shared') continue;
   const skillDir = join(sourcesDir, skill.name);
   for (const file of listFiles(skillDir)) {
-    const text = readFileSync(join(skillDir, file), 'utf8');
+    const source = join(skillDir, file);
     const destination = join(outputDir, skill.name, file);
     mkdirSync(dirname(destination), { recursive: true });
     if (file !== 'SKILL.md') {
-      writeFileSync(destination, text);
+      // As bytes: some files are images.
+      writeFileSync(destination, readFileSync(source));
       continue;
     }
+    const text = readFileSync(source, 'utf8');
     const rendered = tidy(render(text, skillDir));
     checkLinks(rendered, skill.name);
     writeFileSync(destination, rendered);
