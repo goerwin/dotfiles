@@ -31,5 +31,6 @@
 
 - Write commit messages using Conventional Commits (e.g. `feat: ...`). Keep them to 1 or 2 short lines. Avoid additional descriptions unless strictly necessary, and never add anyone as a co-author.
 - Make changes in your own worktree and branch, unless the user says otherwise: other agents may be using the main checkout, so leave its uncommitted changes alone. Once the user OKs the work, land it on the default branch, or open a PR if the project works with PRs.
+- Never delete or discard unlanded work (uncommitted changes, or commits that aren't on the default branch) in any worktree or branch without the user's permission. Before removing a worktree or branch, check that it has none. Work that was squashed or rebased onto the default branch has landed even though its commit hashes differ, so compare the changes, not just the hashes.
 - When creating new branches, use conventional branch names (e.g. `feat/calendar`, `fix/button`, `chore/tooling...`).
 - Before posting PR comments, reviews or replies, show the user the exact text and wait for their OK.
