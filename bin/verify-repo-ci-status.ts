@@ -511,9 +511,9 @@ export function sortResults(results: RepoResult[]): RepoResult[] {
 export function age(startedAt: string, now: number): string {
   const minutes = Math.floor((now - Date.parse(startedAt)) / 60_000);
   if (minutes < 1) return 'just now';
-  if (minutes < 60) return `${minutes}m ago`;
-  if (minutes < 24 * 60) return `${Math.floor(minutes / 60)}h ago`;
-  return `${Math.floor(minutes / (24 * 60))}d ago`;
+  if (minutes < 60) return `${minutes}m`;
+  if (minutes < 24 * 60) return `${Math.floor(minutes / 60)}h`;
+  return `${Math.floor(minutes / (24 * 60))}d`;
 }
 
 const LOOKS = {
@@ -722,7 +722,7 @@ export function formatSummary(
         ({ name, url, startedAt }) =>
           `${styleText('green', linked(name, url))} ${dim(age(startedAt, now))}`,
       )
-      .join(dim(' · '));
+      .join(', ');
 
   const lines = repos.map(({ repo, runs, passed, others, icon }) => {
     const name = linked(repo, `https://github.com/${fullName(repo)}`);

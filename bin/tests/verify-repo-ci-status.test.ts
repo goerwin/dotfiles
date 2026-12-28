@@ -325,9 +325,9 @@ test('sorts failed repos first, then the rest from newest to oldest', () => {
 
 test('shows how long ago a run started', () => {
   assert.equal(age('2026-12-23T11:59:30Z', now), 'just now');
-  assert.equal(age('2026-12-23T11:01:00Z', now), '59m ago');
-  assert.equal(age('2026-12-23T11:00:00Z', now), '1h ago');
-  assert.equal(age('2026-12-22T12:00:00Z', now), '1d ago');
+  assert.equal(age('2026-12-23T11:01:00Z', now), '59m');
+  assert.equal(age('2026-12-23T11:00:00Z', now), '1h');
+  assert.equal(age('2026-12-22T12:00:00Z', now), '1d');
 });
 
 test('shows how long a workflow worked', () => {
@@ -621,21 +621,21 @@ test('sums up every repo, worst first, with what to know about it', () => {
       ),
     ).split('\n');
   const summary = [
-    '❌ broken  CI        sign failed  2h ago',
-    '           Release   cancelled    2h ago',
-    '           CI 2h ago',
+    '❌ broken  CI        sign failed  2h',
+    '           Release   cancelled    2h',
+    '           CI 2h',
     '           local     1 commit to push',
-    '🚨 risky   UI tests 2h ago',
+    '🚨 risky   UI tests 2h',
     '           packages  1 high',
     "           secrets   couldn't check: offline",
     "❓ gone    CI        couldn't check: offline",
     "           alerts    couldn't check: offline",
     "           local     couldn't check: offline",
-    '🔨 busy    CI        running      2h ago',
-    '🔄 behind  CI 2h ago',
+    '🔨 busy    CI        running      2h',
+    '🔄 behind  CI 2h',
     '           local     3 commits to pull',
     '⚪ new     CI        no runs',
-    '✅ fine    CI 2h ago · Site 4d ago',
+    '✅ fine    CI 2h, Site 4d',
     '',
     '🐢 Slow: risky UI tests 8m22s',
     '⚪ Off, not checked by GitHub: code (fine, behind, busy, new, risky, broken), secrets (fine)',
