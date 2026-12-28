@@ -220,19 +220,22 @@ test('open on a page still open prints its URL', async () => {
   assert.equal(JSON.parse(again.stdout).url, page.url);
 });
 
-test('open says what to tell the user before waiting', async () => {
+test('open says how the user gets the link', async () => {
+  // A blocking wait here would leave the user without the link.
   const phone = await open('<input name="x">', ['--tailnet']);
-  assert.match(phone.next ?? '', /send the user this link.*before.* wait /i);
+  assert.match(phone.next ?? '', / wait .* in the background.*end your turn/i);
   assert.ok(phone.next?.includes(phone.url));
   // The same page, still open, gives the same reminder.
   assert.equal((await openId(phone.id, ['--tailnet'])).next, phone.next);
 
   const report = await open('<p>Hi</p>', ['--tailnet', '--view']);
-  assert.match(report.next ?? '', /send the user this link/i);
+  assert.match(report.next ?? '', /end your turn/i);
+  assert.ok(report.next?.includes(report.url));
   assert.doesNotMatch(report.next ?? '', / wait /);
 
   const local = await open('<input name="x">');
-  assert.match(local.next ?? '', /tell the user.*before.* wait /i);
+  assert.match(local.next ?? '', /tell the user.* wait /i);
+  assert.doesNotMatch(local.next ?? '', /background/);
   assert.equal((await open('<p>Hi</p>', ['--view'])).next, undefined);
 });
 

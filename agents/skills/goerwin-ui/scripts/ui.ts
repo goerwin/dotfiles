@@ -33,6 +33,8 @@ import {
 import { type Shot, takeShots } from './shot.ts';
 
 const keepDays = 30;
+// Just under the longest a Claude Code background command can run, 2 hours.
+const backgroundTimeout = 7000;
 
 const usage = `goerwin-ui: show the user a web page and wait for their answers
 
@@ -49,7 +51,8 @@ Usage:
       still open, prints its URL.
       --view: nothing to answer (no Send button).
       --tailnet: serve on the Tailscale IP, for the user's other devices,
-      and don't open a browser: send the user the URL.
+      and don't open a browser: end your turn with the URL, and wait in the
+      background.
   ui.ts wait <id> [--timeout 540]
       Wait until the user sends the page, then print the answers as JSON.
       --timeout is in seconds; 0 waits forever.
@@ -171,18 +174,21 @@ async function startServer(dir: string) {
 const waitCommand = (id: string) =>
   `node ${join(import.meta.dirname, 'ui.ts')} wait ${id}`;
 
-// What open prints. wait blocks the agent, so what it doesn't say first, the
-// user only reads after answering, and on another device they can't answer
-// without the link.
+// What open prints. On another device the user can't see the page until they
+// get its link, and agents tend to go straight to a wait that blocks them. A
+// turn always ends with a message, so the link goes there.
 function opened(page: Page, url: string) {
-  const tell = page.tailnet
-    ? `Send the user this link in a message, with one line on what's on the page: ${url}`
-    : "Tell the user in one line what's on the page";
-  if (!page.view) {
-    const next = `${tell}. Do it before you run: ${waitCommand(page.id)}`;
-    return { id: page.id, url, next };
+  const link = `end your turn with this link and one line on what's on the page: ${url}`;
+  const wait = waitCommand(page.id);
+  let next: string | undefined;
+  if (page.tailnet && page.view) {
+    next = `Now ${link}`;
+  } else if (page.tailnet) {
+    next = `Run ${wait} --timeout ${backgroundTimeout} in the background, not blocking. Then ${link} (they can't open the page until your turn ends)`;
+  } else if (!page.view) {
+    next = `Tell the user in one line what's on the page, then run ${wait}`;
   }
-  return { id: page.id, url, next: page.tailnet ? tell : undefined };
+  return { id: page.id, url, next };
 }
 
 async function open(

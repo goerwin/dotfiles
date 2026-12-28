@@ -40,17 +40,22 @@ node <this skill's folder>/scripts/ui.ts wait 20261219-143005-a1b2
 4. **Open it** with `open <id>`. Add `--view` when there's nothing to answer
    (a report, a chart). Add `--tailnet` when the user is on another device (a
    phone, or driving this session remotely); it opens no browser.
-5. **Send the user a message** with one line on what's on the page and, with
-   `--tailnet`, its link. Do it before `wait`, which blocks you: what you
-   haven't sent by then, the user can't read until they answer, and without
-   the link they can't answer at all. If your app may hide text written
-   between commands, use its tool for messaging the user. For a `--view`
-   page, your final reply is that message, and you're done.
-6. **Wait** with `wait <id>` and a command timeout of at least 10 minutes
-   (Claude Code: `timeout: 600000`). It exits 2 after 9 minutes with no
-   answer: run `wait` again. After 6 waits in a row, stop and tell the user
-   the page is still open.
-7. **Use the answers** like a chat reply from the user. If they answer in
+5. **Wait for the answers.** How depends on where the user is (a `--view`
+   page has nothing to wait for: end your turn with one line on what's on it,
+   and its link):
+   - **At this computer:** say in one line what's on the page, then run
+     `wait <id>` with a command timeout of at least 10 minutes (Claude Code:
+     `timeout: 600000`). It exits 2 after 9 minutes with no answer: run it
+     again. After 6 waits in a row, stop and tell the user the page is still
+     open.
+   - **On another device (`--tailnet`):** never block on `wait`. The user
+     only gets the link once your turn ends. Run
+     `wait <id> --timeout 7000` in the background (Claude Code:
+     `run_in_background: true`, `timeout: 7200000`), then end your turn with
+     the link and one line on what's on the page. You're woken up when they
+     send it. If your app can't wake you up, skip `wait`, ask them to tell
+     you once they've sent it, and run `wait <id>` then.
+6. **Use the answers** like a chat reply from the user. If they answer in
    the chat instead, use that and stop waiting.
 
 **Changing an open page:** edit its files. The open tab reloads by itself
@@ -63,8 +68,8 @@ then run `wait` again.
 - New questions, including ones that come from the answers: make a new page
   with `new`.
 - The same questions again (the user forgot something or wants to change an
-  answer): edit its `index.html` if needed, then run `open <id>` again, send
-  the message, and `wait`. It opens as new; the earlier answers are kept in
+  answer): edit its `index.html` if needed, then run `open <id>` again and
+  wait as in step 5. It opens as new; the earlier answers are kept in
   `answers-1.json` (`-2`, …).
 
 Exit codes: 0 done, 1 error (read stderr), 2 no answer yet. Each page keeps
