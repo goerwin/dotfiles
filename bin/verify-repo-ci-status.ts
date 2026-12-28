@@ -40,8 +40,8 @@ const RUNS_PER_PAGE = 30;
 // A workflow that passed counts as slow when its jobs work this long.
 const SLOW_MS = 5 * 60_000;
 
-// Worst first: a repo takes the worst state of its workflows.
-const STATES = ['failed', 'cancelled', 'running', 'passed', 'none'] as const;
+// Worst first.
+const STATES = ['failed', 'cancelled', 'running', 'passed'] as const;
 export type State = (typeof STATES)[number];
 
 type Workflow = { id: number; name: string; path: string; state: string };
@@ -75,11 +75,9 @@ export type WorkflowResult = {
   jobs: string[];
 };
 
-export type RepoResult = {
-  repo: string;
-  state: State;
+export type WorkflowsResult = {
   workflows: WorkflowResult[];
-  // Why the repo couldn't be read.
+  // Why they couldn't be read.
   error?: string;
 };
 
@@ -122,13 +120,9 @@ export type AlertsResult = {
   error?: string;
 };
 
-// The alerts are in the order of ALERT_KINDS.
-export type SecurityResult = { repo: string; alerts: AlertsResult[] };
-
 // How the main copy on this Mac compares with GitHub. Worktrees don't count:
 // they're meant to be on other branches.
 export type LocalResult = {
-  repo: string;
   // Empty when it isn't on a branch.
   branch: string;
   defaultBranch: string;
@@ -142,35 +136,53 @@ export type LocalResult = {
   error?: string;
 };
 
+export type RepoReport = {
+  repo: string;
+  ci: WorkflowsResult;
+  // In the order of ALERT_KINDS.
+  alerts: AlertsResult[];
+  local: LocalResult;
+};
+
 // Gets a GitHub REST API path as JSON.
 export type Api = (path: string) => Promise<unknown>;
 
-const run = promisify(execFile);
+const execute = promisify(execFile);
 
-const ghApi: Api = async (path) => {
+// Runs gh or git and returns what it prints.
+async function run(tool: 'gh' | 'git', ...args: string[]): Promise<string> {
   try {
-    const { stdout } = await run('gh', ['api', path], {
+    const { stdout } = await execute(tool, args, {
       timeout: REQUEST_TIMEOUT_MS,
       maxBuffer: 64 * 1024 * 1024,
+      env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
     });
-    return JSON.parse(stdout);
+    return stdout.trim();
   } catch (error) {
-    throw new Error(ghError(error));
+    throw new Error(commandError(tool, error));
   }
-};
+}
 
-// A failed gh call in one line.
-export function ghError(error: unknown): string {
+const ghApi: Api = async (path) => JSON.parse(await run('gh', 'api', path));
+
+// A failed gh or git call in one line.
+export function commandError(tool: string, error: unknown): string {
   const { code, killed, stderr, message } = error as {
     code?: unknown;
     killed?: boolean;
     stderr?: string;
     message?: string;
   };
-  if (code === 'ENOENT') return "gh isn't installed";
+  if (code === 'ENOENT') return `${tool} isn't installed`;
   if (killed) return `no answer after ${REQUEST_TIMEOUT_MS / 1000}s`;
-  const line = stderr?.trim().split('\n')[0] || message || String(error);
-  return line.replace(/^gh: /, '');
+  const lines = (stderr?.trim() || message || String(error)).split('\n');
+  // In git, other lines, such as hints, can come first.
+  const line = lines.find((each) => /^(fatal|error): /.test(each)) ?? lines[0];
+  return (line ?? '').replace(/^(gh|fatal|error): /, '');
+}
+
+function errorText(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }
 
 // Whether a run says how the repo itself is doing: on the default branch or a
@@ -187,10 +199,6 @@ export function runState({ status, conclusion }: Run): State {
   if (conclusion === 'success' || conclusion === 'neutral') return 'passed';
   if (conclusion === 'cancelled') return 'cancelled';
   return 'failed';
-}
-
-function worst(states: State[]): State {
-  return STATES.find((state) => states.includes(state)) ?? 'none';
 }
 
 // The workflow's last run that counts. When a full page has none (say, many
@@ -274,7 +282,10 @@ function fullName(repo: string): string {
   return repo.includes('/') ? repo : `${OWNER}/${repo}`;
 }
 
-export async function checkRepo(api: Api, repo: string): Promise<RepoResult> {
+export async function checkWorkflows(
+  api: Api,
+  repo: string,
+): Promise<WorkflowsResult> {
   const base = `repos/${fullName(repo)}`;
   try {
     const [{ default_branch: defaultBranch }, { workflows }] =
@@ -319,15 +330,9 @@ export async function checkRepo(api: Api, repo: string): Promise<RepoResult> {
           ];
         }),
     );
-    const found = results.flat();
-    return {
-      repo,
-      state: worst(found.map(({ state }) => state)),
-      workflows: found,
-    };
+    return { workflows: results.flat() };
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    return { repo, state: 'failed', workflows: [], error: message };
+    return { workflows: [], error: errorText(error) };
   }
 }
 
@@ -336,11 +341,11 @@ export async function checkRepo(api: Api, repo: string): Promise<RepoResult> {
 const ALERTS_OFF =
   /^(Dependabot alerts are disabled|Secret scanning is disabled|Code scanning is not enabled|Advanced Security must be enabled|no analysis found)/i;
 
-export async function checkSecurity(
+export async function checkAlerts(
   api: Api,
   repo: string,
-): Promise<SecurityResult> {
-  const alerts = await Promise.all(
+): Promise<AlertsResult[]> {
+  return Promise.all(
     ALERT_KINDS.map(async ({ path }): Promise<AlertsResult> => {
       const url = `https://github.com/${fullName(repo)}/security/${path}`;
       // Keeps the leaked secrets themselves out of the answer.
@@ -358,37 +363,13 @@ export async function checkSecurity(
         );
         return { state: open.length ? 'open' : 'clear', severities, url };
       } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
+        const message = errorText(error);
         return ALERTS_OFF.test(message)
           ? { state: 'off', severities: [], url }
           : { state: 'unknown', severities: [], url, error: message };
       }
     }),
   );
-  return { repo, alerts };
-}
-
-async function git(folder: string, ...args: string[]): Promise<string> {
-  try {
-    const { stdout } = await run('git', ['-C', folder, ...args], {
-      timeout: REQUEST_TIMEOUT_MS,
-      maxBuffer: 64 * 1024 * 1024,
-      env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
-    });
-    return stdout.trim();
-  } catch (error) {
-    const { killed, stderr, message } = error as {
-      killed?: boolean;
-      stderr?: string;
-      message?: string;
-    };
-    if (killed)
-      throw new Error(`no answer after ${REQUEST_TIMEOUT_MS / 1000}s`);
-    const lines = (stderr?.trim() || message || String(error)).split('\n');
-    // Other lines, such as hints, can come first.
-    const line = lines.find((each) => /^(fatal|error): /.test(each));
-    throw new Error((line ?? lines[0] ?? '').replace(/^(fatal|error): /, ''));
-  }
 }
 
 const localFolder = (repo: string, projects: string) =>
@@ -401,8 +382,8 @@ export async function checkLocal(
   projects = PROJECTS,
 ): Promise<LocalResult> {
   const folder = localFolder(repo, projects);
+  const git = (...args: string[]) => run('git', '-C', folder, ...args);
   const result: LocalResult = {
-    repo,
     branch: '',
     defaultBranch: '',
     ahead: 0,
@@ -416,10 +397,10 @@ export async function checkLocal(
     const [{ default_branch: defaultBranch }, branch, status] =
       (await Promise.all([
         api(`repos/${fullName(repo)}`),
-        git(folder, 'branch', '--show-current'),
+        git('branch', '--show-current'),
         // Without the lock, it can't get in the way of another git command.
-        git(folder, '--no-optional-locks', 'status', '--porcelain'),
-        git(folder, 'fetch', '--quiet', '--no-write-fetch-head', 'origin'),
+        git('--no-optional-locks', 'status', '--porcelain'),
+        git('fetch', '--quiet', '--no-write-fetch-head', 'origin'),
       ])) as [{ default_branch: string }, string, string, string];
     const found = {
       ...result,
@@ -428,15 +409,9 @@ export async function checkLocal(
       uncommitted: status ? status.split('\n').length : 0,
     };
     const remote = `refs/remotes/origin/${branch}`;
-    const known = await git(
-      folder,
-      'for-each-ref',
-      '--format=%(refname)',
-      remote,
-    );
+    const known = await git('for-each-ref', '--format=%(refname)', remote);
     if (!branch || known !== remote) return found;
     const counts = await git(
-      folder,
       'rev-list',
       '--left-right',
       '--count',
@@ -445,8 +420,7 @@ export async function checkLocal(
     const [ahead = 0, behind = 0] = counts.split('\t').map(Number);
     return { ...found, pushed: true, ahead, behind };
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    return { ...result, error: message };
+    return { ...result, error: errorText(error) };
   }
 }
 
@@ -464,22 +438,17 @@ export function canPull(local: LocalResult): boolean {
 
 // Pulls a repo and says how it went, in one line.
 export async function pull(
-  { repo, defaultBranch, behind }: LocalResult,
+  repo: string,
+  { defaultBranch, behind }: LocalResult,
   projects = PROJECTS,
 ): Promise<string> {
+  const folder = localFolder(repo, projects);
+  const args = ['pull', '--quiet', '--ff-only', 'origin', defaultBranch];
   try {
-    await git(
-      localFolder(repo, projects),
-      'pull',
-      '--quiet',
-      '--ff-only',
-      'origin',
-      defaultBranch,
-    );
+    await run('git', '-C', folder, ...args);
     return `✅ ${repo}: pulled ${commits(behind)}`;
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    return `❌ ${repo}: ${message}`;
+    return `❌ ${repo}: ${errorText(error)}`;
   }
 }
 
@@ -487,25 +456,8 @@ function commits(count: number): string {
   return `${count} commit${count === 1 ? '' : 's'}`;
 }
 
-// When the workflows behind the repo's state last ran, which is the first age in
-// its row. Empty without runs.
-function lastStartedAt({ state, workflows }: RepoResult): string {
-  return workflows
-    .filter((workflow) => workflow.state === state)
-    .reduce((last, { startedAt }) => (startedAt > last ? startedAt : last), '');
-}
-
 function newestFirst(a: string, b: string): number {
   return a === b ? 0 : a < b ? 1 : -1;
-}
-
-// Failed first, then the rest; each from newest to oldest, without runs last.
-export function sortResults(results: RepoResult[]): RepoResult[] {
-  return results.toSorted(
-    (a, b) =>
-      Number(b.state === 'failed') - Number(a.state === 'failed') ||
-      newestFirst(lastStartedAt(a), lastStartedAt(b)),
-  );
 }
 
 export function age(startedAt: string, now: number): string {
@@ -521,13 +473,11 @@ const LOOKS = {
   cancelled: { icon: '🟡', color: 'yellow' },
   running: { icon: '🔨', color: 'blue' },
   passed: { icon: '✅', color: 'green' },
-  none: { icon: '⚪', color: 'dim' },
 } as const;
 
 export function duration(ms: number): string {
   const seconds = Math.round(ms / 1000);
   const pad = (value: number) => String(value).padStart(2, '0');
-  if (seconds < 60) return `${seconds}s`;
   const minutes = Math.floor(seconds / 60);
   if (minutes < 60) return `${minutes}m${pad(seconds % 60)}s`;
   return `${Math.floor(minutes / 60)}h${pad(minutes % 60)}m`;
@@ -539,18 +489,13 @@ function link(text: string, url: string): string {
   return `\x1b]8;;${url}\x1b\\${text}\x1b]8;;\x1b\\`;
 }
 
-function alertsText({ state, severities }: AlertsResult): string {
-  if (state === 'clear') return 'none';
-  if (state === 'off') return 'off';
-  if (state === 'unknown') return "couldn't check";
-  const known = (severity: string) =>
-    SEVERITIES.includes(severity) ? severity : 'open';
-  const counts = SEVERITIES.map((severity) => ({
-    severity,
-    count: severities.filter((each) => known(each) === severity).length,
-  }))
-    .filter(({ count }) => count)
-    .map(({ severity, count }) => `${count} ${severity}`)
+// The number of open alerts of each severity.
+function severitiesText(severities: string[]): string {
+  const known = severities.map((each) =>
+    SEVERITIES.includes(each) ? each : 'open',
+  );
+  const counts = SEVERITIES.filter((each) => known.includes(each))
+    .map((each) => `${known.filter((one) => one === each).length} ${each}`)
     .join(', ');
   // A full page: there may be more, and worse ones.
   return severities.length < ALERTS_PER_PAGE
@@ -558,17 +503,10 @@ function alertsText({ state, severities }: AlertsResult): string {
     : `${ALERTS_PER_PAGE}+ (${counts})`;
 }
 
-function alertsColor({ state }: AlertsResult) {
-  if (state === 'open') return 'red';
-  if (state === 'unknown') return 'yellow';
-  return state === 'clear' ? 'green' : 'dim';
-}
-
-// What's out of sync in the local copy, or '' when nothing is.
+// What's out of sync in a local copy that could be compared, or '' when nothing
+// is.
 export function localText(local: LocalResult): string {
-  const { branch, defaultBranch, ahead, behind, pushed, uncommitted, error } =
-    local;
-  if (error) return `couldn't check: ${error}`;
+  const { branch, defaultBranch, ahead, behind, pushed, uncommitted } = local;
   const push = ahead ? `${commits(ahead)} to push` : '';
   const toPull = ahead ? `${behind} to pull` : `${commits(behind)} to pull`;
   return [
@@ -600,25 +538,22 @@ type Row = {
   startedAt?: string;
 };
 
-function workflowRows({ workflows, error }: RepoResult): Row[] {
-  if (error)
-    return [
-      {
-        icon: '❓',
-        name: 'CI',
-        text: `couldn't check: ${error}`,
-        color: 'yellow',
-      },
-    ];
+function unknownRow(name: string, error: string): Row {
+  return {
+    icon: '❓',
+    name,
+    text: `couldn't check: ${error}`,
+    color: 'yellow',
+  };
+}
+
+// The runs that didn't pass, from sorted workflows.
+function workflowRows({ workflows, error }: WorkflowsResult): Row[] {
+  if (error) return [unknownRow('CI', error)];
   if (!workflows.length)
     return [{ icon: '⚪', name: 'CI', text: 'no runs', color: 'dim' }];
   return workflows
     .filter(({ state }) => state !== 'passed')
-    .sort(
-      (a, b) =>
-        STATES.indexOf(a.state) - STATES.indexOf(b.state) ||
-        newestFirst(a.startedAt, b.startedAt),
-    )
     .map(({ name, state, startedAt, url, jobs }) => ({
       ...LOOKS[state],
       name,
@@ -628,47 +563,34 @@ function workflowRows({ workflows, error }: RepoResult): Row[] {
     }));
 }
 
-function alertRows({ alerts }: SecurityResult): Row[] {
+function alertRows(alerts: AlertsResult[]): Row[] {
   const [first] = alerts;
   // One line when nothing could be read, say without a network.
   if (first?.error && alerts.every(({ error }) => error === first.error))
-    return [
-      {
-        icon: '❓',
-        name: 'alerts',
-        text: `couldn't check: ${first.error}`,
-        color: 'yellow',
-      },
-    ];
-  return alerts.flatMap((each, kind): Row[] => {
+    return [unknownRow('alerts', first.error)];
+  return alerts.flatMap(({ state, severities, url, error }, kind): Row[] => {
     const name = ALERT_KINDS[kind]?.name ?? '';
-    const color = alertsColor(each);
-    const text = alertsText(each);
-    if (each.state === 'open')
-      return [{ icon: '🚨', name, text, color, url: each.url }];
-    if (each.state === 'unknown')
-      return [{ icon: '❓', name, text: `${text}: ${each.error}`, color }];
-    return [];
+    if (state === 'unknown') return [unknownRow(name, error ?? '')];
+    if (state !== 'open') return [];
+    const text = severitiesText(severities);
+    return [{ icon: '🚨', name, text, color: 'red', url }];
   });
 }
 
 function localRows(local: LocalResult): Row[] {
+  if (local.error) return [unknownRow('local', local.error)];
   const text = localText(local);
-  if (!text) return [];
-  return [
-    local.error
-      ? { icon: '❓', name: 'local', text, color: 'yellow' }
-      : { icon: '🔄', name: 'local', text, color: 'blue' },
-  ];
+  return text ? [{ icon: '🔄', name: 'local', text, color: 'blue' }] : [];
+}
+
+function ciFailed({ workflows, error }: WorkflowsResult): boolean {
+  return Boolean(error) || workflows.some(({ state }) => state === 'failed');
 }
 
 // Every repo, with its passed workflows on one line and a line for each thing to
 // know about it. Below, the slow workflows and what GitHub isn't checking.
-// The three lists have the same repos, in any order.
 export function formatSummary(
-  results: RepoResult[],
-  security: SecurityResult[],
-  locals: LocalResult[],
+  reports: RepoReport[],
   now: number,
   links: boolean,
 ): string {
@@ -678,25 +600,30 @@ export function formatSummary(
   const widest = (texts: string[]) =>
     Math.max(0, ...texts.map((text) => text.length));
 
-  const repos = results
-    .map((result) => {
-      const { repo } = result;
-      const runs = workflowRows(result);
-      const others = [
-        ...security.filter((each) => each.repo === repo).flatMap(alertRows),
-        ...locals.filter((each) => each.repo === repo).flatMap(localRows),
-      ];
+  // Failed first, then the rest; each from newest to oldest by the first age
+  // shown, without runs last.
+  const repos = reports
+    .map(({ repo, ci, alerts, local }) => {
+      const workflows = ci.workflows.toSorted(
+        (a, b) =>
+          STATES.indexOf(a.state) - STATES.indexOf(b.state) ||
+          newestFirst(a.startedAt, b.startedAt),
+      );
+      const runs = workflowRows({ ...ci, workflows });
+      const others = [...alertRows(alerts), ...localRows(local)];
       const rows = [...runs, ...others];
       const icon =
         SUMMARY_ICONS.find((each) => rows.some((row) => row.icon === each)) ??
         '✅';
-      const passed = result.workflows
-        .filter(({ state }) => state === 'passed')
-        .sort((a, b) => newestFirst(a.startedAt, b.startedAt));
-      return { repo, runs, passed, others, rows, icon };
+      const passed = workflows.filter(({ state }) => state === 'passed');
+      const failed = ciFailed(ci);
+      const startedAt = workflows[0]?.startedAt ?? '';
+      return { repo, ci, runs, passed, others, rows, icon, failed, startedAt };
     })
     .sort(
-      (a, b) => SUMMARY_ICONS.indexOf(a.icon) - SUMMARY_ICONS.indexOf(b.icon),
+      (a, b) =>
+        Number(b.failed) - Number(a.failed) ||
+        newestFirst(a.startedAt, b.startedAt),
     );
 
   const allRows = repos.flatMap(({ rows }) => rows);
@@ -724,7 +651,10 @@ export function formatSummary(
       )
       .join(', ');
 
-  const lines = repos.map(({ repo, runs, passed, others, icon }) => {
+  const byIcon = repos.toSorted(
+    (a, b) => SUMMARY_ICONS.indexOf(a.icon) - SUMMARY_ICONS.indexOf(b.icon),
+  );
+  const lines = byIcon.map(({ repo, runs, passed, others, icon }) => {
     const name = linked(repo, `https://github.com/${fullName(repo)}`);
     const cells = [
       ...runs.map(formatRow),
@@ -734,8 +664,8 @@ export function formatSummary(
     return `${icon} ${name}${' '.repeat(repoWidth - repo.length)}  ${cells}`;
   });
 
-  const slow = results.flatMap(({ repo, workflows }) =>
-    workflows
+  const slow = repos.flatMap(({ repo, ci }) =>
+    ci.workflows
       .filter(
         ({ state, workedMs }) => state === 'passed' && workedMs >= SLOW_MS,
       )
@@ -746,14 +676,14 @@ export function formatSummary(
   );
   const off = ALERT_KINDS.map(({ name }, kind) => ({
     name,
-    repos: security
+    repos: reports
       .filter(({ alerts }) => alerts[kind]?.state === 'off')
       .map(({ repo }) => repo),
   }))
     .filter((each) => each.repos.length)
     .sort((a, b) => b.repos.length - a.repos.length)
     .map((each) =>
-      each.repos.length === security.length
+      each.repos.length === reports.length
         ? `${each.name} (all repos)`
         : `${each.name} (${each.repos.join(', ')})`,
     );
@@ -769,15 +699,11 @@ export function formatSummary(
 }
 
 // Whether something needs attention. Alerts that are turned off don't count.
-export function hasProblems(
-  results: RepoResult[],
-  security: SecurityResult[],
-): boolean {
-  return (
-    results.some(({ state }) => state === 'failed') ||
-    security.some(({ alerts }) =>
+export function hasProblems(reports: RepoReport[]): boolean {
+  return reports.some(
+    ({ ci, alerts }) =>
+      ciFailed(ci) ||
       alerts.some(({ state }) => state === 'open' || state === 'unknown'),
-    )
   );
 }
 
@@ -796,8 +722,8 @@ async function readKey(): Promise<string> {
   }
 }
 
-async function offerPull(locals: LocalResult[]): Promise<void> {
-  const behind = locals.filter(canPull);
+async function offerPull(reports: RepoReport[]): Promise<void> {
+  const behind = reports.filter(({ local }) => canPull(local));
   if (!behind.length) return;
   const names = behind.map(({ repo }) => repo).join(', ');
   process.stdout.write(
@@ -807,7 +733,9 @@ async function offerPull(locals: LocalResult[]): Promise<void> {
   process.stdout.write('\r\x1b[K');
   if (key.toLowerCase() !== 'p') return;
   process.stdout.write('Pulling…');
-  const lines = await Promise.all(behind.map((local) => pull(local)));
+  const lines = await Promise.all(
+    behind.map(({ repo, local }) => pull(repo, local)),
+  );
   process.stdout.write(`\r\x1b[K${lines.join('\n')}\n`);
 }
 
@@ -816,17 +744,21 @@ async function main(): Promise<void> {
 
   const isTerminal = process.stdout.isTTY;
   if (isTerminal) process.stdout.write(`Checking ${REPOS.length} repos…`);
-  const [unsorted, security, locals] = await Promise.all([
-    Promise.all(REPOS.map((repo) => checkRepo(ghApi, repo))),
-    Promise.all(REPOS.map((repo) => checkSecurity(ghApi, repo))),
-    Promise.all(REPOS.map((repo) => checkLocal(ghApi, repo))),
-  ]);
-  const results = sortResults(unsorted);
+  const reports = await Promise.all(
+    REPOS.map(async (repo): Promise<RepoReport> => {
+      const [ci, alerts, local] = await Promise.all([
+        checkWorkflows(ghApi, repo),
+        checkAlerts(ghApi, repo),
+        checkLocal(ghApi, repo),
+      ]);
+      return { repo, ci, alerts, local };
+    }),
+  );
   if (isTerminal) process.stdout.write('\r\x1b[K');
 
-  console.log(formatSummary(results, security, locals, Date.now(), isTerminal));
-  if (hasProblems(results, security)) process.exitCode = 1;
-  if (isTerminal && process.stdin.isTTY) await offerPull(locals);
+  console.log(formatSummary(reports, Date.now(), isTerminal));
+  if (hasProblems(reports)) process.exitCode = 1;
+  if (isTerminal && process.stdin.isTTY) await offerPull(reports);
 }
 
 if (import.meta.main) await main();

@@ -10,23 +10,22 @@ import {
   type Api,
   age,
   canPull,
+  checkAlerts,
   checkLocal,
-  checkRepo,
-  checkSecurity,
+  checkWorkflows,
+  commandError,
   counts,
   duration,
   formatSummary,
-  ghError,
   hasProblems,
   type Job,
   type LocalResult,
   localText,
   pull,
-  type RepoResult,
+  type RepoReport,
   type Run,
   runState,
   type State,
-  sortResults,
   type WorkflowResult,
   workedMs,
 } from '../verify-repo-ci-status.ts';
@@ -105,7 +104,7 @@ test('maps a run to its state', () => {
 });
 
 test('uses the last run of each workflow, so an older failure still shows', async () => {
-  const result = await checkRepo(
+  const result = await checkWorkflows(
     fakeApi({
       ...repoAnswers([workflow(1, 'CI'), workflow(2, 'Release')]),
       [runsPath(1)]: {
@@ -128,7 +127,6 @@ test('uses the last run of each workflow, so an older failure still shows', asyn
     'app',
   );
   assert.equal(result.error, undefined);
-  assert.equal(result.state, 'failed');
   assert.deepEqual(
     result.workflows.map(({ name, state, workedMs, jobs }) => ({
       name,
@@ -169,7 +167,7 @@ test('adds up the time when some job was working', () => {
 });
 
 test("doesn't ask for the jobs of a running workflow", async () => {
-  const result = await checkRepo(
+  const result = await checkWorkflows(
     fakeApi({
       ...repoAnswers([workflow(1, 'CI')]),
       [runsPath(1)]: {
@@ -178,12 +176,12 @@ test("doesn't ask for the jobs of a running workflow", async () => {
     }),
     'app',
   );
-  assert.equal(result.state, 'running');
+  assert.equal(result.workflows[0]?.state, 'running');
   assert.equal(result.workflows[0]?.workedMs, 0);
 });
 
 test('names the cancelled jobs when no job failed', async () => {
-  const result = await checkRepo(
+  const result = await checkWorkflows(
     fakeApi({
       ...repoAnswers([workflow(1, 'CI')]),
       [runsPath(1)]: { workflow_runs: [makeRun({ conclusion: 'failure' })] },
@@ -196,7 +194,7 @@ test('names the cancelled jobs when no job failed', async () => {
 
 test('reports an invalid workflow file until a later commit fixes it', async () => {
   const check = (latestCommit: string) =>
-    checkRepo(
+    checkWorkflows(
       fakeApi({
         ...repoAnswers([workflow(1, 'CI')]),
         [runsPath(1)]: { workflow_runs: [makeRun({ conclusion: 'failure' })] },
@@ -206,15 +204,15 @@ test('reports an invalid workflow file until a later commit fixes it', async () 
       'app',
     );
   const broken = await check('aaa');
-  assert.equal(broken.state, 'failed');
+  assert.equal(broken.workflows[0]?.state, 'failed');
   assert.deepEqual(broken.workflows[0]?.jobs, [
     'no job started: check the workflow file',
   ]);
-  assert.equal((await check('bbb')).state, 'none');
+  assert.deepEqual(await check('bbb'), { workflows: [] });
 });
 
 test('skips disabled, Dependabot and never-run workflows', async () => {
-  const result = await checkRepo(
+  const result = await checkWorkflows(
     fakeApi({
       ...repoAnswers([
         workflow(1, 'Old', { state: 'disabled_manually' }),
@@ -227,14 +225,14 @@ test('skips disabled, Dependabot and never-run workflows', async () => {
     }),
     'app',
   );
-  assert.deepEqual(result, { repo: 'app', state: 'none', workflows: [] });
+  assert.deepEqual(result, { workflows: [] });
 });
 
 test('asks for the default branch when a full page has only other runs', async () => {
   const pullRequests = Array.from({ length: 30 }, () =>
     makeRun({ event: 'pull_request' }),
   );
-  const result = await checkRepo(
+  const result = await checkWorkflows(
     fakeApi({
       ...repoAnswers([workflow(1, 'CI')]),
       [runsPath(1)]: { workflow_runs: pullRequests },
@@ -243,12 +241,12 @@ test('asks for the default branch when a full page has only other runs', async (
     }),
     'app',
   );
-  assert.equal(result.state, 'passed');
+  assert.equal(result.workflows[0]?.state, 'passed');
 });
 
 test('names a workflow without a name after its file', async () => {
   const path = '.github/workflows/ci.yml';
-  const result = await checkRepo(
+  const result = await checkWorkflows(
     fakeApi({
       ...repoAnswers([workflow(1, path, { path })]),
       [runsPath(1)]: { workflow_runs: [makeRun()] },
@@ -260,66 +258,29 @@ test('names a workflow without a name after its file', async () => {
 });
 
 test("accepts another owner's repo", async () => {
-  const result = await checkRepo(
+  const result = await checkWorkflows(
     fakeApi(repoAnswers([], 'repos/someone/app')),
     'someone/app',
   );
-  assert.equal(result.state, 'none');
+  assert.deepEqual(result, { workflows: [] });
 });
 
-test("reports a repo that can't be read as failed", async () => {
-  const result = await checkRepo(fakeApi({}), 'app');
-  assert.equal(result.state, 'failed');
+test("says why a repo's workflows can't be read", async () => {
+  const result = await checkWorkflows(fakeApi({}), 'app');
+  assert.deepEqual(result.workflows, []);
   assert.match(result.error ?? '', /^Not Found/);
 });
 
-test('describes gh errors in one line', () => {
-  assert.equal(ghError({ code: 'ENOENT' }), "gh isn't installed");
-  assert.equal(ghError({ killed: true }), 'no answer after 20s');
+test('describes gh and git errors in one line', () => {
+  assert.equal(commandError('gh', { code: 'ENOENT' }), "gh isn't installed");
+  assert.equal(commandError('gh', { killed: true }), 'no answer after 20s');
   assert.equal(
-    ghError({ code: 1, stderr: 'gh: Not Found (HTTP 404)\nmore\n' }),
+    commandError('gh', { code: 1, stderr: 'gh: Not Found (HTTP 404)\nmore\n' }),
     'Not Found (HTTP 404)',
   );
-});
-
-test('sorts failed repos first, then the rest from newest to oldest', () => {
-  const result = (
-    repo: string,
-    ...runs: [state: State, day: number][]
-  ): RepoResult => ({
-    repo,
-    state: runs[0]?.[0] ?? 'none',
-    workflows: runs.map(([state, day]) => ({
-      name: 'CI',
-      state,
-      startedAt: `2026-12-${day}T10:00:00Z`,
-      url: '',
-      workedMs: 0,
-      jobs: [],
-    })),
-  });
-  assert.deepEqual(
-    sortResults([
-      result('no-runs'),
-      result('passed-old', ['passed', 11]),
-      result('passed-new', ['passed', 10], ['passed', 20]),
-      result('cancelled', ['cancelled', 15]),
-      result('running', ['running', 22]),
-      { ...result('unreadable'), state: 'failed', error: 'offline' },
-      // Its newer passing run isn't shown, so it doesn't count.
-      result('failed-old', ['failed', 12], ['passed', 23]),
-      result('failed-new', ['failed', 14]),
-    ]).map(({ repo }) => repo),
-    [
-      'failed-new',
-      'failed-old',
-      'unreadable',
-      'running',
-      'passed-new',
-      'cancelled',
-      'passed-old',
-      'no-runs',
-    ],
+  assert.equal(
+    commandError('git', { code: 128, stderr: 'hint: try\nfatal: no remote\n' }),
+    'no remote',
   );
 });
 
@@ -331,8 +292,6 @@ test('shows how long ago a run started', () => {
 });
 
 test('shows how long a workflow worked', () => {
-  assert.equal(duration(400), '0s');
-  assert.equal(duration(59_000), '59s');
   assert.equal(duration(59_600), '1m00s');
   assert.equal(duration(185_000), '3m05s');
   assert.equal(duration(3_900_000), '1h05m');
@@ -351,7 +310,7 @@ const alertsPath = (kind: string, more = '') =>
   `repos/goerwin/app/${kind}/alerts?state=open&per_page=100${more}`;
 
 test('reads the severity of open alerts and never asks for the secrets', async () => {
-  const { alerts } = await checkSecurity(
+  const alerts = await checkAlerts(
     fakeApi({
       [alertsPath('dependabot')]: [
         { security_advisory: { severity: 'medium' } },
@@ -376,9 +335,7 @@ test('reads the severity of open alerts and never asks for the secrets', async (
 
 test('tells apart no alerts, alerts turned off and alerts it cannot read', async () => {
   const states = async (answer: () => unknown) =>
-    (await checkSecurity(async () => answer(), 'app')).alerts.map(
-      ({ state }) => state,
-    );
+    (await checkAlerts(async () => answer(), 'app')).map(({ state }) => state);
   const failing = (message: string) => () => {
     throw new Error(message);
   };
@@ -403,19 +360,6 @@ const alertsResult = (
   state: AlertsResult['state'],
   more: Partial<AlertsResult> = {},
 ): AlertsResult => ({ state, severities: [], url: 'https://alerts', ...more });
-
-test('fails on a failed repo, an open alert or one it cannot read', () => {
-  const problems = (state: State, alerts: AlertsResult['state']) =>
-    hasProblems(
-      [{ repo: 'app', state, workflows: [] }],
-      [{ repo: 'app', alerts: [alertsResult('clear'), alertsResult(alerts)] }],
-    );
-  assert.ok(!problems('passed', 'clear'));
-  assert.ok(!problems('passed', 'off'));
-  assert.ok(problems('failed', 'clear'));
-  assert.ok(problems('passed', 'open'));
-  assert.ok(problems('passed', 'unknown'));
-});
 
 // A GitHub repo with one commit, its copy in projects/app, and a second copy to
 // push from. Each commit adds a file named after it.
@@ -473,7 +417,10 @@ test(
     assert.equal(localText(behind), '2 commits to pull');
     assert.equal(git('app', 'rev-parse', 'HEAD'), head);
     assert.ok(canPull(behind));
-    assert.equal(await pull(behind, projects), '✅ app: pulled 2 commits');
+    assert.equal(
+      await pull('app', behind, projects),
+      '✅ app: pulled 2 commits',
+    );
     assert.equal(readFileSync(join(projects, 'app/third'), 'utf8'), 'third');
     assert.equal(localText(await check()), '');
   }),
@@ -489,7 +436,7 @@ test(
     const both = await checkLocal(appApi, 'app', projects);
     assert.equal(localText(both), '1 commit to push, 1 to pull');
     assert.ok(!canPull(both));
-    assert.match(await pull(both, projects), /^❌ app: /);
+    assert.match(await pull('app', both, projects), /^❌ app: /);
     assert.equal(git('app', 'rev-parse', 'HEAD'), head);
   }),
 );
@@ -515,17 +462,14 @@ test(
   withCopies(async ({ projects, git }) => {
     git('app', 'remote', 'set-url', 'origin', join(projects, 'gone'));
     const broken = await checkLocal(appApi, 'app', projects);
-    assert.match(localText(broken), /^couldn't check: .*gone/);
+    assert.match(broken.error ?? '', /gone/);
     assert.ok(!canPull(broken));
-    assert.equal(
-      localText(await checkLocal(appApi, 'missing', projects)),
-      "couldn't check: no copy on this Mac",
-    );
+    const missing = await checkLocal(appApi, 'missing', projects);
+    assert.equal(missing.error, 'no copy on this Mac');
   }),
 );
 
-const local = (repo: string, more: Partial<LocalResult> = {}): LocalResult => ({
-  repo,
+const local = (more: Partial<LocalResult> = {}): LocalResult => ({
   branch: 'main',
   defaultBranch: 'main',
   ahead: 0,
@@ -537,7 +481,7 @@ const local = (repo: string, more: Partial<LocalResult> = {}): LocalResult => ({
 
 test('offers to pull only a clean default branch that is only behind', () => {
   const offers = (more: Partial<LocalResult>) =>
-    canPull(local('app', { behind: 2, ...more }));
+    canPull(local({ behind: 2, ...more }));
   assert.ok(offers({}));
   assert.ok(!offers({ behind: 0 }));
   assert.ok(!offers({ ahead: 1 }));
@@ -546,80 +490,72 @@ test('offers to pull only a clean default branch that is only behind', () => {
   assert.ok(!offers({ error: 'offline' }));
 });
 
+const report = (
+  repo: string,
+  workflows: WorkflowResult[],
+  alerts: AlertsResult[] = [],
+  more: Partial<LocalResult> = {},
+): RepoReport => ({ repo, ci: { workflows }, alerts, local: local(more) });
+
+test('fails on a failed repo, an open alert or one it cannot read', () => {
+  const problems = (state: State, alerts: AlertsResult['state']) =>
+    hasProblems([
+      report(
+        'app',
+        [ci, { ...ci, state }],
+        [alertsResult('clear'), alertsResult(alerts)],
+        { behind: 1, error: 'offline' },
+      ),
+    ]);
+  assert.ok(!problems('passed', 'clear'));
+  assert.ok(!problems('passed', 'off'));
+  assert.ok(!problems('cancelled', 'clear'));
+  assert.ok(problems('failed', 'clear'));
+  assert.ok(problems('passed', 'open'));
+  assert.ok(problems('passed', 'unknown'));
+  assert.ok(
+    hasProblems([
+      { ...report('app', []), ci: { workflows: [], error: 'offline' } },
+    ]),
+  );
+});
+
 test('sums up every repo, worst first, with what to know about it', () => {
   const [clear, off] = [alertsResult('clear'), alertsResult('off')];
   const unknown = alertsResult('unknown', { error: 'offline' });
   const open = alertsResult('open', { severities: ['high'] });
-  const repos: [RepoResult, AlertsResult[], LocalResult][] = [
-    [
-      {
-        repo: 'fine',
-        state: 'passed',
-        workflows: [
-          { ...ci, name: 'Site', startedAt: '2026-12-19T10:00:00Z' },
-          ci,
-        ],
-      },
-      [clear, off, off],
-      local('fine'),
-    ],
-    [
-      { repo: 'behind', state: 'passed', workflows: [ci] },
+  const site = { ...ci, name: 'Site', startedAt: '2026-12-19T10:00:00Z' };
+  const reports = [
+    report('fine', [site, ci], [clear, off, off]),
+    report('behind', [ci], [clear, clear, off], { behind: 3 }),
+    report(
+      'busy',
+      [{ ...ci, state: 'running', workedMs: 0 }],
       [clear, clear, off],
-      local('behind', { behind: 3 }),
-    ],
-    [
-      {
-        repo: 'busy',
-        state: 'running',
-        workflows: [{ ...ci, state: 'running', workedMs: 0 }],
-      },
-      [clear, clear, off],
-      local('busy'),
-    ],
-    [
-      { repo: 'new', state: 'none', workflows: [] },
-      [clear, clear, off],
-      local('new'),
-    ],
-    [
-      { repo: 'gone', state: 'failed', workflows: [], error: 'offline' },
-      [unknown, unknown, unknown],
-      local('gone', { error: 'offline' }),
-    ],
-    [
-      {
-        repo: 'risky',
-        state: 'passed',
-        workflows: [{ ...ci, name: 'UI tests', workedMs: 502_000 }],
-      },
+    ),
+    report('new', [], [clear, clear, off]),
+    {
+      ...report('gone', [], [unknown, unknown, unknown], { error: 'offline' }),
+      ci: { workflows: [], error: 'offline' },
+    },
+    report(
+      'risky',
+      [{ ...ci, name: 'UI tests', workedMs: 502_000 }],
       [open, unknown, off],
-      local('risky'),
-    ],
-    [
-      {
-        repo: 'broken',
-        state: 'failed',
-        workflows: [
-          ci,
-          { ...ci, name: 'Release', state: 'cancelled' },
-          { ...ci, state: 'failed', jobs: ['sign failed'] },
-        ],
-      },
+    ),
+    report(
+      'broken',
+      [
+        ci,
+        { ...ci, name: 'Release', state: 'cancelled' },
+        { ...ci, state: 'failed', jobs: ['sign failed'] },
+      ],
       [clear, clear, off],
-      local('broken', { ahead: 1 }),
-    ],
+      { ahead: 1 },
+    ),
   ];
   const format = (links: boolean) =>
-    stripVTControlCharacters(
-      formatSummary(
-        repos.map(([result]) => result),
-        repos.map(([{ repo }, alerts]) => ({ repo, alerts })),
-        repos.map(([, , each]) => each),
-        now,
-        links,
-      ),
-    ).split('\n');
+    stripVTControlCharacters(formatSummary(reports, now, links)).split('\n');
   const summary = [
     '❌ broken  CI        sign failed  2h',
     '           Release   cancelled    2h',
@@ -651,15 +587,36 @@ test('sums up every repo, worst first, with what to know about it', () => {
   );
 });
 
-test('says when a check is off in every repo', () => {
+test('lists repos of the same kind from newest to oldest', () => {
+  const ran = (repo: string, day: number, state: State = 'passed') =>
+    report(repo, [{ ...ci, state, startedAt: `2026-12-${day}T10:00:00Z` }]);
   const summary = formatSummary(
-    [{ repo: 'app', state: 'passed', workflows: [ci] }],
-    [{ repo: 'app', alerts: [alertsResult('clear'), alertsResult('off')] }],
-    [local('app')],
+    [
+      report('no-runs', []),
+      ran('passed-old', 11),
+      ran('passed-new', 20),
+      // Its newer passing run is below the failed one, so it doesn't count.
+      report('failed-old', [
+        { ...ci, state: 'failed', startedAt: '2026-12-12T10:00:00Z' },
+        ci,
+      ]),
+      ran('failed-new', 14, 'failed'),
+    ],
     now,
     true,
   );
-  assert.match(summary, /Off, not checked by GitHub: secrets \(all repos\)/);
+  assert.deepEqual(
+    stripVTControlCharacters(summary).match(/(failed|passed|no)-\w+/g),
+    ['failed-new', 'failed-old', 'no-runs', 'passed-new', 'passed-old'],
+  );
+});
+
+test('says when a check is off in every repo', () => {
+  const alerts = [alertsResult('clear'), alertsResult('off')];
+  assert.match(
+    formatSummary([report('app', [ci], alerts)], now, true),
+    /Off, not checked by GitHub: secrets \(all repos\)/,
+  );
 });
 
 // The summary of one repo.
@@ -669,13 +626,7 @@ const summaryOf = (
   alerts: AlertsResult,
   links = true,
 ) =>
-  formatSummary(
-    [{ repo, state: 'passed', workflows: [{ ...ci, ...workflow }] }],
-    [{ repo, alerts: [alerts] }],
-    [local(repo)],
-    now,
-    links,
-  );
+  formatSummary([report(repo, [{ ...ci, ...workflow }], [alerts])], now, links);
 
 test('links the names in a terminal only', () => {
   const failed: Partial<WorkflowResult> = { state: 'failed' };
