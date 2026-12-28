@@ -12,13 +12,14 @@ that do the job, as if designed for today's requirements. Only report; never
 change code.
 
 1. Pick the scope: the area the user named, or else the whole repository. When
-   that's too large, start with the highest-impact areas and say what you left
-   out.
+   that's too large, start with the files that change most in git history and
+   say what you left out.
 2. Learn the project before judging it: `AGENTS.md`,
    `.github/copilot-instructions.md`, `.github/instructions/*`, entry points,
    and conventions. They win over the [defaults](#defaults), but
    over-organization is a finding even when it's the convention.
-3. Look for the [issues](#issues) and verify each one against the code.
+3. Look for the [issues](#issues) and verify each one against the code. Report
+   only those with a concrete case of what they break or make harder.
 
 ## Issues
 
