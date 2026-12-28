@@ -12,9 +12,8 @@
 
 - Treat the prompt as transcribed text from a speech-to-text app, so some terms may be inaccurate or misleading. If it's confusing, ask the user for clarification.
 - Answer in the language of the user's current prompt unless instructed otherwise.
-- Be concise. Do not expand explanations more than necessary.
-- Use plain, natural language when replying and writting. Avoid complex or hard-to-follow wording. Aim for an “explain it like I’m 5” approach while keeping it professional.
-- Prefer straight apostrophes (') over typographic apostrophes (’) in contractions and possessives (e.g. I'm, we're, user's).
+- Be concise and use plain, simple language in replies and anything else you write, as if explaining to someone new to the topic.
+- Use straight apostrophes ('), not typographic ones (’).
 - End every reply with one status line: 🟢 nothing pending; 🟡 still in progress; 🔴 waiting on the user, naming the action needed. Use 🟢 only when all changes have landed, nothing is running and no question is open.
 - When the user is on another device and needs to see a file, page or local web app from this Mac, share it with `tailnet-share` (run `tailnet-share --help` first).
 
