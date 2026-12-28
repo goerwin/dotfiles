@@ -24,7 +24,10 @@ sync_files() {
     done
   done
 
-  rsync -a "$source/" "$destination/" || return 1
+  # Lists the files and leaves out their folders, because rsync would also copy
+  # folder permissions and open up private ones, such as the home folder.
+  print -rl -- "${files[@]}" \
+    | rsync -a --no-implied-dirs --files-from=- "$source/" "$destination/" || return 1
   for entry in "$source"/*(DN); do
     print -r -- "  ✅ $destination/${entry:t}"
   done

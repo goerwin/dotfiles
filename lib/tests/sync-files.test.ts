@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -90,4 +92,16 @@ test('keeps a merged config the repo no longer has', options, (t) => {
   const output = install({ '.zshrc': 'x' });
   assert.equal(readFileSync(config, 'utf8'), 'theme = "dark"\nlogin = "app"');
   assert.match(output, /Kept .*\.codex\/config\.toml/);
+});
+
+test('leaves the permissions of existing folders alone', options, (t) => {
+  const { home, install } = setup(t);
+  const mode = (path: string) => statSync(join(home, path)).mode & 0o777;
+  mkdirSync(join(home, '.codex'));
+  chmodSync(join(home, '.codex'), 0o700);
+  chmodSync(home, 0o750);
+  install({ '.zshrc': 'x', '.codex/config.toml': 'x', '.new/app/a.txt': 'a' });
+  assert.equal(mode('.'), 0o750);
+  assert.equal(mode('.codex'), 0o700);
+  assert.equal(readFileSync(join(home, '.new/app/a.txt'), 'utf8'), 'a');
 });

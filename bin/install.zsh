@@ -135,8 +135,8 @@ node generators/herdr-app/main-custom.ts "$homeDir/.config/herdr-app" \
 fill_placeholders build/home
 merge_staged home build/home "$homeDir" home
 
-# rsync copies folder permissions too, and this folder holds T3 Code's chats.
-chmod 700 build/home/.t3/userdata
+# Holds T3 Code's chats, so it's private from the start on a new Mac.
+[[ -d "$homeDir/.t3/userdata" ]] || mkdir -p -m 700 "$homeDir/.t3/userdata"
 # T3 Code reads this file only when it starts and later rewrites it from
 # memory, so a change made while it's open would be lost. The installed file
 # and the old baseline stay until an install with T3 Code closed.
