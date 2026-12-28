@@ -6,8 +6,8 @@
 // branch or a version tag, with how long its jobs worked and the failed jobs of
 // broken ones. Then shows each repo's open security alerts on GitHub. In a
 // terminal, names and alerts are links.
-// Uses gh and its login. Exits with 1 when a workflow failed or a repo
-// couldn't be read. Security alerts don't change the exit code.
+// Uses gh and its login. Exits with 1 when a workflow failed, a security alert
+// is open, or something couldn't be read.
 
 import { execFile } from 'node:child_process';
 import { basename } from 'node:path';
@@ -579,6 +579,19 @@ export function formatSecurity(
   return [indent + styleText('dim', header), ...rows].join('\n');
 }
 
+// Whether something needs attention. Alerts that are turned off don't count.
+export function hasProblems(
+  results: RepoResult[],
+  security: SecurityResult[],
+): boolean {
+  return (
+    results.some(({ state }) => state === 'failed') ||
+    security.some(({ alerts }) =>
+      alerts.some(({ state }) => state === 'open' || state === 'unknown'),
+    )
+  );
+}
+
 async function main(): Promise<void> {
   console.log('◆ Repo CI Status Verifier\n');
 
@@ -594,7 +607,7 @@ async function main(): Promise<void> {
   console.log(formatResults(results, Date.now(), isTerminal));
   console.log('\n◆ Open security alerts (off: GitHub is not checking)\n');
   console.log(formatSecurity(security, isTerminal));
-  if (results.some(({ state }) => state === 'failed')) process.exitCode = 1;
+  if (hasProblems(results, security)) process.exitCode = 1;
 }
 
 if (import.meta.main) await main();

@@ -12,6 +12,7 @@ import {
   formatResults,
   formatSecurity,
   ghError,
+  hasProblems,
   type Job,
   type RepoResult,
   type Run,
@@ -543,4 +544,17 @@ test('says when there may be more alerts than it read', () => {
     formatSecurity([{ repo: 'app', alerts }], true),
     /100\+ \(100 high\)/,
   );
+});
+
+test('fails on a failed repo, an open alert or one it cannot read', () => {
+  const problems = (state: State, alerts: AlertsResult['state']) =>
+    hasProblems(
+      [{ repo: 'app', state, workflows: [] }],
+      [{ repo: 'app', alerts: [alertsResult('clear'), alertsResult(alerts)] }],
+    );
+  assert.ok(!problems('passed', 'clear'));
+  assert.ok(!problems('passed', 'off'));
+  assert.ok(problems('failed', 'clear'));
+  assert.ok(problems('passed', 'open'));
+  assert.ok(problems('passed', 'unknown'));
 });
