@@ -1,16 +1,11 @@
-tap "cameroncooke/axe"
 tap "hammerspoon/tap"
 tap "hk-vk/tap"
 # Native desktop automation CLI for AI agents
 brew "agent-desktop"
 # Improved shell history for zsh, bash, fish and nushell
 brew "atuin"
-# Official Amazon AWS command-line interface
-brew "awscli"
 # Incredibly fast JavaScript runtime, bundler, test runner, and package manager
 brew "bun"
-# Cross-platform make
-brew "cmake"
 # Console Matrix
 brew "cmatrix"
 # Simple, fast and user-friendly alternative to find
@@ -21,18 +16,12 @@ brew "fnm"
 brew "fzf"
 # GitHub command-line tool
 brew "gh"
-# Agent multiplexer that lives in your terminal
-brew "herdr"
 # Lightweight and flexible command-line JSON processor
 brew "jq"
-# LLM inference in C/C++
-brew "llama.cpp"
-# Run LLMs with MLX
-brew "mlx-lm"
-# AI coding agent, built for the terminal
-brew "opencode"
 # Fast, disk space efficient package manager
 brew "pnpm"
+# Search tool like grep and The Silver Searcher
+brew "ripgrep"
 # Autoformat shell script source code
 brew "shfmt"
 # Cross-shell prompt for astronauts
@@ -47,16 +36,12 @@ brew "tailscale"
 brew "uv"
 # CLI for Git worktree management, designed for parallel AI agent workflows
 brew "worktrunk"
-# JavaScript package manager
-brew "yarn"
 # Fish-like fast/unobtrusive autosuggestions for zsh
 brew "zsh-autosuggestions"
 # Additional completion definitions for zsh
 brew "zsh-completions"
 # Fish shell like syntax highlighting for zsh
 brew "zsh-syntax-highlighting"
-# CLI tool for interacting with iOS Simulators via accessibility and HID APIs
-brew "cameroncooke/axe/axe", trusted: true
 # Terminal interface for Antigravity agents
 cask "antigravity-cli"
 # Shows Dock badge counts in the menu bar
@@ -75,6 +60,8 @@ cask "grandperspective"
 cask "grok-build-app"
 # Desktop automation, scripted in JavaScript
 cask "hammerspoon/tap/hammerspoon2", trusted: true
+# Desktop app for terminals and coding agents
+cask "herdr-app"
 # Tool to control external monitor brightness & volume
 cask "monitorcontrol"
 # Minimal GUI for AI code agents
