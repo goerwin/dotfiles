@@ -16,6 +16,8 @@ brew "fzf"
 brew "gh"
 # Lightweight and flexible command-line JSON processor
 brew "jq"
+# High performance static file server
+brew "miniserve"
 # Fast, disk space efficient package manager
 brew "pnpm"
 # Search tool like grep and The Silver Searcher
