@@ -63,6 +63,7 @@ alias npmusd="npm uninstall --save-dev"
 alias gb="grok-build"
 alias sourcezsh="source ~/.zshrc"
 alias cc="claude"
+alias matrix="cmatrix"
 alias cd.="cd ."
 alias cdb="cd -" # go back to previous directory
 
