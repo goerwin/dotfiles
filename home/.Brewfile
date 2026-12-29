@@ -40,6 +40,8 @@ brew "zsh-autosuggestions"
 brew "zsh-completions"
 # Fish shell like syntax highlighting for zsh
 brew "zsh-syntax-highlighting"
+# Application launcher and productivity software
+cask "alfred"
 # Terminal interface for Antigravity agents
 cask "antigravity-cli"
 # Shows Dock badge counts in the menu bar
