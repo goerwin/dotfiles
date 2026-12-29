@@ -64,3 +64,5 @@ cask "herdr-app"
 cask "monitorcontrol"
 # Minimal GUI for AI code agents
 cask "t3-code"
+# Open-source code editor
+cask "visual-studio-code"
