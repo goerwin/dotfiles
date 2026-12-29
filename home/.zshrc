@@ -24,32 +24,6 @@ function isCommand() {
   command -v "$1" &>/dev/null
 }
 
-# Commit without running the pre-commit and commit-msg hooks.
-function gitCommitNoVerify() {
-  git commit -m "$*" --no-verify
-}
-
-# Update a local branch from origin without switching branches.
-function gitUpdateBranch() {
-  if [ -z "$1" ]; then
-    echo "❌ Error: Please specify a branch name (e.g., git update main)"
-    return 1
-  fi
-
-  if ! git diff-index --quiet HEAD --; then
-    echo "⚠️  Warning: You have uncommitted changes. Please stash or commit them first."
-    return 1
-  fi
-
-  echo "🔄 Updating '$1' from remote origin..."
-  if git fetch origin "$1":"$1"; then
-    echo "✅ Success: Local branch '$1' is now up to date with origin/$1!"
-  else
-    echo "❌ Error: Update failed (see git error above)."
-    return 1
-  fi
-}
-
 # Clear the screen and scrollback at a zsh prompt, preserving the current command.
 function clearScreenAndScrollback() {
   # Flush the redraw before clearing scrollback to avoid saving blank lines.
@@ -62,26 +36,17 @@ function clearScreenAndScrollback() {
 
 # Git
 alias g="git"
-alias gc="git commit"
 alias gcm="git commit -m"
-alias gcmnv="gitCommitNoVerify"
 alias gcamend="git commit --amend -C HEAD"
 alias gs="git status"
 alias ga="git add"
 alias ga.="git add ."
 alias gp="git push"
 alias gpf="git push --force"
-alias gpl="git pull"
-alias gplr="git pull --rebase"
 alias gch="git checkout"
 alias gch.="git checkout ."
-alias gd="git diff"
 alias gd.="git diff ."
-alias gds="git diff --staged"
-alias gdsummary="git diff --compact-summary"
-alias gupdate="gitUpdateBranch"
 alias gclean="git clean"
-alias gcleanf="git clean . -f"
 alias gopen='gh browse'
 alias gop=gopen
 alias gopenpr='gh pr view "${$(git rev-parse --abbrev-ref "@{u}" 2>/dev/null)#*/}" --web'
@@ -90,24 +55,14 @@ alias gopr=gopenpr
 # NPM
 alias npmr="npm run"
 alias npmrd="npm run dev"
-alias npmrs="npm run start"
 alias npmrt="npm run test"
 alias npmrb="npm run build"
-alias npmi="npm install"
-alias npmis="npm install --save"
-alias npmisd="npm install --save-dev"
-alias npmu="npm uninstall"
-alias npmus="npm uninstall --save"
 alias npmusd="npm uninstall --save-dev"
-alias npmig="npm install -g"
-alias npmug="npm uninstall -g"
 
 # Others
 alias gb="grok-build"
 alias sourcezsh="source ~/.zshrc"
-alias rmrf="rm -rf"
 alias cc="claude"
-alias matrix="cmatrix"
 alias cd.="cd ."
 alias cdb="cd -" # go back to previous directory
 
