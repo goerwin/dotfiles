@@ -1,7 +1,5 @@
 tap "hammerspoon/tap"
 tap "hk-vk/tap"
-# Native desktop automation CLI for AI agents
-brew "agent-desktop"
 # Improved shell history for zsh, bash, fish and nushell
 brew "atuin"
 # Incredibly fast JavaScript runtime, bundler, test runner, and package manager
