@@ -46,14 +46,20 @@ cask "alfred"
 cask "antigravity-cli"
 # Shows Dock badge counts in the menu bar
 cask "hk-vk/tap/badgebar", trusted: true
+# Web browser focusing on privacy
+cask "brave-browser"
 # Terminal-based AI coding assistant
 cask "claude-code@latest"
 # OpenAI's coding agent that runs in your terminal
 cask "codex"
 # Command-line agent for Cursor
 cask "cursor-cli"
+# Web browser
+cask "firefox"
 # Terminal emulator that uses platform-native UI and GPU acceleration
 cask "ghostty"
+# Web browser
+cask "google-chrome"
 # Graphically shows disk usage within a file system
 cask "grandperspective"
 # Write, edit, and chat about your code with AI
