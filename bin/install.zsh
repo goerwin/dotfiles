@@ -33,11 +33,18 @@ manifestDir="$homeDir/.local/state/dotfiles"
 baselineDir="$manifestDir/baselines"
 nodePath="$homeDir/.local/share/fnm/aliases/default/bin/node"
 
+# A new Mac. fnm manages Node: Homebrew installs fnm, never Node itself.
 if [[ ! -x "$nodePath" ]]; then
-  print -ru2 -- "fnm's default Node isn't at $nodePath."
-  print -ru2 -- "Install fnm and Node, then run: fnm default <version>"
-  exit 1
+  echo "\n🍺 Installing Brewfile packages"
+  # One app that fails to install shouldn't stop the setup.
+  brew bundle install --file=home/.Brewfile --no-upgrade \
+    || print -r -- "  ⚠️  Some packages failed. Run make install-brew later to retry them"
+  echo "\n🟢 Installing Node"
+  fnm install
+  fnm default "$(<.nvmrc)"
 fi
+# The shell that runs this may have started before fnm was set up.
+path+=("${nodePath:h}")
 
 # Files of home/ and editors/ merged into the installed copy instead of
 # replacing it. Values changed on this machine since the last install are kept;

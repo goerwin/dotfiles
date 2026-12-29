@@ -71,7 +71,7 @@ alias cdb="cd -" # go back to previous directory
 
 isCommand starship && eval "$(starship init zsh)"
 isCommand fnm && eval "$(fnm env --use-on-cd --shell zsh)"
-eval "$(atuin init zsh)"
+isCommand atuin && eval "$(atuin init zsh)"
 
 # zsh-z
 [[ -r "$HOME/.zsh/zsh-z/zsh-z.plugin.zsh" ]] && source "$HOME/.zsh/zsh-z/zsh-z.plugin.zsh"
