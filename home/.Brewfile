@@ -28,8 +28,6 @@ brew "starship"
 brew "swiftformat"
 # Tool to enforce Swift style and conventions
 brew "swiftlint"
-# Easiest, most secure way to use WireGuard and 2FA
-brew "tailscale"
 # Extremely fast Python package installer and resolver, written in Rust
 brew "uv"
 # CLI for Git worktree management, designed for parallel AI agent workflows
@@ -74,5 +72,7 @@ cask "karabiner-elements"
 cask "monitorcontrol"
 # Minimal GUI for AI code agents
 cask "t3-code"
+# Mesh VPN based on WireGuard
+cask "tailscale-app"
 # Open-source code editor
 cask "visual-studio-code"
