@@ -7,8 +7,9 @@
 // alerts on GitHub, and a copy in ~/Projects that's out of sync. Below, slow
 // workflows and what GitHub isn't checking. In a terminal, names and alerts are
 // links, and a key pulls the repos that are only behind.
-// Uses gh and its login. Exits with 1 when a workflow failed, a security alert
-// is open, or GitHub couldn't be read. Local copies don't count.
+// Uses OWNER's login in gh, even when another account is the active one. Exits
+// with 1 when a workflow failed, a security alert is open, or GitHub couldn't be
+// read. Local copies don't count.
 
 import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -153,10 +154,18 @@ export type Api = (path: string) => Promise<unknown>;
 
 const execute = promisify(execFile);
 
+// Makes git ask gh for the GitHub login, so that it also uses GH_TOKEN. The
+// empty helper drops the ones in git's config, which may have another account.
+const GIT_LOGIN = ['', '!gh auth git-credential'].flatMap((helper) => [
+  '-c',
+  `credential.https://github.com.helper=${helper}`,
+]);
+
 // Runs gh or git and returns what it prints.
 async function run(tool: 'gh' | 'git', ...args: string[]): Promise<string> {
   try {
-    const { stdout } = await execute(tool, args, {
+    const login = tool === 'git' ? GIT_LOGIN : [];
+    const { stdout } = await execute(tool, [...login, ...args], {
       timeout: REQUEST_TIMEOUT_MS,
       maxBuffer: 64 * 1024 * 1024,
       env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
@@ -168,6 +177,17 @@ async function run(tool: 'gh' | 'git', ...args: string[]): Promise<string> {
 }
 
 const ghApi: Api = async (path) => JSON.parse(await run('gh', 'api', path));
+
+// OWNER's token, whichever account is active. Has no timeout: stopping gh while
+// it renews a token can lose the login.
+async function ownerToken(): Promise<string> {
+  try {
+    const args = ['auth', 'token', '--user', OWNER];
+    return (await execute('gh', args)).stdout.trim();
+  } catch (error) {
+    throw new Error(commandError('gh', error));
+  }
+}
 
 // A failed gh or git call in one line.
 export function commandError(tool: string, error: unknown): string {
@@ -745,6 +765,18 @@ async function offerPull(reports: RepoReport[]): Promise<void> {
 
 async function main(): Promise<void> {
   console.log('◆ Repo CI Status Verifier\n');
+
+  try {
+    // Only this script and the commands it runs see it. gh prefers it to
+    // GITHUB_TOKEN and to the active account.
+    process.env.GH_TOKEN = await ownerToken();
+  } catch (error) {
+    console.error(
+      `❌ Couldn't get ${OWNER}'s login from gh: ${errorText(error)}\nTo sign in, run: gh auth login`,
+    );
+    process.exitCode = 1;
+    return;
+  }
 
   const isTerminal = process.stdout.isTTY;
   if (isTerminal) process.stdout.write(`Checking ${REPOS.length} repos…`);

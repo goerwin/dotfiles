@@ -1,9 +1,15 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { test } from 'node:test';
+import { type TestContext, test } from 'node:test';
 import { stripVTControlCharacters } from 'node:util';
 import {
   type AlertsResult,
@@ -662,4 +668,66 @@ test('counts open alerts by severity, and says when there may be more', () => {
     /1 critical, 2 low, 1 open/,
   );
   assert.match(summary(Array(100).fill('high')), /100\+ \(100 high\)/);
+});
+
+// Runs the whole script in an empty home where the work account is the active
+// one, in gh, in git and in the environment. Its gh and its remote fail with
+// the token they were given.
+function runAsWork(t: TestContext, goerwinSignedIn: boolean) {
+  const home = mkdtempSync(join(tmpdir(), 'ci-status-'));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  const bin = join(home, 'bin');
+  const repo = join(home, 'Projects', 'dotfiles');
+  mkdirSync(bin);
+  const command = (name: string, script: string) =>
+    writeFileSync(join(bin, name), `#!/bin/sh\n${script}\n`, { mode: 0o755 });
+  command(
+    'gh',
+    `case "$*" in
+      "auth token --user goerwin") ${goerwinSignedIn ? 'echo goerwin-token' : 'echo "no oauth token found" >&2; exit 1'} ;;
+      "auth git-credential get") echo username=x; echo "password=$GH_TOKEN" ;;
+      "api repos/goerwin/dotfiles") echo '{"default_branch":"main"}' ;;
+      *) echo "gh: api got $GH_TOKEN" >&2; exit 1 ;;
+    esac`,
+  );
+  // Git runs this for a remote that starts with "fake::".
+  command(
+    'git-remote-fake',
+    `printf 'protocol=https\\nhost=github.com\\n\\n' | git credential fill |
+      sed -n 's/^password=/fatal: fetch got /p' >&2
+    exit 1`,
+  );
+  writeFileSync(
+    join(home, '.gitconfig'),
+    '[credential]\n\thelper =\n\thelper = "!echo username=work; echo password=work-token; :"\n',
+  );
+  execFileSync('git', ['init', '--quiet', repo]);
+  execFileSync('git', ['-C', repo, 'remote', 'add', 'origin', 'fake::x']);
+  return spawnSync(
+    process.execPath,
+    [join(import.meta.dirname, '..', 'verify-repo-ci-status.ts')],
+    {
+      encoding: 'utf8',
+      env: {
+        HOME: home,
+        PATH: `${bin}:${process.env.PATH}`,
+        GH_TOKEN: 'work-token',
+        GITHUB_TOKEN: 'work-token',
+      },
+    },
+  );
+}
+
+test("uses goerwin's login when another account is the active one", (t) => {
+  const { stdout } = runAsWork(t, true);
+  assert.match(stdout, /api got goerwin-token/);
+  assert.match(stdout, /fetch got goerwin-token/);
+  assert.doesNotMatch(stdout, /work-token/);
+});
+
+test("stops with what to do when goerwin isn't signed in", (t) => {
+  const { status, stdout, stderr } = runAsWork(t, false);
+  assert.equal(status, 1);
+  assert.match(stderr, /goerwin.*no oauth token found\n.*gh auth login/);
+  assert.doesNotMatch(stdout, /couldn't check/);
 });
