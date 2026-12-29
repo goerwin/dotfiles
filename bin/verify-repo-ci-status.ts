@@ -137,6 +137,8 @@ export type LocalResult = {
   // Whether GitHub has the branch.
   pushed: boolean;
   uncommitted: number;
+  // Whether this Mac has no copy, which is fine.
+  missing?: boolean;
   // Why it couldn't be compared.
   error?: string;
 };
@@ -415,8 +417,7 @@ export async function checkLocal(
     pushed: false,
     uncommitted: 0,
   };
-  if (!existsSync(join(folder, '.git')))
-    return { ...result, error: 'no copy on this Mac' };
+  if (!existsSync(join(folder, '.git'))) return { ...result, missing: true };
   try {
     const [{ default_branch: defaultBranch }, branch, status] =
       (await Promise.all([
@@ -603,7 +604,7 @@ function alertRows(alerts: AlertsResult[]): Row[] {
 
 function localRows(local: LocalResult): Row[] {
   if (local.error) return [unknownRow('local', local.error)];
-  const text = localText(local);
+  const text = local.missing ? '' : localText(local);
   return text ? [{ icon: '🔄', name: 'local', text, color: 'blue' }] : [];
 }
 
@@ -642,7 +643,19 @@ export function formatSummary(
       const passed = workflows.filter(({ state }) => state === 'passed');
       const failed = ciFailed(ci);
       const startedAt = workflows[0]?.startedAt ?? '';
-      return { repo, ci, runs, passed, others, rows, icon, failed, startedAt };
+      const note = local.missing ? ` ${dim('(no local copy found)')}` : '';
+      return {
+        repo,
+        ci,
+        runs,
+        passed,
+        others,
+        rows,
+        icon,
+        failed,
+        startedAt,
+        note,
+      };
     })
     .sort(
       (a, b) =>
@@ -678,13 +691,16 @@ export function formatSummary(
   const byIcon = repos.toSorted(
     (a, b) => SUMMARY_ICONS.indexOf(a.icon) - SUMMARY_ICONS.indexOf(b.icon),
   );
-  const lines = byIcon.map(({ repo, runs, passed, others, icon }) => {
+  const lines = byIcon.map(({ repo, runs, passed, others, icon, note }) => {
     const name = linked(repo, `https://github.com/${fullName(repo)}`);
     const cells = [
       ...runs.map(formatRow),
       ...(passed.length ? [formatPassed(passed)] : []),
       ...others.map(formatRow),
-    ].join(`\n${indent}`);
+    ]
+      .join(`\n${indent}`)
+      // At the end of the first line.
+      .replace(/$/m, note);
     return `${icon} ${name}${' '.repeat(repoWidth - repo.length)}  ${cells}`;
   });
 

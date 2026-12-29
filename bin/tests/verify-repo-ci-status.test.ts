@@ -470,8 +470,27 @@ test(
     const broken = await checkLocal(appApi, 'app', projects);
     assert.match(broken.error ?? '', /gone/);
     assert.ok(!canPull(broken));
+  }),
+);
+
+test(
+  'passes a repo without a local copy, and says so',
+  withCopies(async ({ projects }) => {
     const missing = await checkLocal(appApi, 'missing', projects);
-    assert.equal(missing.error, 'no copy on this Mac');
+    assert.ok(!canPull(missing));
+    const summary = formatSummary(
+      [
+        report('fine', [ci], [], missing),
+        report('broken', [ci, { ...ci, state: 'failed' }], [], missing),
+      ],
+      now,
+      true,
+    );
+    assert.deepEqual(stripVTControlCharacters(summary).split('\n'), [
+      '❌ broken  CI  failed  2h (no local copy found)',
+      '           CI 2h',
+      '✅ fine    CI 2h (no local copy found)',
+    ]);
   }),
 );
 
