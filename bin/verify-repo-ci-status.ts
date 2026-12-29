@@ -27,6 +27,10 @@ const REPOS = [
   'mic-muter',
   'chatter',
   'key-remapper',
+  'ios-photos-backup',
+  'homebrew-tap',
+  'ce-tab-actions',
+  'ce-video-actions',
   'directory-validator',
   'goerwin.github.io',
 ];
