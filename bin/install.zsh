@@ -168,11 +168,8 @@ if command -v hs2 &>/dev/null && pgrep -xq 'Hammerspoon 2'; then
 fi
 
 if command -v herdr-app &>/dev/null; then
-  if herdr-app do layout.switch --name main-custom &>/dev/null; then
-    print -r -- "  ✅ Herdr App layout: main-custom"
-  else
-    print -r -- "  ⚠️  Herdr App isn't open. Open it, then run: herdr-app do layout.switch --name main-custom"
-  fi
+  zsh bin/lib/switch-herdr-layout.zsh "$homeDir/.config/herdr-app" \
+    || print -r -- "  ⚠️  Couldn't set Herdr App's layout"
 fi
 
 echo "\n🖥️  Syncing editor settings"

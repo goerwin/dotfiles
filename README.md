@@ -18,8 +18,8 @@ are installed too.
 
 On a new Mac, clone the repo to `~/Projects/dotfiles` and run `make install`. If
 fnm has no default Node, it first installs Homebrew, everything in the Brewfile,
-and the Node version in `.nvmrc` with fnm. Then open Herdr, Grok Build and
-VS Code once and run it again, since their settings need the apps' own folders.
+and the Node version in `.nvmrc` with fnm. Then open Grok Build and VS Code once
+and run it again, since their settings need the apps' own folders.
 
 `install-apps` skips an app when its clean repo is still on the commit it was
 last installed from, and the iOS app's profile isn't near expiry. Add

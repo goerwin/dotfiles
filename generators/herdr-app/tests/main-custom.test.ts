@@ -1,8 +1,15 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { delimiter, dirname, join } from 'node:path';
 import test from 'node:test';
 import vm from 'node:vm';
 
@@ -50,10 +57,11 @@ function herdrHome({
   return home;
 }
 
-function generate(home: string) {
+function generate(home: string, bin = '') {
   const output = mkdtempSync(join(tmpdir(), 'herdr-output-'));
-  const result = spawnSync('node', [generator, home, output], {
+  const result = spawnSync(process.execPath, [generator, home, output], {
     encoding: 'utf8',
+    env: { ...process.env, PATH: [bin, process.env.PATH].join(delimiter) },
   });
   return { ...result, output };
 }
@@ -137,4 +145,32 @@ test('fails instead of building an unguarded copy when Herdr changes', () => {
     assert.notEqual(status, 0);
     assert.match(stderr, /can't be built/);
   }
+});
+
+test("a Herdr that hasn't opened yet gets the layout from its source code", () => {
+  const bin = mkdtempSync(join(tmpdir(), 'herdr-bin-'));
+  const script = (name: string, text: string) =>
+    writeFileSync(join(bin, name), `#!/bin/sh\n${text}\n`, { mode: 0o755 });
+  mkdirSync(join(bin, 'herdr-app-1.2.3'));
+  renameSync(herdrHome(), join(bin, 'herdr-app-1.2.3/defaults'));
+  const archive = join(bin, 'source.tar.gz');
+  execFileSync('tar', ['-czf', archive, '-C', bin, 'herdr-app-1.2.3']);
+  script('herdr-app', 'echo "herdr-app 1.2.3"');
+  // Called as: curl -fsSL -o <file> <url>
+  script(
+    'curl',
+    `case "$4" in */herdr-app/archive/refs/tags/v1.2.3.tar.gz) cp "${archive}" "$3" ;; *) exit 22 ;; esac`,
+  );
+  const unopened = mkdtempSync(join(tmpdir(), 'herdr-unopened-'));
+
+  const { output, status, stderr } = generate(unopened, bin);
+  assert.equal(status, 0, stderr);
+  const layout = readFileSync(join(output, 'layouts/main-custom.json'), 'utf8');
+  assert.match(layout, /"mod": "sheet-tabs-guarded"/);
+  assert.ok(existsSync(join(output, 'mods/sheet-tabs-guarded/guard.js')));
+
+  script('curl', 'exit 6');
+  const offline = generate(unopened, bin);
+  assert.equal(offline.status, 0, 'the rest of the install goes on');
+  assert.match(offline.stderr, /Couldn't download/);
 });

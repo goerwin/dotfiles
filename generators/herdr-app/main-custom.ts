@@ -12,11 +12,13 @@ import {
   cpSync,
   existsSync,
   mkdirSync,
+  mkdtempSync,
   readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -100,6 +102,19 @@ function herdrVersion() {
   }
 }
 
+// Herdr writes its layouts and mods when it first opens. Until then, this gets
+// the same files from its source code.
+function downloadDefaults(version: string) {
+  const folder = mkdtempSync(join(tmpdir(), 'herdr-app-'));
+  process.on('exit', () => rmSync(folder, { recursive: true, force: true }));
+  const archive = join(folder, 'source.tar.gz');
+  const url = `https://github.com/herdrdev/herdr-app/archive/refs/tags/v${version}.tar.gz`;
+  const defaults = `herdr-app-${version}/defaults`;
+  execFileSync('curl', ['-fsSL', '-o', archive, url]);
+  execFileSync('tar', ['-xzf', archive, '-C', folder, defaults]);
+  return join(folder, defaults);
+}
+
 function findNode(node: LayoutNode, id: string): LayoutNode | null {
   if (node.id === id) return node;
   for (const child of node.children ?? []) {
@@ -151,11 +166,21 @@ if (!herdrHome || !outputDir) {
   console.error('Usage: main-custom.ts <herdr home> <output dir>');
   process.exit(1);
 }
+let source = herdrHome;
 if (!existsSync(join(herdrHome, 'layouts/main.json'))) {
-  console.warn(
-    "⚠️  Herdr App hasn't run yet, so main-custom was skipped. Open it once, then run make install again.",
-  );
-  process.exit(0);
+  const version = herdrVersion();
+  if (!version) {
+    console.warn("⚠️  Herdr App isn't installed, so main-custom was skipped.");
+    process.exit(0);
+  }
+  try {
+    source = downloadDefaults(version);
+  } catch {
+    console.warn(
+      "⚠️  Couldn't download Herdr App's layout, so main-custom was skipped. Run make install again.",
+    );
+    process.exit(0);
+  }
 }
-for (const mod of guardedMods) guardMod(herdrHome, outputDir, mod);
-guardLayout(herdrHome, outputDir);
+for (const mod of guardedMods) guardMod(source, outputDir, mod);
+guardLayout(source, outputDir);

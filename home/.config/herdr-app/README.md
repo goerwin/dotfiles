@@ -38,13 +38,9 @@ themselves. Both mods share `mods/scroll-page-up/main.js`.
 
 ## Install
 
-Open Herdr App once, then run `make install` from the dotfiles repo with it
-open. It copies this folder, builds `main-custom` and switches to it. If Herdr
-App was closed, run this afterwards:
-
-```sh
-herdr-app do layout.switch --name main-custom
-```
+Run `make install` from the dotfiles repo. It copies this folder, builds
+`main-custom` and switches to it. Herdr App can be open, closed or never opened
+yet: then the layout is built from the source code of the installed version.
 
 For a custom `$HERDR_APP_HOME`, copy this directory's contents there and build
 the layout with `node generators/herdr-app/main-custom.ts "$HERDR_APP_HOME" "$HERDR_APP_HOME"`.
