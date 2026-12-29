@@ -38,7 +38,7 @@ repoDir=${0:A:h:h}
 [[ -d "$repoDir/node_modules" ]] || pnpm --dir "$repoDir" install --frozen-lockfile --reporter=silent
 # Ours, built from this repo.
 for ext in "$repoDir"/extensions/*(N/:t); do
-  if vsix=$(node "$repoDir/lib/build-extension.ts" "$ext"); then
+  if vsix=$(node "$repoDir/bin/lib/build-extension.ts" "$ext"); then
     extensions+=("${vsix:A}")
   else
     print -ru2 -- "  ⚠️  Couldn't build $ext"

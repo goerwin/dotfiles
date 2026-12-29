@@ -7,7 +7,7 @@ set -euo pipefail
 
 scriptPath=${0:A}
 cd "${scriptPath:h:h}" || exit 1
-source lib/sync-files.zsh
+source bin/lib/sync-files.zsh
 
 # Pulls, then reruns the updated installer, which skips this.
 if [[ -z "${DOTFILES_PULLED:-}" ]]; then
@@ -41,7 +41,7 @@ fi
 
 # Files of home/ and editors/ merged into the installed copy instead of
 # replacing it. Values changed on this machine since the last install are kept;
-# the rest follow the repo (lib/merge-config.ts). The agent settings have to
+# the rest follow the repo (bin/lib/merge-config.ts). The agent settings have to
 # stay: the repo has only some of their keys, and the apps keep the rest
 # (login, model, caches) in the same file.
 mergedConfigs=(
@@ -103,7 +103,7 @@ merge_staged() {
     [[ -f "$stage/$file" ]] || continue
     mkdir -p "${baseline:h}"
     cp "$stage/$file" "$baseline"
-    node lib/merge-config.ts "$baseline" "$installed" "$baselineDir/$name/$file" "$stage/$file"
+    node bin/lib/merge-config.ts "$baseline" "$installed" "$baselineDir/$name/$file" "$stage/$file"
     if [[ -f "$installed" ]]; then chmod "$(stat -f %Lp "$installed")" "$stage/$file"; fi
   done
 }
@@ -199,7 +199,7 @@ editorExtensions=(
   sh zsh bash fish md mdx txt toml json jsonc json5 yaml yml ini conf env
   css scss sql graphql log
 )
-if swift lib/set-default-app.swift "$grokBuildID" "${editorExtensions[@]}"; then
+if swift bin/lib/set-default-app.swift "$grokBuildID" "${editorExtensions[@]}"; then
   print -r -- "  ✅ Grok Build opens code and text files"
 else
   print -r -- "  ⚠️  Grok Build couldn't be set for some file types"

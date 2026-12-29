@@ -1,7 +1,7 @@
 // Builds an editor extension of this repo (extensions/<name>) into a .vsix,
 // the file editors install, and prints its path.
 //
-// Usage: node lib/build-extension.ts <name>
+// Usage: node bin/lib/build-extension.ts <name>
 
 import { execFileSync } from 'node:child_process';
 import {
@@ -13,7 +13,7 @@ import {
 } from 'node:fs';
 import { join, relative } from 'node:path';
 
-const root = join(import.meta.dirname, '..');
+const root = join(import.meta.dirname, '../..');
 
 export async function buildExtension(name: string) {
   const source = join(root, 'extensions', name);

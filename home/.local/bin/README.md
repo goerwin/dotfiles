@@ -9,10 +9,10 @@ uses the individual team usage limit. GoCode uses the existing local
 `GOCODE_API_KEY` and `GOCODE_BASE_URL`. A provider without credentials exits
 with code 78.
 
-`ai-budget` is a small launcher for [`ai-budget.ts`](ai-budget.ts), which it
+`ai-budget` is a small launcher for [`ai-budget.ts`](../lib/ai-budget.ts), which it
 runs with fnm's default Node, since GUI apps don't have Node on their PATH.
 Credentials missing from the environment are read from an interactive zsh, for
-apps opened from the Dock. Its tests are in [`tests/`](tests) (`make test`).
+apps opened from the Dock. Its tests are in [`tests/`](../lib/tests) (`make test`).
 
 `ai-budget` alone is what the status lines use. It prints every provider at once
 from the cache in `~/.cache/ai-budget`, for example

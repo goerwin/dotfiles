@@ -1,2 +1,2 @@
 #!/bin/zsh -f
-exec "{{NODE}}" "${0:A:h}/ai-budget.ts" "$@"
+exec "{{NODE}}" "${0:A:h:h}/lib/ai-budget.ts" "$@"

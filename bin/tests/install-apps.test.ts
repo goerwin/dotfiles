@@ -275,11 +275,7 @@ fi
     writeFileSync(calls, '');
     execFileSync(
       'zsh',
-      [
-        join(import.meta.dirname, '../../lib/uninstall-ios.zsh'),
-        'udid',
-        bundleId,
-      ],
+      [join(import.meta.dirname, '../lib/uninstall-ios.zsh'), 'udid', bundleId],
       {
         env: {
           ...process.env,

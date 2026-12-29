@@ -24,7 +24,7 @@ share a place: `PHOTOS=1` (`--photos`) removes Financer and installs Photos
 Backup, and the next run without it does the opposite. Financer's data is online,
 so only what it hadn't synced yet is lost, and its last wallet and list choice.
 The new app takes the old one's position on the Home Screen
-(`lib/ios-icon-position.py`); blank gaps between icons may close. The Mac app of
+(`bin/lib/ios-icon-position.py`); blank gaps between icons may close. The Mac app of
 the one that's off the iPhone is only listed when it has an update.
 Apps install 3 at a time; set `INSTALL_APPS_JOBS=1` to install one by one.
 
@@ -39,7 +39,10 @@ Apps install 3 at a time; set `INSTALL_APPS_JOBS=1` to install one by one.
 | `agents/`     | `AGENTS.md` and skills (built, then copied)                    |
 | `launchd/`    | `~/Library/LaunchAgents`                                       |
 | `bin/`        | Executables, run by `make` or Alfred                           |
-| `lib/`        | Code loaded by `bin/` scripts and the app repos                |
+| `bin/lib/`    | Code only this repo's scripts use                              |
+| `lib/`        | Code my other projects use too; moving a file breaks them      |
+
+Code that installed tools share, like the status lines, is in `home/.local/lib/`.
 
 Install removes files it copied before that the repo no longer has, except
 merged configs (below), where apps keep their own settings.
@@ -47,7 +50,7 @@ merged configs (below), where apps keep their own settings.
 Files in `home/` and `editors/` replace the installed copy, unless they're in
 `mergedConfigs` (`bin/install.zsh`). Those are merged instead: values changed
 on the machine since the last install are kept
-([`lib/merge-config.ts`](lib/merge-config.ts)). That's how the Claude Code,
+([`bin/lib/merge-config.ts`](bin/lib/merge-config.ts)). That's how the Claude Code,
 Codex and Grok Build CLI settings are installed: the repo has only some of
 their keys, and the apps keep the rest (login, model, caches) in the same file.
 

@@ -25,7 +25,7 @@ import {
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { parseArgs, styleText } from 'node:util';
-import { duration, Runner, type Step } from '../lib/run-steps.ts';
+import { duration, Runner, type Step } from './lib/run-steps.ts';
 
 export type Platform = 'mac' | 'ios';
 
@@ -615,7 +615,7 @@ async function main(): Promise<void> {
     'lockf',
     '-k',
     join(process.env.TMPDIR || '/tmp', 'install-ios-device.lock'),
-    join(dotfiles, 'lib/ios-icon-position.py'),
+    join(dotfiles, 'bin/lib/ios-icon-position.py'),
     action,
     env.IOS_DEVICE_UDID ?? '',
     bundleId,
@@ -648,7 +648,7 @@ async function main(): Promise<void> {
         const removed = await removeReplaced(install, stateDir, (bundleId) =>
           spawn([
             'zsh',
-            join(dotfiles, 'lib/uninstall-ios.zsh'),
+            join(dotfiles, 'bin/lib/uninstall-ios.zsh'),
             env.IOS_DEVICE_UDID ?? '',
             bundleId,
           ]),

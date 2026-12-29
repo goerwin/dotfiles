@@ -22,7 +22,7 @@ nested=${DOTFILES_NESTED:-}
 
 echo "\n🧠 Installing agent skills"
 
-node lib/build-skills.ts
+node bin/lib/build-skills.ts
 mkdir -p "$skillsInstallHome/.agents/skills" "$skillsInstallHome/.claude/skills" "$skillsInstallHome/.codex/skills"
 for source in ./build/skills/*(/N); do
   [[ -f "$source/SKILL.md" ]] || continue

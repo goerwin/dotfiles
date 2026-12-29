@@ -3,7 +3,7 @@
 import { execFileSync } from 'node:child_process';
 import { homedir } from 'node:os';
 import { createInterface } from 'node:readline';
-import { cachedBudgets, type Entry } from '../.local/bin/ai-budget.ts';
+import { cachedBudgets, type Entry } from '../.local/lib/ai-budget.ts';
 import { uncommittedLine } from '../.local/lib/uncommitted.ts';
 import {
   budgetsLine,
