@@ -1,30 +1,33 @@
 #!/bin/zsh
 set -euo pipefail
 
-# macOS 27 can deny access to individual app containers. Keep trying the rest.
 failed=0
 save() {
   defaults "$@" || failed=1
 }
 
-# macOS packs items from the right in order of preferred position. Small
-# values put them ahead of ordinary icons regardless of screen or clock width.
-position() {
-  save write "$2" "NSStatusItem Preferred Position ${3:-Item-0}" -float "$1"
-}
-
-position 1 com.sindresorhus.Menu-Bar-Calendar
-position 2 com.apple.Spotlight
-position 3 com.apple.controlcenter Battery
-position 4 com.apple.controlcenter WiFi
-position 5 com.apple.controlcenter Sound
-position 6 com.goerwin.MicMuter
-position 7 io.tailscale.ipn.macsys
-position 8 io.github.hk-vk.badgebar BadgeBar.slot.0
-position 9 com.if.Amphetamine Amphetamine
-if [[ -d "${1:-/Applications}/GlobalProtect.app" ]]; then
-  position 10 com.paloaltonetworks.GlobalProtect.client
-fi
+# MenuBarAgent sorts icons from the right by the smallest position. It ignores
+# the older per-app "NSStatusItem Preferred Position" settings for icons it knows.
+items=(
+  module:BentoBox-0 # Control Center
+  status:com.sindresorhus.Menu-Bar-Calendar::Item-0
+  status:com.apple.campo::Item-0 # Siri AI, the magnifying glass
+  module:Battery
+  module:WiFi
+  module:Sound
+  status:com.goerwin.MicMuter::Item-0
+  status:io.tailscale.ipn.macsys::Item-0
+  status:io.github.hk-vk.badgebar::BadgeBar.slot.0
+  status:com.if.Amphetamine::Amphetamine
+  status:com.paloaltonetworks.GlobalProtect.client::Item-0
+)
+positions=()
+for i in {1..$#items}; do
+  positions+=("$items[i]" -float "$i")
+done
+# Merges into the list, so other icons keep their positions.
+save write "$HOME/Library/Group Containers/com.apple.MenuBar/Library/Preferences/com.apple.MenuBar" \
+  TrailingItemPreferredPositions -dict-add "${positions[@]}"
 
 save -currentHost write com.apple.Spotlight MenuItemHidden -bool false
 save write com.apple.Spotlight "NSStatusItem VisibleCC Item-0" -bool true
@@ -33,9 +36,9 @@ for item in Battery WiFi Sound; do
   save write com.apple.controlcenter "NSStatusItem VisibleCC $item" -bool true
 done
 
-# The visible order can differ even when the saved positions already match.
-if ! killall -u "$(id -un)" ControlCenter 2>/dev/null; then
-  print -r -- "  ⚠️  Couldn't refresh Control Center. Log out and back in to apply the saved settings."
+# Restart both to apply the settings. macOS reopens them.
+if ! killall -u "$(id -un)" ControlCenter MenuBarAgent 2>/dev/null; then
+  print -r -- "  ⚠️  Couldn't refresh the menu bar. Log out and back in to apply the saved settings."
 fi
 
 exit "$failed"

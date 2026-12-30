@@ -198,8 +198,8 @@ if zsh bin/lib/menu-bar.zsh; then
   print -r -- "  ✅ Menu bar order saved"
 else
   print -r -- "  ⚠️  Couldn't save some menu bar settings. Kept going with the rest."
-  print -r -- "      For blocked app data, check Privacy & Security → Files & Folders."
-  print -r -- "      Retry with zsh bin/lib/menu-bar.zsh or Command-drag the affected icons."
+  print -r -- "      Check your terminal's access in Privacy & Security → Files & Folders."
+  print -r -- "      Retry with zsh bin/lib/menu-bar.zsh or Command-drag the icons."
 fi
 
 # Grok Build opens these files. It kept Cursor's bundle ID. Dotfiles such as
