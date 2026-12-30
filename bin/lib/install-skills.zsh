@@ -1,24 +1,10 @@
 #!/bin/zsh
-# alfred-title: Install Skills
-# alfred-subtitle: Pull, then install agent skills and AGENTS.md
-# alfred-priority: 8
+# Installs the agent skills and AGENTS.md. install.zsh runs it as a section.
 
 set -euo pipefail
-scriptPath=${0:A}
-cd "${scriptPath:h:h}" || exit 1
-
-# Pulls, then reruns the updated installer, which skips this. So does a run from
-# install.zsh, which has already pulled.
-if [[ -z "${DOTFILES_PULLED:-}" ]]; then
-  print -r -- "◆ Skills Installer"
-  echo "\n⬇️  Pulling latest dotfiles"
-  git pull --ff-only
-  DOTFILES_PULLED=1 exec zsh "$scriptPath"
-fi
+cd "${0:A:h:h:h}" || exit 1
 
 skillsInstallHome="${GOERWIN_SKILLS_HOME:-$HOME}"
-# install.zsh runs this as one of its sections, under its own title.
-nested=${DOTFILES_NESTED:-}
 
 echo "\n🧠 Installing agent skills"
 
@@ -76,5 +62,3 @@ for agentInstructions in .claude/CLAUDE.md .codex/AGENTS.md; do
   install -m 644 build/AGENTS.md "$destination"
   print -r -- "  ✅ $destination"
 done
-
-[[ -n "$nested" ]] || echo "\n🎉 Done!"

@@ -184,7 +184,7 @@ for editor in Code Cursor; do
   save_baselines
 done
 
-DOTFILES_NESTED=1 GOERWIN_SKILLS_HOME="$homeDir" zsh bin/install-skills.zsh
+GOERWIN_SKILLS_HOME="$homeDir" zsh bin/lib/install-skills.zsh
 
 echo "\n⚙️  Applying macOS settings"
 # Restore spacing: defaults -currentHost delete -globalDomain NSStatusItemSpacing

@@ -50,4 +50,5 @@ install-brew:
 	@./bin/install-brew.zsh
 
 install-skills:
-	@zsh bin/install-skills.zsh
+	@git pull --ff-only
+	@zsh bin/lib/install-skills.zsh
