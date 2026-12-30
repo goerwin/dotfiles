@@ -198,7 +198,7 @@ if zsh bin/lib/menu-bar-and-dock.zsh; then
   print -r -- "  ✅ Menu bar and Dock icons saved"
 else
   print -r -- "  ⚠️  Couldn't save some menu bar or Dock settings. Kept going with the rest."
-  print -r -- "      Check your terminal's access in Privacy & Security → Files & Folders."
+  print -r -- "      For the menu bar, run it from an app with Full Disk Access (Privacy & Security)."
   print -r -- "      Retry with zsh bin/lib/menu-bar-and-dock.zsh or Command-drag the icons."
 fi
 
