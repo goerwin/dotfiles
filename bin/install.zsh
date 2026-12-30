@@ -194,6 +194,11 @@ defaults write NSGlobalDomain AppleKeyboardUIMode -int 3
 # Keeps Xcode's build products out of Spotlight, so Alfred only finds the installed apps.
 defaults write com.apple.dt.Xcode IDECustomDerivedDataLocation "$homeDir/Library/Developer/Xcode/DerivedData.noindex"
 print -r -- "  ✅ Menu bar spacing, keyboard navigation, Xcode DerivedData"
+if zsh bin/lib/menu-bar.zsh; then
+  print -r -- "  ✅ Menu bar order saved. Log out and back in to apply it"
+else
+  print -r -- "  ⚠️  Couldn't save the full menu bar order"
+fi
 
 # Grok Build opens these files. It kept Cursor's bundle ID. Dotfiles such as
 # .zshrc have no extension to macOS, so they can't be set this way.
