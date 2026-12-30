@@ -84,3 +84,27 @@ test('a Mac that has Node skips the setup', options, (t) => {
   const { calls, node } = install(t, { hasNode: true });
   assert.deepEqual(calls, [node]);
 });
+
+test(
+  'Brewfile backups keep the selected App Store apps exactly once',
+  options,
+  (t) => {
+    const dir = mkdtempSync(join(tmpdir(), 'backup-brewfile-'));
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    const backup = join(dir, 'bin/backup-brewfile.zsh');
+    cpSync(join(repo, 'bin/backup-brewfile.zsh'), backup);
+    script(join(dir, 'bin/brew'), `echo 'brew "mas"' > home/.Brewfile`);
+    mkdirSync(join(dir, 'home'));
+    const file = join(dir, 'home/.Brewfile');
+    const app = 'mas "Amphetamine", id: 937984704\n';
+    writeFileSync(file, `brew "old"\n${app}`);
+    for (let i = 0; i < 2; i++) {
+      const result = spawnSync('/bin/zsh', ['-f', backup], {
+        encoding: 'utf8',
+        env: { HOME: dir, PATH: `${dir}/bin:/usr/bin:/bin` },
+      });
+      assert.equal(result.status, 0, result.stderr);
+      assert.equal(readFileSync(file, 'utf8'), `brew "mas"\n${app}`);
+    }
+  },
+);

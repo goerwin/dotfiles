@@ -16,6 +16,8 @@ brew "fzf"
 brew "gh"
 # Lightweight and flexible command-line JSON processor
 brew "jq"
+# Mac App Store command-line interface
+brew "mas"
 # High performance static file server
 brew "miniserve"
 # Fast, disk space efficient package manager
@@ -78,3 +80,4 @@ cask "t3-code"
 cask "tailscale-app"
 # Open-source code editor
 cask "visual-studio-code"
+mas "Amphetamine", id: 937984704
