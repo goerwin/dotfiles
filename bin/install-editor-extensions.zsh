@@ -1,4 +1,6 @@
 #!/bin/zsh
+# alfred-title: Install Editor Extensions
+# alfred-subtitle: Install Grok Build and VS Code extensions, including this repo's own
 
 extensions=(
   "anysphere.cpptools"
