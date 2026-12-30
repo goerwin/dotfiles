@@ -93,20 +93,16 @@ test('menu bar order with and without GlobalProtect', options, (t) => {
   );
   assert.equal(existsSync(join(dir, `${vpn}.plist`)), false);
   assert.equal(read(center, 'NSStatusItem VisibleCC Sound'), '1');
-  const trackedApps = () =>
-    execFileSync('/usr/bin/plutil', [
-      '-extract',
-      'trackedApps',
-      'raw',
-      join(dir, `${badgeBar}.plist`),
-    ])
-      .toString()
-      .trim();
-  const [app] = JSON.parse(Buffer.from(trackedApps(), 'base64').toString());
-  assert.equal(app.bundleID, 'com.t3tools.t3code');
+  const badgeSettings = () =>
+    execFileSync('/usr/bin/defaults', ['export', join(dir, badgeBar), '-'], {
+      encoding: 'utf8',
+    });
+  assert.doesNotMatch(badgeSettings(), /trackedApps/);
 
   mkdirSync(join(dir, 'GlobalProtect.app'));
-  const saved = Buffer.from('[]');
+  const saved = Buffer.from(
+    '[{"bundleID":"app.second"},{"bundleID":"app.first"}]',
+  );
   execFileSync('/usr/bin/defaults', [
     'write',
     join(dir, badgeBar),
@@ -114,7 +110,8 @@ test('menu bar order with and without GlobalProtect', options, (t) => {
     '-data',
     saved.toString('hex'),
   ]);
+  const before = badgeSettings();
   assert.match(install(), /^-u \S+ ControlCenter\n$/);
   assert.equal(position(vpn), 10);
-  assert.equal(trackedApps(), saved.toString('base64'));
+  assert.equal(badgeSettings(), before);
 });

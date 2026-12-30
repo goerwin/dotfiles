@@ -22,8 +22,8 @@ and the Node version in `.nvmrc` with fnm. Then open Grok Build and VS Code once
 and run it again, since their settings need the apps' own folders.
 
 Each install restarts Control Center to apply the [menu bar order](bin/lib/menu-bar.zsh).
-macOS keeps Control Center next to the clock. On a fresh
-BadgeBar setup, T3 gets the first slot. Existing app lists stay as they are.
+macOS keeps Control Center next to the clock. Install places one BadgeBar
+slot between Tailscale and Amphetamine. Choose and order apps in BadgeBar.
 If macOS 27 blocks an app's preferences, the other icons still get their
 positions. Allow your terminal access to that app's data in Privacy & Security
 → Files & Folders and rerun `zsh bin/lib/menu-bar.zsh`, or hold Command and

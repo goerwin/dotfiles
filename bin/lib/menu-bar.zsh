@@ -33,17 +33,6 @@ for item in Battery WiFi Sound; do
   save write com.apple.controlcenter "NSStatusItem VisibleCC $item" -bool true
 done
 
-# BadgeBar stores its list as JSON data. Give slot 0 to T3 on a fresh install.
-if ! defaults read io.github.hk-vk.badgebar trackedApps &>/dev/null; then
-  apps='[{
-    "bundleID": "com.t3tools.t3code",
-    "name": "T3 Code (Beta)",
-    "iconStyle": "original",
-    "appearance": {"style":"text", "colorHex":"#FF3B30", "emptyBehavior":"show"}
-  }]'
-  save write io.github.hk-vk.badgebar trackedApps -data "$(printf %s "$apps" | xxd -p | tr -d '\n')"
-fi
-
 # The visible order can differ even when the saved positions already match.
 if ! killall -u "$(id -un)" ControlCenter 2>/dev/null; then
   print -r -- "  ⚠️  Couldn't refresh Control Center. Log out and back in to apply the saved settings."
