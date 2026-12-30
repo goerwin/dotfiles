@@ -81,3 +81,4 @@ cask "tailscale-app"
 # Open-source code editor
 cask "visual-studio-code"
 mas "Amphetamine", id: 937984704
+mas "Menu Bar Calendar", id: 1558360383
