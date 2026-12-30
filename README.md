@@ -16,8 +16,7 @@ make install-apps PHOTOS=1                  # Photos Backup instead of Financer 
 These run `git pull --ff-only` first and stop if it fails. Uncommitted changes
 are installed too.
 
-On a new Mac, sign in to the App Store so Homebrew can install Amphetamine.
-Clone the repo to `~/Projects/dotfiles` and run `make install`. If
+On a new Mac, clone the repo to `~/Projects/dotfiles` and run `make install`. If
 fnm has no default Node, it first installs Homebrew, everything in the Brewfile,
 and the Node version in `.nvmrc` with fnm. Then open Grok Build and VS Code once
 and run it again, since their settings need the apps' own folders.
