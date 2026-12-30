@@ -194,12 +194,12 @@ defaults write NSGlobalDomain AppleKeyboardUIMode -int 3
 # Keeps Xcode's build products out of Spotlight, so Alfred only finds the installed apps.
 defaults write com.apple.dt.Xcode IDECustomDerivedDataLocation "$homeDir/Library/Developer/Xcode/DerivedData.noindex"
 print -r -- "  ✅ Menu bar spacing, keyboard navigation, Xcode DerivedData"
-if zsh bin/lib/menu-bar.zsh; then
-  print -r -- "  ✅ Menu bar order saved"
+if zsh bin/lib/menu-bar-and-dock.zsh; then
+  print -r -- "  ✅ Menu bar and Dock icons saved"
 else
-  print -r -- "  ⚠️  Couldn't save some menu bar settings. Kept going with the rest."
+  print -r -- "  ⚠️  Couldn't save some menu bar or Dock settings. Kept going with the rest."
   print -r -- "      Check your terminal's access in Privacy & Security → Files & Folders."
-  print -r -- "      Retry with zsh bin/lib/menu-bar.zsh or Command-drag the icons."
+  print -r -- "      Retry with zsh bin/lib/menu-bar-and-dock.zsh or Command-drag the icons."
 fi
 
 # Grok Build opens these files. It kept Cursor's bundle ID. Dotfiles such as

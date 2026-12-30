@@ -21,12 +21,13 @@ fnm has no default Node, it first installs Homebrew, everything in the Brewfile,
 and the Node version in `.nvmrc` with fnm. Then open Grok Build and VS Code once
 and run it again, since their settings need the apps' own folders.
 
-Each install sets the [menu bar order](bin/lib/menu-bar.zsh), which needs macOS
-27, and restarts the menu bar. macOS keeps Control Center next to the clock.
-Install places one BadgeBar slot between Tailscale and Amphetamine. Choose and
-order apps in BadgeBar. If macOS blocks the change, allow your terminal access to
-other apps' data in Privacy & Security → Files & Folders and rerun
-`zsh bin/lib/menu-bar.zsh`.
+Each install sets the [menu bar order and Dock apps](bin/lib/menu-bar-and-dock.zsh),
+which needs macOS 27. It restarts the menu bar, and the Dock if its apps changed.
+Other apps in the Dock stay after the listed ones. macOS keeps Control Center next
+to the clock. Install places one BadgeBar slot between Tailscale and
+Amphetamine. Choose and order apps in BadgeBar. If macOS blocks the menu bar
+change, allow your terminal access to other apps' data in Privacy & Security →
+Files & Folders and rerun `zsh bin/lib/menu-bar-and-dock.zsh`.
 
 `install-apps` skips an app when its clean repo is still on the commit it was
 last installed from, and the iOS app's profile isn't near expiry. Add
