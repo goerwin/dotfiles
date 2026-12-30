@@ -72,7 +72,11 @@ test('menu bar order with and without GlobalProtect', options, (t) => {
   const vpn = 'com.paloaltonetworks.GlobalProtect.client';
 
   assert.match(install(), /^-u \S+ ControlCenter\n$/);
-  assert.equal(install(), '', 'unchanged settings leave Control Center alone');
+  assert.match(
+    install(),
+    /^-u \S+ ControlCenter\n$/,
+    'refresh the live order even when the saved positions already match',
+  );
   assert.deepEqual(
     [
       position('com.sindresorhus.Menu-Bar-Calendar'),
