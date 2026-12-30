@@ -195,9 +195,11 @@ defaults write NSGlobalDomain AppleKeyboardUIMode -int 3
 defaults write com.apple.dt.Xcode IDECustomDerivedDataLocation "$homeDir/Library/Developer/Xcode/DerivedData.noindex"
 print -r -- "  ✅ Menu bar spacing, keyboard navigation, Xcode DerivedData"
 if zsh bin/lib/menu-bar.zsh; then
-  print -r -- "  ✅ Menu bar order saved. Log out and back in to apply it"
+  print -r -- "  ✅ Menu bar order saved"
 else
-  print -r -- "  ⚠️  Couldn't save the full menu bar order"
+  print -r -- "  ⚠️  Couldn't save some menu bar settings. Kept going with the rest."
+  print -r -- "      For blocked app data, check Privacy & Security → Files & Folders."
+  print -r -- "      Retry with zsh bin/lib/menu-bar.zsh or Command-drag the affected icons."
 fi
 
 # Grok Build opens these files. It kept Cursor's bundle ID. Dotfiles such as

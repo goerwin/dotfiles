@@ -21,9 +21,13 @@ fnm has no default Node, it first installs Homebrew, everything in the Brewfile,
 and the Node version in `.nvmrc` with fnm. Then open Grok Build and VS Code once
 and run it again, since their settings need the apps' own folders.
 
-Each install saves the [menu bar order](bin/lib/menu-bar.zsh). Log out and
-back in to apply it. macOS keeps Control Center next to the clock. On a fresh
+Install restarts Control Center when the [menu bar settings](bin/lib/menu-bar.zsh)
+change. macOS keeps Control Center next to the clock. On a fresh
 BadgeBar setup, T3 gets the first slot. Existing app lists stay as they are.
+If macOS 27 blocks an app's preferences, the other icons still get their
+positions. Allow your terminal access to that app's data in Privacy & Security
+→ Files & Folders and rerun `zsh bin/lib/menu-bar.zsh`, or hold Command and
+drag the blocked icon into place.
 
 `install-apps` skips an app when its clean repo is still on the commit it was
 last installed from, and the iOS app's profile isn't near expiry. Add
