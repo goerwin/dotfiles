@@ -14,6 +14,7 @@ import {
   appInstalls,
   createLogDir,
   type Install,
+  iosRenewalDue,
   isCurrent,
   libVersion,
   parseArguments,
@@ -218,6 +219,32 @@ test('an iOS install stays current while its profile is valid', () => {
   assert.equal(isCurrent(ios, repo, options), true, '5 days left');
   const later = { ...options, now: options.now + 3 * 86_400 };
   assert.equal(isCurrent(ios, repo, later), false, '2 days left');
+});
+
+test('the iOS apps are renewed together, when one is due or dates differ', () => {
+  const { repo, options, resultFile } = setup();
+  const [financer, daylier, flyder] = installs.filter(
+    ({ platform }) => platform === 'ios',
+  );
+  assert.ok(financer && daylier && flyder);
+  const record = (install: Install, daysLeft: number) => {
+    writeFileSync(resultFile, `${options.now + daysLeft * 86_400}\n`);
+    recordInstall(install, repo, options, resultFile);
+  };
+  const isDue = () => iosRenewalDue(installs, options);
+
+  record(financer, 5);
+  record(daylier, 5.01);
+  assert.equal(isDue(), false, 'one that failed to install keeps its profile');
+  record(flyder, 5);
+  assert.equal(isDue(), false, 'same day');
+  record(flyder, 6.5);
+  assert.equal(isDue(), true, 'another day');
+  for (const install of [financer, daylier, flyder]) record(install, 2.9);
+  assert.equal(isDue(), true, 'close to expiring');
+  for (const install of [daylier, flyder]) record(install, 5);
+  writeFileSync(join(options.stateDir, 'financer-ios'), '');
+  assert.equal(isDue(), true, 'Financer is coming back to the iPhone');
 });
 
 test('an iOS install without a profile expiry is not recorded', () => {

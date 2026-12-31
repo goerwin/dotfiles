@@ -312,6 +312,39 @@ const statePath = (
   install: Pick<Install, 'app' | 'platform'>,
 ) => join(stateDir, `${install.app}-${install.platform}`);
 
+// The commit, lib/ version and profile expiry recorded by the last install.
+function readState(stateDir: string, install: Install) {
+  let state = '';
+  try {
+    state = readFileSync(statePath(stateDir, install), 'utf8');
+  } catch {}
+  const [commit, lib, expiry = ''] = state.trim().split(/\s+/);
+  return { commit, lib, expiry: /^\d+$/.test(expiry) ? Number(expiry) : 0 };
+}
+
+// The iOS apps are renewed together, so the days left that one of them shows
+// hold for all: when one is close to expiring, or they expire on different days.
+export function iosRenewalDue(
+  installs: Install[],
+  options: Pick<StateOptions, 'stateDir' | 'now' | 'renewDays'>,
+): boolean {
+  const ios = installs.filter((install) => install.platform === 'ios');
+  const states = ios.map((install) => ({
+    install,
+    expiry: readState(options.stateDir, install).expiry,
+  }));
+  // Without an expiry, its install failed, and it still has the same profile as
+  // the others. Unless it's taking another app's place: its profile may be old.
+  if (states.some(({ install, expiry }) => !expiry && install.swap))
+    return true;
+  const expiries = states.map(({ expiry }) => expiry).filter(Boolean);
+  const first = Math.min(...expiries);
+  return (
+    first - options.now < options.renewDays * 86_400 ||
+    Math.max(...expiries) - first > 86_400
+  );
+}
+
 // An install is up to date when its repo, clean, is on the commit it was last
 // installed from, with the same committed install files from lib/. An iOS install also needs its
 // profile to stay valid for longer than the renewal window, or the app stops
@@ -322,22 +355,13 @@ export function isCurrent(
   options: StateOptions,
 ): boolean {
   if (!options.libTree) return false;
-  let state: string;
-  try {
-    state = readFileSync(statePath(options.stateDir, install), 'utf8');
-  } catch {
-    return false;
-  }
-  const [commit, lib, expiry = ''] = state.trim().split(/\s+/);
+  const { commit, lib, expiry } = readState(options.stateDir, install);
   if (lib !== options.libTree || commit !== git(repo, 'rev-parse', 'HEAD')) {
     return false;
   }
   if (git(repo, 'status', '--porcelain') !== '') return false;
   if (install.platform !== 'ios') return true;
-  return (
-    /^\d+$/.test(expiry) &&
-    Number(expiry) - options.now >= options.renewDays * 86_400
-  );
+  return expiry - options.now >= options.renewDays * 86_400;
 }
 
 // Records a successful install for isCurrent, unless the repo had uncommitted
@@ -525,13 +549,18 @@ async function main(): Promise<void> {
     now: Date.now() / 1000,
     renewDays: Number(process.env.IOS_PROFILE_RENEW_DAYS) || 3,
   };
+  // Not when installing one app: the others aren't part of the run.
+  const renewIos = !options.app && iosRenewalDue(installs, stateOptions);
   const pending = installs.filter(
     (install) =>
       options.force ||
+      (renewIos && install.platform === 'ios') ||
       !isCurrent(install, join(projects, install.app), stateOptions),
   );
 
   const env: NodeJS.ProcessEnv = { ...process.env };
+  // More than the 7 days a new profile lasts, so every one is renewed.
+  if (renewIos) env.IOS_PROFILE_RENEW_DAYS = '8';
   const zshStep = (file: string, fn: string) => ({
     // Like the old zsh installer, which ran them with these options.
     run: ({ spawn }: Parameters<NonNullable<Step['run']>>[0]) =>
