@@ -11,6 +11,7 @@
 #
 # Usage: set-secrets.zsh [--sparkle-key <file>] <owner/repo>...
 set -euo pipefail
+source "${0:A:h}/sparkle.zsh"
 
 usage() { print -u2 -- "Usage: set-secrets.zsh [--sparkle-key <file>] <owner/repo>..."; exit 2; }
 keyFile=
@@ -54,8 +55,7 @@ sparkleKey=
 if [[ -n "$keyFile" ]]; then
   sparkleKey=$(<"$keyFile")
 elif security find-generic-password -s https://sparkle-project.org -a keyremapper >/dev/null 2>&1; then
-  curl -fsSL -o "$work/sparkle.tar.xz" https://github.com/sparkle-project/Sparkle/releases/download/2.10.0/Sparkle-2.10.0.tar.xz
-  tar -xf "$work/sparkle.tar.xz" -C "$work" ./bin/generate_keys
+  sparkle_tool generate_keys "$work"
   "$work/bin/generate_keys" --account keyremapper -x "$work/sparkle.key" >/dev/null
   sparkleKey=$(<"$work/sparkle.key")
 fi

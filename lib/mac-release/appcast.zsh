@@ -6,6 +6,7 @@
 #
 # Usage: appcast.zsh <App.dmg> <notes.md>
 set -euo pipefail
+source "${0:A:h}/sparkle.zsh"
 
 local name
 for name in VERSION REPO_URL SPARKLE_PRIVATE_KEY RUNNER_TEMP; do
@@ -15,15 +16,9 @@ done
 dmg="${1:A}"
 notes="${2:A}"
 
-sparkleVersion=2.10.0
-sparkleSha256=c2bf58aa8387266ac179357b1415d6f2635f044da8be41042af32425dae6da0c
-
 sparkle="$RUNNER_TEMP/sparkle"
 mkdir -p "$sparkle/feed"
-curl -fsSL -o "$sparkle/sparkle.tar.xz" \
-  "https://github.com/sparkle-project/Sparkle/releases/download/$sparkleVersion/Sparkle-$sparkleVersion.tar.xz"
-print -- "$sparkleSha256  $sparkle/sparkle.tar.xz" | shasum -a 256 -c - >/dev/null
-tar -xf "$sparkle/sparkle.tar.xz" -C "$sparkle" ./bin/generate_appcast
+sparkle_tool generate_appcast "$sparkle"
 # It reads a folder, and embeds the notes named like the DMG.
 cp "$dmg" "$sparkle/feed/"
 cp "$notes" "$sparkle/feed/${dmg:t:r}.md"
