@@ -5,8 +5,12 @@
   <key>Label</key>
   <string>local.dotfiles.caps-lock-delay</string>
   <key>ProgramArguments</key>
-  <!-- The installer fills in the absolute helper path. -->
-  <array/>
+  <array>
+    <string>/usr/bin/hidutil</string>
+    <string>property</string>
+    <string>--set</string>
+    <string>{"CapsLockDelayOverride":0}</string>
+  </array>
   <key>RunAtLoad</key>
   <true/>
 </dict>

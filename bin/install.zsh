@@ -216,34 +216,11 @@ else
   print -r -- "  ⚠️  Grok Build couldn't be set for some file types"
 fi
 
-# hidutil settings reset after restarts.
-capsLockHelper="$homeDir/.local/bin/caps-lock-delay-fix"
-capsLockAgent="$homeDir/Library/LaunchAgents/local.dotfiles.caps-lock-delay.plist"
-capsLockAgentTemp=$(mktemp)
-trap 'rm -f "$capsLockAgentTemp"' EXIT
-/usr/bin/plutil -insert ProgramArguments.0 -string "$capsLockHelper" \
-  -o "$capsLockAgentTemp" launchd/local.dotfiles.caps-lock-delay.plist
-capsLockAgentChanged=0
-if ! cmp -s "$capsLockAgentTemp" "$capsLockAgent"; then
-  mkdir -p "${capsLockAgent:h}"
-  install -m 644 "$capsLockAgentTemp" "$capsLockAgent"
-  capsLockAgentChanged=1
-fi
-rm -f "$capsLockAgentTemp"
-trap - EXIT
-
-launchDomain="gui/$UID"
-capsLockService="$launchDomain/local.dotfiles.caps-lock-delay"
-if launchctl print "$launchDomain" &>/dev/null; then
-  if launchctl print "$capsLockService" &>/dev/null; then
-    if (( capsLockAgentChanged )); then
-      launchctl bootout "$capsLockService"
-      launchctl bootstrap "$launchDomain" "$capsLockAgent"
-    fi
-  else
-    launchctl bootstrap "$launchDomain" "$capsLockAgent"
-  fi
-  "$capsLockHelper" >/dev/null
+# hidutil settings reset after restarts, so a LaunchAgent sets them at login.
+# Loading it also runs it now.
+capsLockJob=local.dotfiles.caps-lock-delay
+launchctl bootout "gui/$UID/$capsLockJob" 2>/dev/null || true
+if launchctl bootstrap "gui/$UID" "$homeDir/Library/LaunchAgents/$capsLockJob.plist"; then
   print -r -- "  ✅ Caps Lock delay fix"
 else
   print -r -- "  ⚠️  Caps Lock delay fix will apply at the next graphical login"
