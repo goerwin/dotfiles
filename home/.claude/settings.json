@@ -7,6 +7,7 @@
     "defaultMode": "auto",
     "additionalDirectories": ["{{HOME}}/.goerwin"]
   },
+  "autoMemoryEnabled": false,
   "wheelScrollAccelerationEnabled": false,
   "terminalProgressBarEnabled": true,
   "statusLine": {
