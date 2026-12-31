@@ -47,8 +47,3 @@ the layout with `node generators/herdr-app/main-custom.ts "$HERDR_APP_HOME" "$HE
 
 In the Agents sidebar, open the sort menu next to **Agents** and choose
 **Grouped by space**. Herdr remembers the layout and grouping.
-
-## Validate
-
-After installing, `make verify-herdr` checks every mod and looks for errors in the
-open app.

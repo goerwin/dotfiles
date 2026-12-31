@@ -177,7 +177,6 @@ make lint             # make fix to apply fixes
 make test             # Script and mod tests, and a skills build
 make ci               # Both of the above, as CI does
 make build-skills     # Preview built skills and AGENTS.md in build/
-make verify-herdr     # Check the installed Herdr App mods
 ```
 
 ## Skills

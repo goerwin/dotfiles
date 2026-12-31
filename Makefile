@@ -5,7 +5,7 @@ HS2_APP := /Applications/Hammerspoon 2.app
 FORCE_FLAG := $(if $(FORCE),--force)
 PHOTOS_FLAG := $(if $(PHOTOS),--photos)
 
-.PHONY: ci lint fix test build-skills install-skills install verify-herdr install-apps backup-brewfile install-brew
+.PHONY: ci lint fix test build-skills install-skills install install-apps backup-brewfile install-brew
 
 node_modules: pnpm-lock.yaml
 	pnpm install --frozen-lockfile
@@ -35,10 +35,6 @@ fix: node_modules
 
 install:
 	@zsh bin/install.zsh
-
-# Not in make test: it needs Herdr App, which CI doesn't have.
-verify-herdr:
-	@./bin/verify-herdr.zsh
 
 install-apps:
 	@node bin/install-apps.ts $(FORCE_FLAG) $(PHOTOS_FLAG) "$(APP)" "$(PLATFORM)"
