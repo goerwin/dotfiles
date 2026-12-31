@@ -8,9 +8,8 @@ skillsInstallHome="${GOERWIN_SKILLS_HOME:-$HOME}"
 
 echo "\n🧠 Installing agent skills"
 
-node bin/lib/build-skills.ts
 mkdir -p "$skillsInstallHome/.agents/skills" "$skillsInstallHome/.claude/skills" "$skillsInstallHome/.codex/skills"
-for source in ./build/skills/*(/N); do
+for source in agents/skills/*(/N); do
   [[ -f "$source/SKILL.md" ]] || continue
   skill="${source:t}"
   destination="$skillsInstallHome/.agents/skills/$skill"
@@ -33,7 +32,7 @@ for source in ./build/skills/*(/N); do
     exit 1
   fi
   mkdir -p "$destination"
-  rsync -a --delete --exclude='__pycache__' --exclude='*.pyc' --exclude='tests' "$source/" "$destination/"
+  rsync -a --delete --exclude='.DS_Store' --exclude='__pycache__' --exclude='*.pyc' --exclude='tests' "$source/" "$destination/"
   ln -sfn "../../.agents/skills/$skill" "$claudeLink"
   ln -sfn "../../.agents/skills/$skill" "$codexLink"
   print -r -- "  ✅ $skill"
@@ -42,7 +41,7 @@ done
 # Removes goerwin-* skills no longer in the repo; other skills are left alone.
 for installed in "$skillsInstallHome"/.agents/skills/goerwin-*(/N); do
   skill="${installed:t}"
-  if [[ -d "./build/skills/$skill" ]]; then
+  if [[ -d "agents/skills/$skill" ]]; then
     continue
   fi
   for link in "$skillsInstallHome/.claude/skills/$skill" "$skillsInstallHome/.codex/skills/$skill"; do
@@ -59,6 +58,6 @@ for agentInstructions in .claude/CLAUDE.md .codex/AGENTS.md; do
   destination="$skillsInstallHome/$agentInstructions"
   mkdir -p "${destination:h}"
   rm -f "$destination"
-  install -m 644 build/AGENTS.md "$destination"
+  install -m 644 agents/AGENTS.md "$destination"
   print -r -- "  ✅ $destination"
 done
