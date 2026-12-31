@@ -157,13 +157,6 @@ export function appInstalls(projects: string, photos = false): Install[] {
       name: 'Photos Backup (macOS)',
       command: make('ios-photos-backup', 'install-mac'),
     },
-    {
-      app: 'agentdesk',
-      platform: 'mac',
-      signing: 'local',
-      name: 'Agentdesk',
-      command: make('agentdesk', 'install-mac'),
-    },
   ];
 }
 
