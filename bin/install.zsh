@@ -208,7 +208,7 @@ grokBuildID=com.todesktop.230313mzl4w4u92
 editorExtensions=(
   js mjs cjs jsx ts mts cts tsx java swift kt c h cpp hpp rs go py rb lua
   sh zsh bash fish md mdx txt toml json jsonc json5 yaml yml ini conf env
-  css scss sql graphql log
+  css scss sql graphql log data
 )
 if swift bin/lib/set-default-app.swift "$grokBuildID" "${editorExtensions[@]}"; then
   print -r -- "  ✅ Grok Build opens code and text files"
