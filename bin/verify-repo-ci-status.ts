@@ -21,7 +21,6 @@ import { promisify, styleText } from 'node:util';
 const OWNER = 'goerwin';
 const REPOS = [
   'dotfiles',
-  'agentdesk',
   'daylier',
   'financer',
   'flyder',
