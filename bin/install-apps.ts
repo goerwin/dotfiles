@@ -547,7 +547,9 @@ async function main(): Promise<void> {
     stateDir,
     libTree: libVersion(dotfiles),
     now: Date.now() / 1000,
-    renewDays: Number(process.env.IOS_PROFILE_RENEW_DAYS) || 3,
+    // Installing every Tuesday and Friday renews each time, so skipping one
+    // still leaves the apps working until about the next.
+    renewDays: Number(process.env.IOS_PROFILE_RENEW_DAYS) || 5,
   };
   // Not when installing one app: the others aren't part of the run.
   const renewIos = !options.app && iosRenewalDue(installs, stateOptions);

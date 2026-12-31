@@ -13,7 +13,7 @@
 #                     additionally passes BUILD_TIMESTAMP and
 #                     PROVISIONING_PROFILE_EXPIRATION_DATE as build settings
 #                     (for apps that show the profile expiry inside the app)
-#   IOS_PROFILE_RENEW_DAYS  default 3; cached profiles with fewer days left
+#   IOS_PROFILE_RENEW_DAYS  default 5; cached profiles with fewer days left
 #                     are renewed (see ios_renew_profiles)
 #   IOS_INSTALL_RESULT_FILE  when set, receives the first expiry (epoch
 #                     seconds) of the app's and its extensions' profiles, for
@@ -81,7 +81,7 @@ ios_check_device() {
 # for the main app that lists the device, or leaves it empty when none does.
 ios_renew_profiles() {
   local profilesDir="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
-  local renewDays="${IOS_PROFILE_RENEW_DAYS:-3}" settings profile plist appId expiration secondsLeft mainId
+  local renewDays="${IOS_PROFILE_RENEW_DAYS:-5}" settings profile plist appId expiration secondsLeft mainId
   IOS_CACHED_PROFILE_EXPIRATION=
   settings=$(xcodebuild \
     -project "$IOS_PROJ_PATH" \

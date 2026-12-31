@@ -100,11 +100,11 @@ test(
   () => {
     const fresh = { app: 7, widget: 7 };
     assert.deepEqual(
-      install({ demo: 6, 'demo.widget': 2, demolition: 2 }, fresh).kept,
+      install({ demo: 6, 'demo.widget': 4, demolition: 4 }, fresh).kept,
       ['demo', 'demolition'],
       "the widget's is renewed, another app's isn't",
     );
-    assert.deepEqual(install({ demo: 2, 'demo.widget': 6 }, fresh).kept, [
+    assert.deepEqual(install({ demo: 4, 'demo.widget': 6 }, fresh).kept, [
       'demo.widget',
     ]);
   },
