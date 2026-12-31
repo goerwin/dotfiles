@@ -47,39 +47,15 @@ export function join(groups: Line[], separator: Line): Line {
   );
 }
 
-// A 10-cell bar for a 0-100 percentage.
-function bar(percent: number, filled: string, empty: string) {
-  const cells = Math.round(percent / 10);
-  return filled.repeat(cells) + empty.repeat(Math.max(0, 10 - cells));
-}
-
-// How a limit's value looks: compact (the default), used, left, bar, blocks
-// or dots. STATUSLINE_USAGE_STYLE previews another one in Claude Code.
-const styles: Record<string, (percent: number) => string> = {
-  compact: (percent) => `:${percent}%`,
-  used: (percent) => ` ${percent}% used`,
-  left: (percent) => ` ${100 - percent}% left`,
-  bar: (percent) => ` ${bar(percent, '█', '░')} ${percent}%`,
-  blocks: (percent) => ` ${bar(percent, '▰', '▱')} ${percent}%`,
-  dots: (percent) => ` ${bar(percent, '●', '○')} ${percent}%`,
-};
-
 // Plan limits, e.g. "5h:34% (2h10m) · wk:12% (3d4h)", from a list of
 // { label, percent, resetsAt }.
-export function limitsLine(
-  limits: Limit[],
-  {
-    now = Date.now(),
-    style = 'compact',
-  }: { now?: number; style?: string } = {},
-): Line {
-  const format = styles[style] ?? styles.compact;
+export function limitsLine(limits: Limit[], now = Date.now()): Line {
   const groups = limits.map(({ label, percent, resetsAt }) => {
     const left = resetsAt ? timeLeft(resetsAt, now) : null;
     return [
       { text: label, color: colors.foreground },
       {
-        text: `${format(percent)}${left ? ` (${left})` : ''}`,
+        text: `:${percent}%${left ? ` (${left})` : ''}`,
         color: percentColor(percent),
       },
     ];

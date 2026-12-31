@@ -4,11 +4,11 @@
 // too (~/.cursor/statusline.sh sets STATUSLINE_HOST=cursor), without the
 // effort fallback and plan limits, which are Claude's.
 
-import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join as joinPath } from 'node:path';
 import { cachedBudgets, type Entry } from '../.local/lib/ai-budget.ts';
+import { gitBranch } from '../.local/lib/git-branch.ts';
 import { uncommittedLine } from '../.local/lib/uncommitted.ts';
 import {
   budgetsLine,
@@ -137,7 +137,6 @@ export function render({
   liveLimits = true,
   budgets = [],
   now = Date.now(),
-  style,
 }: {
   cwd: string;
   home: string;
@@ -150,7 +149,6 @@ export function render({
   liveLimits?: boolean;
   budgets?: Entry[];
   now?: number;
-  style?: string;
 }) {
   const path =
     home && (cwd === home || cwd.startsWith(`${home}/`))
@@ -164,7 +162,7 @@ export function render({
   if (context) first.push([{ text: context, color: 'yellow' }]);
 
   const lines = [join(first, [{ text: ' ' }])];
-  const usage = limitsLine(limits, { now, style });
+  const usage = limitsLine(limits, now);
   if (usage.length) {
     // Numbers this session hasn't confirmed yet, before its first response.
     if (!liveLimits) usage.push({ text: ' (cached)', color: colors.dim });
@@ -173,27 +171,6 @@ export function render({
   const budgetLine = budgetsLine(budgets);
   if (budgetLine.length) lines.push(budgetLine);
   return lines.map(ansi).join('\n');
-}
-
-// The branch, or the commit when detached. Skips git's optional locks, so it
-// never waits on another git command.
-function gitBranch(cwd: string) {
-  const git = (...args: string[]) =>
-    execFileSync('git', ['-C', cwd, ...args], {
-      encoding: 'utf8',
-      env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' },
-      stdio: ['ignore', 'pipe', 'ignore'],
-      timeout: 500,
-    }).trim();
-  try {
-    return git('symbolic-ref', '--short', 'HEAD');
-  } catch {
-    try {
-      return git('rev-parse', '--short', 'HEAD');
-    } catch {
-      return '';
-    }
-  }
 }
 
 function readJson(path: string): unknown {
@@ -271,7 +248,6 @@ async function main() {
       liveLimits: live != null && Object.keys(live).length > 0,
       budgets,
       now,
-      style: env.STATUSLINE_USAGE_STYLE,
     }),
   );
 }

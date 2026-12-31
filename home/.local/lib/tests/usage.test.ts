@@ -32,18 +32,10 @@ test('limitsLine shows each limit with its time left', () => {
     { label: '5h', percent: 34, resetsAt: inSeconds(2 * 3600 + 600) },
     { label: 'wk', percent: 91, resetsAt: null },
   ];
-  const line = limitsLine(limits, { now });
+  const line = limitsLine(limits, now);
   assert.equal(plain(line), '5h:34% (2h10m) · wk:91%');
   assert.equal(line.at(-1)?.color, colors.blocked);
-  assert.equal(
-    plain(limitsLine(limits, { now, style: 'left' })),
-    '5h 66% left (2h10m) · wk 9% left',
-  );
-  assert.equal(
-    plain(limitsLine([limits[1]], { now, style: 'bar' })),
-    'wk █████████░ 91%',
-  );
-  assert.deepEqual(limitsLine([], { now }), []);
+  assert.deepEqual(limitsLine([], now), []);
 });
 
 test('budgetsLine leaves out providers without credentials', () => {
