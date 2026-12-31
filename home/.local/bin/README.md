@@ -44,12 +44,3 @@ shows one row per provider in its sidebar:
   ([`config.toml`](../../.codex/config.toml)). Restart Codex to see the
   budgets below the current thread details.
 - **Claude Code:** the status line shows the budgets on their own row.
-
-## clean-worktree-builds
-
-T3 Code runs [`clean-worktree-builds`](clean-worktree-builds) when a thread
-settles, in every project, to delete the ignored `.build` folders of its
-worktree. Without it, T3 Code never removes worktrees of Swift apps, because
-their downloaded packages are Git repos. It's a global action
-(`defaultProjectScripts` in [`settings.json`](../../.t3/userdata/settings.json)).
-A project with its own actions uses only those, so keep this one in its list.
