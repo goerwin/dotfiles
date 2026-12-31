@@ -3,13 +3,18 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { test } from 'node:test';
+import { type TestContext, test } from 'node:test';
 
 const script = join(import.meta.dirname, '../ai-usage-statusline.ts');
 
-test('draws the footer for a plan with a single limit', (t) => {
+function temporaryHome(t: TestContext) {
   const home = mkdtempSync(join(tmpdir(), 'codex-statusline-'));
   t.after(() => rmSync(home, { recursive: true, force: true }));
+  return home;
+}
+
+// The footer's text for a thread in the home folder.
+function footer(home: string) {
   const request = {
     jsonrpc: '2.0',
     id: 1,
@@ -50,8 +55,24 @@ test('draws the footer for a plan with a single limit', (t) => {
   assert.equal(error, undefined);
   const strings = (node: string | { children: [] }): string =>
     typeof node === 'string' ? node : node.children.map(strings).join('');
-  assert.match(
-    strings(JSON.parse(result.contents[0].text)),
-    /^GPT high · ~\nmo:100%/,
-  );
+  return strings(JSON.parse(result.contents[0].text));
+}
+
+test('draws the footer for a plan with a single limit', (t) => {
+  assert.match(footer(temporaryHome(t)), /^GPT high · ~\nmo:100%/);
+});
+
+test('shows the branch, or the commit when detached', (t) => {
+  const home = temporaryHome(t);
+  const git = (...args: string[]) =>
+    execFileSync('git', ['-C', home, ...args], { encoding: 'utf8' }).trim();
+  git('init', '--quiet', '--initial-branch=main');
+  git('config', 'user.name', 'Test');
+  git('config', 'user.email', 'test@example.com');
+  git('config', 'commit.gpgsign', 'false');
+  git('commit', '--quiet', '--allow-empty', '-m', 'first');
+  assert.match(footer(home), /^GPT high · ~ · main\n/);
+  git('checkout', '--quiet', '--detach');
+  const commit = git('rev-parse', '--short', 'HEAD');
+  assert.ok(footer(home).startsWith(`GPT high · ~ · ${commit}\n`));
 });

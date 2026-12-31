@@ -1,9 +1,9 @@
 // Render the Codex context, uncommitted lines and AI budgets as a local MCP status line.
 
-import { execFileSync } from 'node:child_process';
 import { homedir } from 'node:os';
 import { createInterface } from 'node:readline';
 import { cachedBudgets, type Entry } from '../.local/lib/ai-budget.ts';
+import { gitBranch } from '../.local/lib/git-branch.ts';
 import { uncommittedLine } from '../.local/lib/uncommitted.ts';
 import {
   budgetsLine,
@@ -68,18 +68,6 @@ function readBudgets(): Entry[] {
     return cachedBudgets();
   } catch {
     return [];
-  }
-}
-
-function gitBranch(cwd: string) {
-  try {
-    return execFileSync(
-      'git',
-      ['-C', cwd, 'symbolic-ref', '--quiet', '--short', 'HEAD'],
-      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 200 },
-    ).trim();
-  } catch {
-    return '';
   }
 }
 
