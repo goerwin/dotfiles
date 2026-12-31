@@ -15,9 +15,9 @@
 #                     (for apps that show the profile expiry inside the app)
 #   IOS_PROFILE_RENEW_DAYS  default 3; cached profiles with fewer days left
 #                     are renewed (see ios_renew_profiles)
-#   IOS_INSTALL_RESULT_FILE  when set, receives the expiry (epoch seconds) of
-#                     the profile installed on the phone, for dotfiles'
-#                     install-apps.ts to know when to reinstall
+#   IOS_INSTALL_RESULT_FILE  when set, receives the first expiry (epoch
+#                     seconds) of the app's and its extensions' profiles, for
+#                     dotfiles' install-apps.ts to know when to reinstall
 # The device UDID must come from IOS_DEVICE_UDID in the environment; installs
 # are always tied to the explicitly chosen device.
 #
@@ -89,7 +89,6 @@ ios_renew_profiles() {
     -configuration "$CONFIGURATION" \
     -sdk iphoneos \
     -showBuildSettings -json 2>/dev/null) || return 1
-  local -a bundleIds=("${(@f)$(jq -r '.[].buildSettings.PRODUCT_BUNDLE_IDENTIFIER // empty' <<< "$settings")}")
   # The main app is the .app target named APP_NAME, else the first .app target.
   mainId=$(jq -r --arg name "$APP_NAME" '
     [.[].buildSettings | select(.WRAPPER_EXTENSION == "app")]
@@ -99,7 +98,9 @@ ios_renew_profiles() {
   for profile in "$profilesDir"/*.mobileprovision(N); do
     plist=$(security cms -D -i "$profile" 2>/dev/null) || continue
     appId=$(plutil -extract Entitlements.application-identifier raw -o - - <<< "$plist" 2>/dev/null) || continue
-    (( ${bundleIds[(Ie)${appId#*.}]} )) || continue
+    # An extension's ID starts with its app's. The scheme's settings don't list
+    # extensions, and iOS stops running one when its own profile expires.
+    [[ "${appId#*.}" == "$mainId" || "${appId#*.}" == "$mainId".* ]] || continue
     expiration=$(plutil -extract ExpirationDate raw -o - - <<< "$plist")
     secondsLeft=$(( $(date -j -u -f '%Y-%m-%dT%H:%M:%SZ' "$expiration" +%s) - $(date +%s) ))
     if (( secondsLeft < renewDays * 86400 )); then
@@ -184,10 +185,11 @@ ios_install_app() {
       "$IOS_APP_PATH"
 
   if [[ -n "${IOS_INSTALL_RESULT_FILE:-}" ]]; then
-    local installedExpiry
-    installedExpiry=$(security cms -D -i "$IOS_APP_PATH/embedded.mobileprovision" \
-      | plutil -extract ExpirationDate raw -o - -) || return 1
-    date -j -u -f '%Y-%m-%dT%H:%M:%SZ' "$installedExpiry" +%s >"$IOS_INSTALL_RESULT_FILE" || return 1
+    local -a expiries=()
+    for profilePath in "$IOS_APP_PATH"/{,PlugIns/*.appex/}embedded.mobileprovision(N); do
+      expiries+=("$(security cms -D -i "$profilePath" | plutil -extract ExpirationDate raw -o - -)") || return 1
+    done
+    date -j -u -f '%Y-%m-%dT%H:%M:%SZ' "${${(@o)expiries}[1]}" +%s >"$IOS_INSTALL_RESULT_FILE" || return 1
   fi
 
   if [[ -n "${timestamp:-}" ]]; then
