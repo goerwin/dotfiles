@@ -1,6 +1,6 @@
-# Shared build and install flow for the personal-team iOS apps
-# (financer, daylier, flyder) and for the device preflight in dotfiles'
-# install-apps.ts. The signing preflight is in signing.zsh.
+# Shared build and install flow for the personal-team iOS apps and for the
+# device preflight in dotfiles' install-apps.ts. The signing preflight is in
+# signing.zsh.
 #
 # Consumers set, before calling ios_install_app:
 #   APP_NAME        app name (also the .xcodeproj name), e.g. Financer

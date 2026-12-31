@@ -1,8 +1,8 @@
 # Signing for the app installs. Mac apps sign with one self-signed certificate:
 # it never expires, Apple can't revoke it, and the privacy permissions granted
 # to an app survive rebuilds. Apps that need an Apple provisioning profile (all
-# iOS apps, and Financer and Daylier on the Mac for keychain sharing) sign with
-# the personal team's Apple Development certificate instead.
+# iOS apps, and Mac apps that share a keychain) sign with the personal team's
+# Apple Development certificate instead.
 
 LOCAL_SIGNING_IDENTITY="Goerwin Local Code Signing"
 # The login keychain asks for its password before codesign can use a new key,

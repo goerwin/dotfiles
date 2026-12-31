@@ -1,5 +1,4 @@
-# Shared macOS install step for the daylier, financer, mic-muter, key-remapper, chatter, flyder and agentdesk apps.
-# They all install the same way; Financer and Daylier keep their Apple signature.
+# Shared macOS install step for my Mac apps.
 # The caller builds the app (each project has its own build specifics) and sets:
 #   MAC_APP_NAME      process and display name, e.g. "Mic Muter"
 #   MAC_SOURCE_APP    path of the freshly built "$MAC_APP_NAME.app"
