@@ -58,6 +58,8 @@ mergedConfigs=(
   home/.config/chatter/config.json
   home/.config/flyder/config.json
   home/.config/herdr-app/settings.json
+  home/.orca/keybindings.json
+  home/.orca/settings.json
   home/.t3/userdata/client-settings.json
   home/.t3/userdata/keybindings.json
   home/.t3/userdata/settings.json

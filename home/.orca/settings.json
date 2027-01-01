@@ -1,0 +1,6 @@
+{
+  "agents.defaultAgent": "claude",
+  "agents.openAs": "chat",
+  "appearance.theme": "dark",
+  "terminal.darkTheme": "Ayu Dark"
+}
