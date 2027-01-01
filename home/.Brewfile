@@ -1,5 +1,6 @@
 tap "hammerspoon/tap"
 tap "hk-vk/tap"
+tap "stablyai/orca"
 # Improved shell history for zsh, bash, fish and nushell
 brew "atuin"
 # Incredibly fast JavaScript runtime, bundler, test runner, and package manager
@@ -74,6 +75,8 @@ cask "herdr-app"
 cask "karabiner-elements"
 # Tool to control external monitor brightness & volume
 cask "monitorcontrol"
+# IDE for orchestrating AI coding agents across terminals and worktrees
+cask "stablyai/orca/orca", trusted: true
 # Minimal GUI for AI code agents
 cask "t3-code"
 # Mesh VPN based on WireGuard
