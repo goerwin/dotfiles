@@ -14,20 +14,26 @@
     "CtrlL:down ShiftL:down CtrlL:up AltL:down Tab Tab ShiftL:up AltL:up"
   ],
   [
-    "AltL:down Tab Esc AltL:up",
-    "CtrlL:down CtrlL:up AltL:down Tab Esc AltL:up"
-  ],
-  [
-    "AltL:down Tab Caps AltL:up",
-    "CtrlL:down CtrlL:up AltL:down Tab Esc AltL:up"
-  ],
-  [
     "AltL:down Tab Caps:down L Caps:up AltL:up",
     "CtrlL:down CtrlL:up AltL:down Tab RightArrow AltL:up"
   ],
   [
     "AltL:down Tab Q AltL:up",
     "CtrlL:down CtrlL:up AltL:down Tab Delete AltL:up"
+  ],
+
+  // Leaving Alt + Tab with Alt still held, Alt is Ctrl again
+  [
+    "AltL:down Tab Esc A AltL:up",
+    "CtrlL:down CtrlL:up AltL:down Tab Esc AltL:up CtrlL:down A CtrlL:up"
+  ],
+  [
+    "AltL:down Tab Enter A AltL:up",
+    "CtrlL:down CtrlL:up AltL:down Tab Enter AltL:up CtrlL:down A CtrlL:up"
+  ],
+  [
+    "AltL:down Tab Caps A AltL:up",
+    "CtrlL:down CtrlL:up AltL:down Tab Esc AltL:up CtrlL:down A CtrlL:up"
   ],
 
   // Keys without a rule

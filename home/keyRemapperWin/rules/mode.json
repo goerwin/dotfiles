@@ -13,13 +13,13 @@
     "optional": ["any"],
     "if": "altTab",
     "to": "currentKey",
-    "afterKeyUp": "AltL:up unset:altTab"
+    "afterKeyUp": "AltL:up CtrlL:restore unset:altTab"
   },
   {
     "from": ["Caps"],
     "optional": ["any"],
     "if": "altTab",
-    "tap": "Esc AltL:up unset:altTab"
+    "tap": "Esc AltL:up CtrlL:restore unset:altTab"
   },
   { "from": ["Q"], "optional": ["any"], "if": "altTab", "to": "Delete" },
 
