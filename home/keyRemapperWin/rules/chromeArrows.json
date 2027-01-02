@@ -1,9 +1,0 @@
-// Left/Right switch tabs in Google Chrome. With Shift or Win they are arrows
-[
-  {
-    "from": ["LeftArrow", "RightArrow"],
-    "optional": ["AltL", "CtrlL"],
-    "app": "chrome.exe",
-    "to": ["CtrlL+ShiftL+Tab", "CtrlL+Tab"]
-  }
-]

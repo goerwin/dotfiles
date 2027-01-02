@@ -38,6 +38,15 @@
     "to": ["CtrlL+ShiftL+Tab", "CtrlL+Tab"]
   },
 
+  // Apps (Google Chrome) - Left/Right to prev/next tab. With Shift or Win they
+  // are arrows
+  {
+    "from": ["LeftArrow", "RightArrow"],
+    "optional": ["AltL", "CtrlL"],
+    "app": "chrome.exe",
+    "to": ["CtrlL+ShiftL+Tab", "CtrlL+Tab"]
+  },
+
   // Apps (Google Chrome, File Explorer) - Alt + [ and ] to go back/forward
   {
     "from": ["BracketL", "BracketR"],

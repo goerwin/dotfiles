@@ -6,19 +6,9 @@
       "rules": [
         "%import(rules/mode.json)",
         "%import(rules/apps.json)",
-        "%import(rules/global.json)",
-        "%import(rules/chromeArrows.json)"
+        "%import(rules/global.json)"
       ],
       "tests": "%import(_tests.json)"
-    },
-    {
-      "name": "Normal keys",
-      "remaps": "%import(_remaps.json)",
-      "rules": [
-        "%import(rules/mode.json)",
-        "%import(rules/apps.json)",
-        "%import(rules/global.json)"
-      ]
     }
   ]
 }
