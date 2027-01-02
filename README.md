@@ -23,6 +23,19 @@ changes. Each script says at the top, or with `--help`, what else it does.
 macOS only lets a terminal with Full Disk Access (Privacy & Security) change the
 menu bar order.
 
+On Windows, this installs [my apps](windows/install-apps.ps1):
+
+```powershell
+irm https://raw.githubusercontent.com/goerwin/dotfiles/main/windows/install-apps.ps1 | iex
+```
+
+Then, in a new terminal and a clone, this [sets up](windows/setup.ps1) zsh, `make`,
+my Windows settings and the agent skills:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File windows/setup.ps1
+```
+
 ## Layout
 
 | Folder        | What it has                                                   |
@@ -34,6 +47,7 @@ menu bar order.
 | `agents/`     | `AGENTS.md` and skills for coding agents                      |
 | `bin/`        | Commands, run with `make` or Alfred; `bin/lib/` is their code |
 | `lib/`        | Scripts my other projects run                                 |
+| `windows/`    | The Windows app installer and setup                           |
 
 Other projects also import `home/.local/lib/diff-count/` and call the
 `shared-*.yml` [workflows](.github/workflows) at `@main`. Moving any of these, or
