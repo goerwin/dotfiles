@@ -50,7 +50,7 @@ function debugOrigin(chrome: ChildProcess) {
     let output = '';
     const fail = (why: string) =>
       reject(new Error(`Chrome didn't start (${why}): ${output.slice(-500)}`));
-    const timer = setTimeout(() => fail('timed out'), 20_000);
+    const timer = setTimeout(() => fail('timed out'), 20_000).unref();
     chrome.stderr?.on('data', (chunk) => {
       output += chunk;
       const host = /ws:\/\/([^/\s]+)\/\S+\s/.exec(output)?.[1];
@@ -179,6 +179,11 @@ async function take(origin: string, shot: Shot, problems: Set<string>) {
     // A window as tall as the page keeps the Send bar at its end, instead of
     // over the questions in the middle.
     tall = Math.min(pageHeight, maxHeight);
+    if (pageHeight > maxHeight) {
+      problems.add(
+        `${shot.size || name}: ${pageHeight}px tall, picture cut off at ${maxHeight}px`,
+      );
+    }
     await resize(tall);
     await sleep(200);
   }
@@ -203,6 +208,8 @@ export async function takeShots(shots: Shot[]) {
       `--user-data-dir=${profile}`,
       '--no-first-run',
       '--hide-scrollbars',
+      // Chrome copies its whole app on macOS, and leaves the copy when killed.
+      '--disable-features=MacAppCodeSignClone',
       'about:blank',
     ],
     { stdio: ['ignore', 'ignore', 'pipe'] },
@@ -211,10 +218,19 @@ export async function takeShots(shots: Shot[]) {
     chrome.on('close', resolve);
     chrome.on('error', resolve);
   });
+  // Fails instead of exiting on the spot, so the cleanup below still runs.
+  const interrupted = new Promise<never>((_, reject) => {
+    for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
+      process.once(signal, () => reject(new Error(`stopped by ${signal}`)));
+    }
+  });
   const problems = new Set<string>();
-  try {
+  const takeAll = async () => {
     const origin = await debugOrigin(chrome);
     await Promise.all(shots.map((shot) => take(origin, shot, problems)));
+  };
+  try {
+    await Promise.race([takeAll(), interrupted]);
     return [...problems];
   } finally {
     chrome.kill();
