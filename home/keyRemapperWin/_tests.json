@@ -116,7 +116,10 @@
     "CtrlL AltL:down RightArrow CtrlL:down AltL:up CtrlL:up"
   ],
   ["app:Code.exe AltL:down BracketL AltL:up", "CtrlL:down BracketL CtrlL:up"],
-  ["app:chrome.exe AltL:down E AltL:up", "CtrlL CtrlL+F6 CtrlL"],
+  [
+    "app:chrome.exe AltL:down E AltL:up",
+    "CtrlL CtrlL+L delay:25 Semicolon delay:25 Esc delay:25 Esc delay:25 CtrlL+F6 CtrlL"
+  ],
   ["app:chrome.exe F5 F6", "AltL+U AltL+T"],
   ["app:chrome.exe AltL:down F5 AltL:up", "CtrlL:down F5 CtrlL:up"],
   ["app:chrome.exe WinL:down S T WinL:up", "AltL+U AltL+T"],

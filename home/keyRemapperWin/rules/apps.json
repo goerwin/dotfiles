@@ -73,11 +73,12 @@
     "afterKeyUp": "AltL:up"
   },
   {
-    // Unfocus the omnibar, gives focus back to the page
+    // Unfocus the omnibar, gives focus back to the page. Resets it first, like
+    // on the Mac, or it keeps the typed text and the "Search Google" label
     "from": ["E"],
     "modifiers": ["AltL"],
     "app": "chrome.exe",
-    "to": "CtrlL+F6"
+    "to": "CtrlL+L delay:25 Semicolon delay:25 Esc delay:25 Esc delay:25 CtrlL+F6"
   },
   {
     "from": ["Semicolon"],
