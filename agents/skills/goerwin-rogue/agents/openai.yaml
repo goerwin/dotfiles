@@ -1,0 +1,5 @@
+interface:
+  display_name: "Goerwin Rogue"
+  short_description: "Try to break an app as a user, in its code and under load"
+policy:
+  allow_implicit_invocation: false
