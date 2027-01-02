@@ -1,0 +1,87 @@
+[
+  // Apps (Starcraft 2)
+  {
+    "from": ["F1", "F2", "F3", "F4", "F10", "F11", "F12"],
+    "optional": ["any"],
+    "app": "SC2_x64.exe",
+    "to": "currentKey"
+  },
+  {
+    "from": ["D"],
+    "modifiers": ["AltL"],
+    "optional": ["any"],
+    "app": "SC2_x64.exe",
+    "to": "AltL+C",
+    "afterKeyUp": "AltL:up"
+  },
+
+  // Apps (Starcraft 2, Windows Terminal) - Win + 1-4 to Alt + 1-4
+  {
+    "from": ["1", "2", "3", "4"],
+    "modifiers": ["WinL"],
+    "optional": ["any"],
+    "app": ["SC2_x64.exe", "WindowsTerminal.exe"],
+    "to": "AltL+currentKey"
+  },
+
+  // Apps (Google Chrome)
+  {
+    "from": ["F"],
+    "modifiers": ["AltL", "WinL"],
+    "optional": ["any"],
+    "app": "chrome.exe",
+    "to": "F11"
+  },
+  {
+    "from": ["Enter"],
+    "modifiers": ["AltL"],
+    "optional": ["any"],
+    "app": "chrome.exe",
+    "to": "AltL+Enter",
+    "afterKeyUp": "AltL:up"
+  },
+  {
+    "from": ["E"],
+    "modifiers": ["AltL"],
+    "optional": ["any"],
+    "app": "chrome.exe",
+    "to": "CtrlL+L delay:10 U Enter"
+  },
+  {
+    // With Win they move the window, see global.json
+    "from": ["H", "L"],
+    "modifiers": ["AltL"],
+    "optional": ["ShiftL", "CtrlL"],
+    "app": "chrome.exe",
+    "to": ["CtrlL+5", "CtrlL+6"]
+  },
+  {
+    "from": ["Semicolon"],
+    "modifiers": ["AltL"],
+    "optional": ["any"],
+    "app": "chrome.exe",
+    "to": "CtrlL+L"
+  },
+  {
+    "from": ["F3", "F4", "F5", "F6"],
+    "optional": ["any"],
+    "app": "chrome.exe",
+    "to": ["CtrlL+5", "CtrlL+6", "AltL+S", "AltL+T"]
+  },
+  {
+    "from": ["S", "T"],
+    "modifiers": ["WinL"],
+    "optional": ["any"],
+    "app": "chrome.exe",
+    "to": "AltL+currentKey"
+  },
+
+  // Apps (Slack)
+  {
+    "from": ["P"],
+    "modifiers": ["AltL"],
+    "optional": ["any"],
+    "app": "slack.exe",
+    "to": "CtrlL+K"
+  }
+]

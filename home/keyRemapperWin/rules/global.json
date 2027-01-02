@@ -1,0 +1,142 @@
+[
+  // Global - Alt is Ctrl, Ctrl is Alt and Win does nothing alone
+  {
+    "from": ["AltL"],
+    "optional": ["any"],
+    "to": "CtrlL set:alt",
+    "afterKeyUp": "unset:alt unset:altTab"
+  },
+  { "from": ["CtrlL"], "optional": ["any"], "to": "AltL" },
+  { "from": ["WinL"], "optional": ["any"] },
+
+  // Global - Double Shift to Capslock
+  {
+    "from": ["ShiftL"],
+    "optional": ["any"],
+    "to": "ShiftL",
+    "doubleTap": "Caps"
+  },
+
+  // Global - Caps as Ctrl for some keys, with Alt + V for the clipboard history
+  {
+    "from": ["V"],
+    "modifiers": ["Caps", "AltL"],
+    "optional": ["any"],
+    "to": "WinL+V"
+  },
+  {
+    "from": ["C", "Tab", "Space"],
+    "modifiers": ["Caps"],
+    "optional": ["any"],
+    "to": "CtrlL+currentKey"
+  },
+  {
+    "from": ["Tab"],
+    "modifiers": ["CtrlL"],
+    "optional": ["any"],
+    "to": "CtrlL+Tab"
+  },
+
+  // Global - Win + Alt + HJKL moves the window
+  {
+    "from": ["H", "J", "K", "L"],
+    "modifiers": ["WinL", "AltL"],
+    "optional": ["any"],
+    "to": [
+      "WinL+LeftArrow",
+      "WinL+DownArrow",
+      "WinL+UpArrow",
+      "WinL+RightArrow"
+    ]
+  },
+
+  // Global - Alt
+  {
+    "from": ["J", "K"],
+    "modifiers": ["AltL"],
+    "optional": ["any"],
+    "to": ["PageDown", "PageUp"]
+  },
+  {
+    // Deletes to the start of the line
+    "from": ["Backspace"],
+    "modifiers": ["AltL"],
+    "optional": ["any"],
+    "to": "ShiftL+Home Backspace"
+  },
+  {
+    "from": ["Space"],
+    "modifiers": ["AltL"],
+    "optional": ["any"],
+    "to": "WinL"
+  },
+  {
+    // Alt is being held, so without AltL:up it would stay down until released
+    "from": ["Q"],
+    "modifiers": ["AltL"],
+    "optional": ["any"],
+    "to": "AltL+F4",
+    "afterKeyUp": "AltL:up"
+  },
+
+  // Global - Win
+  {
+    "from": ["F", "J", "K"],
+    "modifiers": ["WinL"],
+    "optional": ["any"],
+    "to": "AltL+currentKey"
+  },
+  {
+    "from": ["H", "L"],
+    "modifiers": ["WinL"],
+    "optional": ["any"],
+    "to": ["AltL+LeftArrow", "AltL+RightArrow"]
+  },
+  { "from": ["D"], "modifiers": ["WinL"], "optional": ["any"], "to": "WinL+D" },
+  {
+    "from": ["Backspace"],
+    "modifiers": ["WinL"],
+    "optional": ["any"],
+    "to": "CtrlL+Backspace"
+  },
+  // TODO: MUTE
+  {
+    "from": ["M"],
+    "modifiers": ["WinL"],
+    "optional": ["any"],
+    "to": "CtrlL+F6"
+  },
+
+  // Global - Win + letter to accents
+  {
+    "from": ["A", "E", "I", "O", "U", "N"],
+    "modifiers": ["WinL", "ShiftL"],
+    "optional": ["any"],
+    "to": ["text:Á", "text:É", "text:Í", "text:Ó", "text:Ú", "text:Ñ"]
+  },
+  {
+    "from": ["A", "E", "I", "O", "U", "N"],
+    "modifiers": ["WinL"],
+    "optional": ["any"],
+    "to": ["text:á", "text:é", "text:í", "text:ó", "text:ú", "text:ñ"]
+  },
+
+  // Global - Function keys, with Alt they are the plain ones
+  {
+    "from": ["F1", "F2", "F10", "F11", "F12"],
+    "modifiers": ["AltL"],
+    "optional": ["any"],
+    "to": "currentKey"
+  },
+  {
+    "from": ["F1", "F2", "F10", "F11", "F12"],
+    "optional": ["any"],
+    "to": [
+      "BrightnessDown",
+      "BrightnessUp",
+      "Mute",
+      "VolumeDown VolumeDown VolumeDown VolumeDown",
+      "VolumeUp VolumeUp VolumeUp VolumeUp"
+    ]
+  }
+]

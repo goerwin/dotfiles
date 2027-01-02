@@ -1,0 +1,106 @@
+[
+  // Alt + Tab
+  ["AltL:down Tab AltL:up", "CtrlL:down CtrlL:up AltL:down Tab AltL:up"],
+  [
+    "AltL:down Tab Tab AltL:up",
+    "CtrlL:down CtrlL:up AltL:down Tab Tab AltL:up"
+  ],
+  [
+    "AltL:down ShiftL:down Tab ShiftL:up AltL:up",
+    "CtrlL:down ShiftL:down CtrlL:up AltL:down Tab ShiftL:up AltL:up"
+  ],
+  [
+    "AltL:down ShiftL:down Tab Tab ShiftL:up AltL:up",
+    "CtrlL:down ShiftL:down CtrlL:up AltL:down Tab Tab ShiftL:up AltL:up"
+  ],
+  [
+    "AltL:down Tab Esc AltL:up",
+    "CtrlL:down CtrlL:up AltL:down Tab Esc AltL:up"
+  ],
+  [
+    "AltL:down Tab Caps AltL:up",
+    "CtrlL:down CtrlL:up AltL:down Tab Esc AltL:up"
+  ],
+  [
+    "AltL:down Tab Caps:down L Caps:up AltL:up",
+    "CtrlL:down CtrlL:up AltL:down Tab RightArrow AltL:up"
+  ],
+  [
+    "AltL:down Tab Q AltL:up",
+    "CtrlL:down CtrlL:up AltL:down Tab Delete AltL:up"
+  ],
+
+  // Keys without a rule
+  ["A", "A"],
+  ["H:down J:down K H:up J:up", "H:down J:down K H:up J:up"],
+
+  ["AltL", "CtrlL"],
+  ["CtrlL", "AltL"],
+  ["WinL", ""],
+  ["AltL:down C AltL:up", "CtrlL:down C CtrlL:up"],
+
+  // VIM mode
+  ["Caps", "Esc"],
+  ["Caps Caps", "Esc Esc"],
+  ["Caps:down A Caps:up", "A"],
+  ["Caps:down H J K L Caps:up", "LeftArrow DownArrow UpArrow RightArrow"],
+  ["Caps:down AltL:down H AltL:up Caps:up", "CtrlL Home CtrlL"],
+  ["Caps:down AltL:down L AltL:up Caps:up", "CtrlL End CtrlL"],
+  ["AltL:down Caps:down H Caps:up AltL:up", "CtrlL Home CtrlL"],
+  ["AltL:down Caps:down J Caps:up AltL:up", "CtrlL CtrlL+End CtrlL"],
+  ["Caps:down WinL:down H WinL:up Caps:up", "CtrlL+LeftArrow"],
+  ["Caps:down F:down H F:up Caps:up", "ShiftL:down LeftArrow ShiftL:up"],
+  ["Caps:down C Caps:up", "CtrlL+C"],
+
+  // Clicks
+  ["WinL:down C WinL:up", "LeftClick"],
+  ["WinL:down C:down C:down C WinL:up", "LeftClick"],
+  ["WinL:down C:down WinL:up C:up", "LeftClick"],
+  ["WinL:down Caps:down C Caps:up WinL:up", "RightClick"],
+
+  // Accents
+  ["WinL:down A N WinL:up", "text:á text:ñ"],
+  [
+    "WinL:down ShiftL:down E ShiftL:up WinL:up",
+    "ShiftL:down ShiftL:up text:É ShiftL:down ShiftL:up"
+  ],
+
+  // Global
+  ["ShiftL ShiftL", "ShiftL ShiftL Caps"],
+  ["AltL:down Q C AltL:up", "CtrlL AltL:down F4 CtrlL:down AltL:up C CtrlL:up"],
+  [
+    "app:chrome.exe AltL:down Enter C AltL:up",
+    "CtrlL AltL:down Enter CtrlL:down AltL:up C CtrlL:up"
+  ],
+  [
+    "app:SC2_x64.exe AltL:down D C AltL:up",
+    "CtrlL AltL:down C CtrlL:down AltL:up C CtrlL:up"
+  ],
+  ["AltL:down Backspace AltL:up", "CtrlL ShiftL+Home Backspace CtrlL"],
+  [
+    "WinL:down AltL:down H AltL:up WinL:up",
+    "CtrlL WinL:down LeftArrow CtrlL WinL:up"
+  ],
+  ["F1 F10", "BrightnessDown Mute"],
+  ["AltL:down F1 AltL:up", "CtrlL F1 CtrlL"],
+
+  // Keyboards
+  ["keyboard:VID_0B05&PID_19B6 PrtScr:down C PrtScr:up", "LeftClick"],
+  ["keyboard:VID_2516&PID_0020 PrtScr", "PrtScr"],
+
+  // Apps
+  ["app:chrome.exe AltL:down H AltL:up", "CtrlL CtrlL+5 CtrlL"],
+  [
+    "app:chrome.exe WinL:down AltL:down H AltL:up WinL:up",
+    "CtrlL WinL:down LeftArrow CtrlL WinL:up"
+  ],
+  ["app:chrome.exe LeftArrow DownArrow", "CtrlL+5 AltL+T"],
+  [
+    "app:chrome.exe ShiftL:down LeftArrow ShiftL:up",
+    "ShiftL:down LeftArrow ShiftL:up"
+  ],
+  ["app:chrome.exe WinL:down LeftArrow WinL:up", "LeftArrow"],
+  ["app:SC2_x64.exe F1", "F1"],
+  ["app:SC2_x64.exe WinL:down 1 WinL:up", "AltL+1"],
+  ["app:slack.exe AltL:down P AltL:up", "CtrlL CtrlL+K CtrlL"]
+]

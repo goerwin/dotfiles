@@ -1,17 +1,9 @@
-// Keyboard Zephyrus G14: HID\\VID_0B05&PID_19B6&REV_0002&MI_02
-// Keyboard CM Storm: HID\\VID_2516&PID_0020&REV_0112&MI_00
-
+// Keyboard Zephyrus G14: VID_0B05&PID_19B6
+// Keyboard CM Storm: VID_2516&PID_0020
 [
-  {
-    "from": "PrtScr",
-    "to": "WinL",
-    "if": { "keyboard": "HID\\VID_0B05&PID_19B6&REV_0002&MI_02" }
-  },
-  {
-    "from": "NonUSBackslash",
-    "to": "ShiftL",
-    "if": { "keyboard": "HID\\VID_0B05&PID_19B6&REV_0002&MI_02" }
-  },
+  { "from": "PrtScr", "to": "WinL", "keyboard": "VID_0B05&PID_19B6" },
+  { "from": "NonUSBackslash", "to": "ShiftL", "keyboard": "VID_0B05&PID_19B6" },
+
   { "from": "WinR", "to": "WinL" },
   { "from": "CtrlR", "to": "WinL" },
   { "from": "AltR", "to": "AltL" },

@@ -1,0 +1,69 @@
+[
+  // Mode - Alt + Tab. Alt is Ctrl (see global.json), so Tab presses the real
+  // Alt and leaves it down until Alt is released
+  { "from": ["Tab"], "optional": ["any"], "if": "altTab", "to": "Tab" },
+  {
+    "from": ["Tab"],
+    "optional": ["any"],
+    "if": "alt",
+    "to": "CtrlL:up AltL+Tab set:altTab"
+  },
+  {
+    "from": ["Esc", "Enter"],
+    "optional": ["any"],
+    "if": "altTab",
+    "to": "currentKey",
+    "afterKeyUp": "AltL:up unset:altTab"
+  },
+  {
+    "from": ["Caps"],
+    "optional": ["any"],
+    "if": "altTab",
+    "tap": "Esc AltL:up unset:altTab"
+  },
+  { "from": ["Q"], "optional": ["any"], "if": "altTab", "to": "Delete" },
+
+  // Mode - VIM
+  { "from": ["Caps"], "optional": ["any"], "tap": "Esc" },
+  {
+    "from": ["H", "J", "K", "L"],
+    "modifiers": ["Caps"],
+    "optional": ["any"],
+    "if": "altTab",
+    "to": ["LeftArrow", "DownArrow", "UpArrow", "RightArrow"]
+  },
+  {
+    "from": ["H", "J", "K", "L"],
+    "modifiers": ["Caps", "AltL"],
+    "optional": ["any"],
+    "to": ["Home", "CtrlL+End", "CtrlL+Home", "End"]
+  },
+  {
+    "from": ["H", "L"],
+    "modifiers": ["Caps", "WinL"],
+    "optional": ["any"],
+    "to": ["CtrlL+LeftArrow", "CtrlL+RightArrow"]
+  },
+  {
+    "from": ["H", "J", "K", "L"],
+    "modifiers": ["Caps"],
+    "optional": ["any"],
+    "to": ["LeftArrow", "DownArrow", "UpArrow", "RightArrow"]
+  },
+  // Selects while it's held
+  { "from": ["F"], "modifiers": ["Caps"], "optional": ["any"], "to": "ShiftL" },
+
+  // Mode - Click
+  {
+    "from": ["C"],
+    "modifiers": ["WinL", "Caps"],
+    "optional": ["any"],
+    "to": "RightClick"
+  },
+  {
+    "from": ["C"],
+    "modifiers": ["WinL"],
+    "optional": ["any"],
+    "to": "LeftClick"
+  }
+]
