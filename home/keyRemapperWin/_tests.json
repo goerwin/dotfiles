@@ -50,7 +50,8 @@
   ["AltL:down Caps:down J Caps:up AltL:up", "CtrlL CtrlL+End CtrlL"],
   ["Caps:down WinL:down H WinL:up Caps:up", "CtrlL+LeftArrow"],
   ["Caps:down F:down H F:up Caps:up", "ShiftL:down LeftArrow ShiftL:up"],
-  ["Caps:down C Caps:up", "CtrlL+C"],
+  ["Caps:down C V E Caps:up", "CtrlL+C CtrlL+V CtrlL+E"],
+  ["Caps:down AltL:down V AltL:up Caps:up", "CtrlL WinL+V CtrlL"],
 
   // Clicks
   ["WinL:down C WinL:up", "LeftClick"],
@@ -82,6 +83,8 @@
     "CtrlL WinL:down LeftArrow CtrlL WinL:up"
   ],
   ["F1 F10", "BrightnessDown Mute"],
+  ["F7 F8 F9", "Rewind PlayPause FastForward"],
+  ["AltL:down F8 AltL:up", "CtrlL F8 CtrlL"],
   ["AltL:down F1 AltL:up", "CtrlL F1 CtrlL"],
 
   // Keyboards
@@ -89,12 +92,34 @@
   ["keyboard:VID_2516&PID_0020 PrtScr", "PrtScr"],
 
   // Apps
-  ["app:chrome.exe AltL:down H AltL:up", "CtrlL CtrlL+5 CtrlL"],
+  [
+    "app:chrome.exe AltL:down H L AltL:up",
+    "CtrlL CtrlL+ShiftL+Tab CtrlL CtrlL+Tab CtrlL"
+  ],
+  ["app:chrome.exe F3 F4", "CtrlL+ShiftL+Tab CtrlL+Tab"],
+  ["app:explorer.exe F3 F4", "CtrlL+ShiftL+Tab CtrlL+Tab"],
+  ["app:WindowsTerminal.exe F3 F4", "CtrlL+ShiftL+Tab CtrlL+Tab"],
+  ["app:WindowsTerminal.exe AltL:down L AltL:up", "CtrlL:down L CtrlL:up"],
+  ["app:notepad.exe F3 F4", "F3 F4"],
+  [
+    "app:chrome.exe AltL:down BracketL C AltL:up",
+    "CtrlL AltL:down LeftArrow CtrlL:down AltL:up C CtrlL:up"
+  ],
+  [
+    "app:explorer.exe AltL:down BracketR AltL:up",
+    "CtrlL AltL:down RightArrow CtrlL:down AltL:up CtrlL:up"
+  ],
+  ["app:Code.exe AltL:down BracketL AltL:up", "CtrlL:down BracketL CtrlL:up"],
+  ["app:chrome.exe AltL:down E AltL:up", "CtrlL CtrlL+F6 CtrlL"],
+  ["app:chrome.exe F5 F6", "AltL+U AltL+T"],
+  ["app:chrome.exe AltL:down F5 AltL:up", "CtrlL:down F5 CtrlL:up"],
+  ["app:chrome.exe WinL:down S T WinL:up", "AltL+U AltL+T"],
   [
     "app:chrome.exe WinL:down AltL:down H AltL:up WinL:up",
     "CtrlL WinL:down LeftArrow CtrlL WinL:up"
   ],
-  ["app:chrome.exe LeftArrow DownArrow", "CtrlL+5 AltL+T"],
+  ["app:chrome.exe LeftArrow RightArrow", "CtrlL+ShiftL+Tab CtrlL+Tab"],
+  ["app:chrome.exe UpArrow DownArrow", "UpArrow DownArrow"],
   [
     "app:chrome.exe ShiftL:down LeftArrow ShiftL:up",
     "ShiftL:down LeftArrow ShiftL:up"

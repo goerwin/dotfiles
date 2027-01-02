@@ -24,6 +24,29 @@
     "to": "AltL+currentKey"
   },
 
+  // Apps (Google Chrome, File Explorer, etc.) - Alt + H/L and F3/F4 to
+  // prev/next tab. Not Alt + L in the terminal, it's Ctrl + L there (clear)
+  {
+    "from": ["H", "L"],
+    "modifiers": ["AltL"],
+    "app": ["chrome.exe", "explorer.exe"],
+    "to": ["CtrlL+ShiftL+Tab", "CtrlL+Tab"]
+  },
+  {
+    "from": ["F3", "F4"],
+    "app": ["chrome.exe", "explorer.exe", "WindowsTerminal.exe"],
+    "to": ["CtrlL+ShiftL+Tab", "CtrlL+Tab"]
+  },
+
+  // Apps (Google Chrome, File Explorer) - Alt + [ and ] to go back/forward
+  {
+    "from": ["BracketL", "BracketR"],
+    "modifiers": ["AltL"],
+    "app": ["chrome.exe", "explorer.exe"],
+    "to": ["AltL+LeftArrow", "AltL+RightArrow"],
+    "afterKeyUp": "AltL:up"
+  },
+
   // Apps (Google Chrome)
   {
     "from": ["F"],
@@ -41,19 +64,11 @@
     "afterKeyUp": "AltL:up"
   },
   {
+    // Unfocus the omnibar, gives focus back to the page
     "from": ["E"],
     "modifiers": ["AltL"],
-    "optional": ["any"],
     "app": "chrome.exe",
-    "to": "CtrlL+L delay:10 U Enter"
-  },
-  {
-    // With Win they move the window, see global.json
-    "from": ["H", "L"],
-    "modifiers": ["AltL"],
-    "optional": ["ShiftL", "CtrlL"],
-    "app": "chrome.exe",
-    "to": ["CtrlL+5", "CtrlL+6"]
+    "to": "CtrlL+F6"
   },
   {
     "from": ["Semicolon"],
@@ -63,17 +78,17 @@
     "to": "CtrlL+L"
   },
   {
-    "from": ["F3", "F4", "F5", "F6"],
-    "optional": ["any"],
+    // Alt + U mutes the tab, set it in chrome://extensions/shortcuts
+    "from": ["F5", "F6"],
     "app": "chrome.exe",
-    "to": ["CtrlL+5", "CtrlL+6", "AltL+S", "AltL+T"]
+    "to": ["AltL+U", "AltL+T"]
   },
   {
     "from": ["S", "T"],
     "modifiers": ["WinL"],
     "optional": ["any"],
     "app": "chrome.exe",
-    "to": "AltL+currentKey"
+    "to": ["AltL+U", "AltL+T"]
   },
 
   // Apps (Slack)

@@ -25,7 +25,7 @@
     "to": "WinL+V"
   },
   {
-    "from": ["C", "Tab", "Space"],
+    "from": ["C", "V", "E", "Tab", "Space"],
     "modifiers": ["Caps"],
     "optional": ["any"],
     "to": "CtrlL+currentKey"
@@ -123,17 +123,20 @@
 
   // Global - Function keys, with Alt they are the plain ones
   {
-    "from": ["F1", "F2", "F10", "F11", "F12"],
+    "from": ["F1", "F2", "F7", "F8", "F9", "F10", "F11", "F12"],
     "modifiers": ["AltL"],
     "optional": ["any"],
     "to": "currentKey"
   },
   {
-    "from": ["F1", "F2", "F10", "F11", "F12"],
+    "from": ["F1", "F2", "F7", "F8", "F9", "F10", "F11", "F12"],
     "optional": ["any"],
     "to": [
       "BrightnessDown",
       "BrightnessUp",
+      "Rewind",
+      "PlayPause",
+      "FastForward",
       "Mute",
       "VolumeDown VolumeDown VolumeDown VolumeDown",
       "VolumeUp VolumeUp VolumeUp VolumeUp"
