@@ -23,6 +23,7 @@
     'T3Tools.T3Code'
     'Anthropic.Claude'
     'Anthropic.ClaudeCode'
+    '9PLM9XGG6VKS' # ChatGPT, which includes the Codex app
     'Microsoft.VisualStudioCode'
     'Anysphere.Cursor' # Now called Grok Build
 
@@ -39,7 +40,8 @@
   $failed = @()
   foreach ($app in $apps) {
     Write-Host "`n> $app"
-    winget install --id $app --exact --source winget --silent --no-upgrade `
+    $source = if ($app -like '*.*') { 'winget' } else { 'msstore' } # Store IDs have no dots
+    winget install --id $app --exact --source $source --silent --no-upgrade `
       --accept-package-agreements --accept-source-agreements
 
     switch ($LASTEXITCODE) {

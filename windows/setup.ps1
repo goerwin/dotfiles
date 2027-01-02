@@ -39,6 +39,14 @@ git config --global core.autocrlf input # zsh and make can't read Windows line e
 if ($LASTEXITCODE) { throw "Couldn't set the line endings in Git" }
 Write-Host '  Ready in new terminals'
 
+Write-Host "`n> Codex CLI"
+# From npm, because winget can't add the codex command without Developer Mode.
+if (-not (Get-Command codex -ErrorAction SilentlyContinue)) {
+  npm install --global '@openai/codex'
+  if ($LASTEXITCODE) { throw "Couldn't install the Codex CLI" }
+}
+Write-Host '  Installed'
+
 Write-Host "`n> Agent skills"
 $source = Join-Path (Split-Path $PSScriptRoot) 'agents\skills'
 $installed = "$env:USERPROFILE\.agents\skills"
