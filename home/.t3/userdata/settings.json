@@ -8,6 +8,7 @@
       { "id": "ultracode", "value": false }
     ]
   },
+  "defaultThreadEnvMode": "worktree",
   "enableAgentDeviceAccess": true,
   "enableDeviceSupport": true,
   "idleCompaction": "onReturn",
